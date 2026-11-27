@@ -1,12 +1,25 @@
+using System.Collections.Specialized;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.Xaml.Interactivity;
+
 namespace Haiyu.Behaviors;
 
 public sealed class FilpViewAutoPlayBehavior : Behavior<FlipView>
 {
-    public DispatcherTimer? Timer { get; set; }
+    private DispatcherTimer? _timer;
+    private INotifyCollectionChanged? _observedCollection;
+
+    public DispatcherTimer? Timer
+    {
+        get => _timer;
+        private set => _timer = value;
+    }
+
     public bool IsPlay
     {
-        get { return (bool)GetValue(IsPlayProperty); }
-        set { SetValue(IsPlayProperty, value); }
+        get => (bool)GetValue(IsPlayProperty);
+        set => SetValue(IsPlayProperty, value);
     }
 
     public static readonly DependencyProperty IsPlayProperty = DependencyProperty.Register(
@@ -18,15 +31,15 @@ public sealed class FilpViewAutoPlayBehavior : Behavior<FlipView>
 
     public TimeSpan Duration
     {
-        get { return (TimeSpan)GetValue(DurationProperty); }
-        set { SetValue(DurationProperty, value); }
+        get => (TimeSpan)GetValue(DurationProperty);
+        set => SetValue(DurationProperty, value);
     }
 
     public static readonly DependencyProperty DurationProperty = DependencyProperty.Register(
         "Duration",
         typeof(TimeSpan),
-        typeof(TimeSpan),
-        new PropertyMetadata(TimeSpan.FromSeconds(3))
+        typeof(FilpViewAutoPlayBehavior), // 修复：owner 类型应为行为本身
+        new PropertyMetadata(TimeSpan.FromSeconds(3), DurationCallback)
     );
 
     private static void IsPlayCallback(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -37,7 +50,43 @@ public sealed class FilpViewAutoPlayBehavior : Behavior<FlipView>
         }
     }
 
+    private static void DurationCallback(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is FilpViewAutoPlayBehavior b && b.Timer != null)
+        {
+            b.Timer.Interval = (TimeSpan)e.NewValue;
+        }
+    }
+
+    protected override void OnAttached()
+    {
+        base.OnAttached();
+        SubscribeCollectionChanged();
+        Update();
+    }
+
+    protected override void OnDetaching()
+    {
+        UnsubscribeCollectionChanged();
+        StopTimer();
+        base.OnDetaching();
+    }
+
     private void Update()
+    {
+        StopTimer();
+
+        if (!IsPlay)
+        {
+            return;
+        }
+
+        Timer = new DispatcherTimer { Interval = Duration };
+        Timer.Tick += Timer_Tick;
+        Timer.Start();
+    }
+
+    private void StopTimer()
     {
         if (Timer != null)
         {
@@ -45,35 +94,74 @@ public sealed class FilpViewAutoPlayBehavior : Behavior<FlipView>
             Timer.Stop();
             Timer = null;
         }
-        Timer = new DispatcherTimer();
-        Timer.Interval = Duration;
-        Timer.Tick += Timer_Tick;
-        Timer.Start();
     }
 
-    protected override void OnDetaching()
+    private void SubscribeCollectionChanged()
     {
-        if (Timer != null)
+        UnsubscribeCollectionChanged();
+
+        if (AssociatedObject?.ItemsSource is INotifyCollectionChanged collection)
         {
-            Timer.Stop();
-            Timer.Tick -= Timer_Tick;
+            _observedCollection = collection;
+            _observedCollection.CollectionChanged += OnItemsSourceCollectionChanged;
         }
-        base.OnDetaching();
+    }
+
+    private void UnsubscribeCollectionChanged()
+    {
+        if (_observedCollection != null)
+        {
+            _observedCollection.CollectionChanged -= OnItemsSourceCollectionChanged;
+            _observedCollection = null;
+        }
+    }
+
+    private void OnItemsSourceCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    {
+        StopTimer();
+
+        if (IsPlay && AssociatedObject != null)
+        {
+            DispatcherQueue.TryEnqueue(
+                Microsoft.UI.Dispatching.DispatcherQueuePriority.Low,
+                () =>
+                {
+                    if (IsPlay && AssociatedObject != null && Timer == null)
+                    {
+                        Timer = new DispatcherTimer { Interval = Duration };
+                        Timer.Tick += Timer_Tick;
+                        Timer.Start();
+                    }
+                }
+            );
+        }
     }
 
     private void Timer_Tick(object? sender, object e)
     {
         if (!IsPlay)
+        {
             return;
-        var max = this.AssociatedObject.Items.Count - 1;
-        var index = this.AssociatedObject.SelectedIndex;
-        if (index == max)
-        {
-            this.AssociatedObject.SelectedIndex = 0;
         }
-        else
+
+        var flipView = AssociatedObject;
+        if (flipView == null)
         {
-            this.AssociatedObject.SelectedIndex += 1;
+            return;
         }
+
+        var count = flipView.Items.Count;
+        if (count <= 1)
+        {
+            return;
+        }
+
+        var index = flipView.SelectedIndex;
+        if (index < 0 || index >= count)
+        {
+            return;
+        }
+
+        flipView.SelectedIndex = (index == count - 1) ? 0 : index + 1;
     }
 }
