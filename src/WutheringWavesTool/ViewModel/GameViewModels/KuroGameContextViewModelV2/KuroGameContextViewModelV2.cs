@@ -41,6 +41,7 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
     public bool IsActivityIndicatorActive => ProcessAction || IsTransferPreparing;
 
     public LoggerService Logger { get; }
+
     public GameResourceParameter ResourceParameter { get; set; } = new();
     public IGameContextV2 GameContext { get; private set; }
     public IAppContext<App> AppContext { get; }
@@ -1293,6 +1294,10 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
         {
             var filePaths = await this.AppSettings.GetskipVerifyFilesAsync();
             var isDelete = await this.AppSettings.GetverifySkilDeleteAsync();
+            if(this.GameContext.GameResourceProvider is BundleGameResourceProvider p)
+            {
+                this.ResourceParameter = await p.GetLocalGameReosurceParamter();
+            }
             Logger.WriteInfo($"开始尝试修复游戏文件");
             StartBackground(() =>
                 GameContext.RepairGameAsync(!isDelete, filePaths, ResourceParameter)
