@@ -102,6 +102,62 @@ public sealed class GameProcessServiceTests
         Assert.IsNull(ProcessScan.TryGetProcessImagePathById(uint.MaxValue));
     }
 
+    [DataTestMethod]
+    [DataRow("Wuthering Waves.exe")]
+    [DataRow(@"Client\Binaries\Win64\Client-Win64-Shipping.exe")]
+    public void LegacyScannerReturnsTheParentAndDosPathWithoutOpeningTheGame(string relativePath)
+    {
+        var path = Path.Combine(directory, relativePath);
+        var process = Start(path);
+        Assert.IsTrue(ProcessScan.CheckGameAliveWithWin32(Path.GetFileName(path).ToUpperInvariant(),
+            (uint)process.Id, out var contained, out var parentId, out var filePath));
+        Assert.IsTrue(contained);
+        Assert.AreEqual((uint)Environment.ProcessId, parentId);
+        Assert.AreEqual(path, filePath, true);
+        Assert.AreEqual(path, ProcessScan.GetProcessPath((uint)process.Id), true);
+        Assert.AreEqual(path, ProcessScan.TryGetProcessPath((uint)process.Id), true);
+    }
+
+    [TestMethod]
+    public void LegacyScannerDoesNotReturnAnUnrelatedProcessesPathWhenThereIsNoMatch()
+    {
+        var process = Start(Paths()[1]);
+        foreach (var (name, id) in new[]
+        {
+            ("Other-Game.exe", (uint)process.Id),
+            ("Client-Win64-Shipping.exe", uint.MaxValue),
+        })
+        {
+            Assert.IsTrue(ProcessScan.CheckGameAliveWithWin32(name, id,
+                out var contained, out var parentId, out var filePath));
+            Assert.IsFalse(contained);
+            Assert.AreEqual(0u, parentId);
+            Assert.AreEqual(string.Empty, filePath);
+        }
+    }
+
+    [TestMethod]
+    public void LegacyPathHelpersReturnNullForMissingProcesses()
+    {
+        Assert.IsNull(ProcessScan.GetProcessPath(uint.MaxValue));
+        Assert.IsNull(ProcessScan.TryGetProcessPath(uint.MaxValue));
+    }
+
+    [TestMethod]
+    public void LegacyScannerDoesNotMatchAnExitedProcess()
+    {
+        var process = Start(Paths()[1]);
+        var id = (uint)process.Id;
+        process.Kill();
+        Assert.IsTrue(process.WaitForExit(10000));
+        // 测试保留的进程对象可能让系统仍能查询映像路径；运行状态必须以进程快照为准。
+        Assert.IsTrue(ProcessScan.CheckGameAliveWithWin32("Client-Win64-Shipping.exe", id,
+            out var contained, out var parentId, out var filePath));
+        Assert.IsFalse(contained);
+        Assert.AreEqual(0u, parentId);
+        Assert.AreEqual(string.Empty, filePath);
+    }
+
     [TestMethod]
     public void GrowsTheImagePathBufferUsingUnicodeStringMaximumLength()
     {
@@ -113,6 +169,8 @@ public sealed class GameProcessServiceTests
         Assert.IsTrue(expected.Length * sizeof(char) > 512, "测试路径必须超过首次分配的 NT 路径缓冲区。");
         var process = Start(path);
         Assert.AreEqual(expected, ProcessScan.TryGetProcessImagePathById((uint)process.Id), true);
+        Assert.AreEqual(path, ProcessScan.GetProcessPath((uint)process.Id), true);
+        Assert.AreEqual(path, ProcessScan.TryGetProcessPath((uint)process.Id), true);
     }
 
     [TestMethod]

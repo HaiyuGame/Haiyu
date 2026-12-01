@@ -147,6 +147,39 @@ public sealed class NativeProcessSnapshotTests
         Assert.IsNull(ProcessScan.TryGetNativePath("relative/game.exe"));
     }
 
+    [TestMethod]
+    public void NativePathsRoundTripToDosPathsWithoutOpeningTheFile()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "游戏目录", "game.exe");
+        var nativePath = ProcessScan.TryGetNativePath(path);
+        Assert.IsNotNull(nativePath);
+        var dosPath = ProcessScan.TryGetDosPath(nativePath);
+        Assert.IsNotNull(dosPath);
+        Assert.AreEqual(nativePath, ProcessScan.TryGetNativePath(dosPath), true);
+        var nativeRoot = ProcessScan.TryGetNativePath(Path.GetPathRoot(path)!);
+        Assert.IsNotNull(nativeRoot);
+        Assert.IsNull(ProcessScan.TryGetDosPath(nativeRoot.TrimEnd('\\') + "-other-volume\\game.exe"));
+    }
+
+    [DataTestMethod]
+    [DataRow(@"\??\C:\Games\game.exe", @"C:\Games\game.exe")]
+    [DataRow(@"\\?\C:\Games\game.exe", @"C:\Games\game.exe")]
+    [DataRow(@"\??\UNC\server\share\game.exe", @"\\server\share\game.exe")]
+    [DataRow(@"\Device\Mup\server\share\game.exe", @"\\server\share\game.exe")]
+    public void ResolvesNativeDosAndUncPrefixes(string nativePath, string expected)
+    {
+        Assert.AreEqual(expected, ProcessScan.TryGetDosPath(nativePath));
+    }
+
+    [DataTestMethod]
+    [DataRow("")]
+    [DataRow("relative/game.exe")]
+    [DataRow(@"\Device\UnknownVolume\game.exe")]
+    public void UnmappablePathsDoNotMasqueradeAsDosPaths(string path)
+    {
+        Assert.IsNull(ProcessScan.TryGetDosPath(path));
+    }
+
     private static ProcessScan.SystemProcessInformationHeader Header(int id) => new()
     {
         UniqueProcessId = (IntPtr)id,

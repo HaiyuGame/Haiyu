@@ -47,7 +47,7 @@ public static class ProcessScan
         try
         {
             hSnapshot = CreateToolhelp32Snapshot(CREATE_TOOLHELP_SNAPSHOT_FLAGS.TH32CS_SNAPPROCESS, 0);
-            if (hSnapshot == IntPtr.Zero)
+            if (hSnapshot == IntPtr.Zero || hSnapshot == new IntPtr(-1))
                 return false;
 
             PROCESSENTRY32W lppe = new PROCESSENTRY32W
@@ -60,11 +60,12 @@ public static class ProcessScan
 
             do
             {
-                filePath = GetProcessPath(lppe.th32ProcessID) ?? "";
-                if(lppe.szExeFile == exeName && pid == lppe.th32ProcessID)
+                if (pid == lppe.th32ProcessID
+                    && string.Equals(lppe.szExeFile, exeName, StringComparison.OrdinalIgnoreCase))
                 {
                     contained = true;
                     ppid = lppe.th32ParentProcessID;
+                    filePath = TryGetProcessPath(lppe.th32ProcessID) ?? "";
                     return true;
                 }
             }
@@ -74,64 +75,47 @@ public static class ProcessScan
         }
         finally
         {
-            if (hSnapshot != IntPtr.Zero)
+            if (hSnapshot != IntPtr.Zero && hSnapshot != new IntPtr(-1))
                 CloseHandle(hSnapshot);
         }
     }
 
-    public static string GetProcessPath(uint processId)
-    {
-        IntPtr hProcess = IntPtr.Zero;
-        try
-        {
-            hProcess = OpenProcess(ProcessAccessFlags.QueryLimitedInformation, false, processId);
-            if (hProcess == IntPtr.Zero)
-                return null;
-            StringBuilder pathBuilder = new StringBuilder(260);
-            uint result = GetModuleFileNameEx(hProcess, IntPtr.Zero, pathBuilder, pathBuilder.Capacity);
-            if (result > 0)
-                return pathBuilder.ToString();
-            return null;
-        }
-        finally
-        {
-            if (hProcess != IntPtr.Zero)
-                CloseHandle(hProcess);
-        }
-    }
+    public static string GetProcessPath(uint processId) => TryGetProcessPath(processId)!;
 
     /// <summary>
-    /// 使用 QueryFullProcessImageName 获取完整进程路径，适用于较长路径和管理员游戏进程。
+    /// 按 PID 查询完整进程路径，不打开目标进程句柄；保留 DOS 路径返回格式。
     /// 无法查询时返回 null，调用方不得退回仅按进程名匹配。
     /// </summary>
-    public static string? TryGetProcessPath(uint processId)
+    public static string? TryGetProcessPath(uint processId) =>
+        TryGetProcessImagePathById(processId) is { } path ? TryGetDosPath(path) : null;
+
+    internal static string? TryGetDosPath(string path)
     {
-        var handle = OpenProcess(ProcessAccessFlags.QueryLimitedInformation, false, processId);
-        if (handle == IntPtr.Zero)
-            return null;
-        try
+        // 对照 System Informer phlib/native.c: PhGetFileName / PhResolveDevicePrefix。
+        if (path.StartsWith(@"\??\", StringComparison.Ordinal)
+            || path.StartsWith(@"\\?\", StringComparison.Ordinal))
+            path = path[4..];
+        if (path.StartsWith(@"UNC\", StringComparison.OrdinalIgnoreCase))
+            return @"\\" + path[4..];
+        if (path.Length >= 3 && path[1] == ':' && path[2] == '\\')
+            return path;
+
+        var drives = GetLogicalDrives();
+        for (var index = 0; index < 26; index++)
         {
-            var path = new StringBuilder(32768);
-            var length = path.Capacity;
-            if (QueryFullProcessImageName(handle, 0, path, ref length))
-                return path.ToString();
-            return null;
+            if ((drives & (1u << index)) == 0)
+                continue;
+            var drive = $"{(char)('A' + index)}:\\";
+            // 使用带分隔符的前缀，避免把 HarddiskVolume10 匹配成 HarddiskVolume1。
+            if (TryGetNativePath(drive) is { } prefix
+                && path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                return drive + path[prefix.Length..];
         }
-        catch (System.ComponentModel.Win32Exception)
-        {
-            // 进程可能在读取路径期间退出，或拒绝查询权限；调用方应跳过无法确认的进程。
-            return null;
-        }
-        finally
-        {
-            CloseHandle(handle);
-        }
+        const string mupPrefix = @"\Device\Mup\";
+        if (path.StartsWith(mupPrefix, StringComparison.OrdinalIgnoreCase))
+            return @"\\" + path[mupPrefix.Length..];
+        return null;
     }
-
-    [DllImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", CharSet = CharSet.Unicode, SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool QueryFullProcessImageName(IntPtr hProcess, uint flags, StringBuilder path, ref int size);
-
 
     /// <summary>使用系统进程快照读取创建时间（UTC），不打开目标进程句柄。</summary>
     public static IReadOnlyDictionary<uint, DateTime> TryGetProcessStartTimes(
@@ -364,6 +348,9 @@ public static class ProcessScan
         uint systemInformationLength,
         out uint returnLength
     );
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetLogicalDrives();
 
     [DllImport("kernel32.dll", EntryPoint = "QueryDosDeviceW", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern uint QueryDosDevice(string deviceName, StringBuilder targetPath, int maximumLength);
