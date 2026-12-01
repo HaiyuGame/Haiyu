@@ -193,7 +193,11 @@ public static class ProcessScan
             if (!TryReadUnicodeString(entry.ImageName, data, bufferAddress, out var imageName))
                 return false;
             // 先在原始快照上匹配，避免为系统中所有无关进程创建字符串和记录。
-            if (processId > 0 && processId <= uint.MaxValue && MatchesExecutableName(imageName, executablePaths))
+            // 游戏必须有执行线程；快照克隆等零线程对象同样有 PID/映像路径，不能算作正在运行。
+            // 不带游戏筛选条件的通用快照仍保留这些对象。
+            if (processId > 0 && processId <= uint.MaxValue
+                && (executablePaths.IsEmpty || entry.NumberOfThreads > 0)
+                && MatchesExecutableName(imageName, executablePaths))
             {
                 DateTime? startTime = null;
                 if (entry.CreateTime > 0)

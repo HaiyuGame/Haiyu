@@ -194,6 +194,26 @@ public sealed class NativeProcessSnapshotTests
     }
 
     [TestMethod]
+    public void ThreadlessProcessSnapshotsDoNotMatchRunningGames()
+    {
+        WithEntries(["Wuthering Waves.exe", "Client-Win64-Shipping.exe"], (data, address, offsets) =>
+        {
+            var clone = Marshal.PtrToStructure<ProcessScan.SystemProcessInformationHeader>(address);
+            clone.NumberOfThreads = 0;
+            Marshal.StructureToPtr(clone, address, false);
+            // 零线程克隆仍在通用快照中，但不能使游戏进入正在运行状态。
+            Assert.IsTrue(ProcessScan.TryReadProcessSnapshot(data, address, data.Length, out var all));
+            Assert.AreEqual(2, all.Length);
+            Assert.IsTrue(ProcessScan.TryReadProcessSnapshot(data, address, data.Length, out var result,
+                [@"C:\Games\Wuthering Waves.exe", @"C:\Games\Client-Win64-Shipping.exe"]));
+            CollectionAssert.AreEqual(new uint[] { 1235 }, result.Select(process => process.Id).ToArray());
+            Assert.IsTrue(ProcessScan.TryReadProcessSnapshot(data, address, data.Length, out var cloneOnly,
+                [@"C:\Games\Wuthering Waves.exe"]));
+            Assert.AreEqual(0, cloneOnly.Length);
+        });
+    }
+
+    [TestMethod]
     public void FilteringDoesNotHideMalformedUnrelatedRecordsOrReturnAPartialSnapshot()
     {
         WithEntries(["Wuthering Waves.exe", "unrelated.exe"], (data, address, offsets) =>
@@ -266,6 +286,7 @@ public sealed class NativeProcessSnapshotTests
     private static ProcessScan.SystemProcessInformationHeader Header(int id) => new()
     {
         UniqueProcessId = (IntPtr)id,
+        NumberOfThreads = 1,
         CreateTime = CreatedUtc.ToFileTimeUtc(),
     };
 
