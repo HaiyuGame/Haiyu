@@ -132,6 +132,7 @@ public interface IGameContextV2
     /// </summary>
     /// <returns></returns>
     Task<bool> StartGameAsync();
+    Task<bool> StopGameAsync();
 
     /// <summary>
     /// 更新游戏

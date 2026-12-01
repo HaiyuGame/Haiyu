@@ -556,6 +556,14 @@
 
                                 <Button.Flyout>
                                     <MenuFlyout Placement="Bottom">
+                                        <MenuFlyoutItem
+                                            Command="{x:Bind ViewModel.ForceStopGameCommand}"
+                                            Text="{x:Bind helper:LanguageService.GetString('GamePage_ForceStopGame')}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE71A;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutSeparator />
                                         <ToggleMenuFlyoutItem
                                             IsChecked="{x:Bind ViewModel.IsDx11Launcher, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                             Text="{x:Bind helper:LanguageService.GetString('Display_DX11Startup')}"

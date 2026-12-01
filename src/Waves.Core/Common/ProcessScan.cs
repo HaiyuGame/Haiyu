@@ -100,6 +100,38 @@ public static class ProcessScan
         }
     }
 
+    /// <summary>
+    /// 使用 QueryFullProcessImageName 获取完整进程路径，适用于较长路径和管理员游戏进程。
+    /// 无法查询时返回 null，调用方不得退回仅按进程名匹配。
+    /// </summary>
+    public static string? TryGetProcessPath(uint processId)
+    {
+        var handle = OpenProcess(ProcessAccessFlags.QueryLimitedInformation, false, processId);
+        if (handle == IntPtr.Zero)
+            return null;
+        try
+        {
+            var path = new StringBuilder(32768);
+            var length = path.Capacity;
+            if (QueryFullProcessImageName(handle, 0, path, ref length))
+                return path.ToString();
+            return null;
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // 进程可能在读取路径期间退出，或拒绝查询权限；调用方应跳过无法确认的进程。
+            return null;
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
+
+    [DllImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryFullProcessImageName(IntPtr hProcess, uint flags, StringBuilder path, ref int size);
+
 
     [Flags]
     public enum ProcessAccessFlags : uint
