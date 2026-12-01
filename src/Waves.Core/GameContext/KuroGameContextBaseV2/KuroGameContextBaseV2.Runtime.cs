@@ -3,6 +3,8 @@ namespace Waves.Core.GameContext;
 partial class KuroGameContextBaseV2
 {
     private System.Timers.Timer? gameRunTimer;
+    private string? _processDetectionFolder;
+    private string[] _processDetectionPaths = [];
     private GamePlayTimeTracker? _playTimeTracker;
     private DateTime _lastPlayTimeSaveUtc;
     private DateTime _savedRecordedUntilUtc;
@@ -43,9 +45,14 @@ partial class KuroGameContextBaseV2
         if (!_isStarting || executablePaths.Length == 0)
         {
             var gameFolder = await GameLocalConfig.GetConfigAsync(GameLocalSettingName.GameLauncherBassFolder, token);
-            executablePaths = !string.IsNullOrWhiteSpace(gameFolder) && Path.IsPathFullyQualified(gameFolder)
-                ? GameProcessService.GetExecutablePaths(gameFolder, GameType)
-                : [];
+            if (!string.Equals(gameFolder, _processDetectionFolder, StringComparison.Ordinal))
+            {
+                _processDetectionPaths = !string.IsNullOrWhiteSpace(gameFolder) && Path.IsPathFullyQualified(gameFolder)
+                    ? GameProcessService.GetExecutablePaths(gameFolder, GameType)
+                    : [];
+                _processDetectionFolder = gameFolder;
+            }
+            executablePaths = _processDetectionPaths;
         }
         var processState = await Task.Run(() => GameProcessService.GetState(executablePaths), token);
         if (!processState.IsAvailable)

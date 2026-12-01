@@ -375,6 +375,66 @@ public sealed class GameProcessServiceTests
         Assert.IsFalse(launcher.HasExited);
     }
 
+    [TestMethod]
+    public async Task ConcurrentQueriesDoNotMixReusedSnapshotOrPathBuffers()
+    {
+        var paths = Paths();
+        var otherPaths = GameProcessService.GetExecutablePaths(Path.Combine(directory, "other"), GameType.Waves);
+        var game = Start(paths[1]);
+        var other = Start(otherPaths[1]);
+        var expected = ProcessScan.TryGetNativePath(paths[1]);
+        var expectedOther = ProcessScan.TryGetNativePath(otherPaths[1]);
+        Assert.IsNotNull(expected);
+        Assert.IsNotNull(expectedOther);
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => Task.Run(() =>
+        {
+            for (var i = 0; i < 8; i++)
+            {
+                Assert.IsTrue(GameProcessService.GetState(paths).IsRunning);
+                Assert.AreEqual(expected, ProcessScan.TryGetProcessImagePathById((uint)game.Id), true);
+                Assert.AreEqual(expectedOther, ProcessScan.TryGetProcessImagePathById((uint)other.Id), true);
+                Assert.IsTrue(ProcessScan.ProcessImagePathMatches((uint)game.Id, [expected]));
+                Assert.IsFalse(ProcessScan.ProcessImagePathMatches((uint)game.Id, [expectedOther]));
+                Assert.AreEqual(expected, ProcessScan.TryGetNativePath(paths[1]), true);
+                Assert.IsTrue(ProcessScan.TryGetProcessSnapshot(out var snapshot, paths));
+                Assert.IsTrue(snapshot.Any(process => process.Id == (uint)game.Id));
+                Assert.IsTrue(snapshot.Any(process => process.Id == (uint)other.Id));
+            }
+        })));
+    }
+
+    [TestMethod]
+    public void SnapshotResultsRemainValidAfterTheBufferIsReused()
+    {
+        var paths = Paths();
+        var game = Start(paths[1]);
+        Assert.IsTrue(ProcessScan.TryGetProcessSnapshot(out var first, paths));
+        var original = first.Single(process => process.Id == (uint)game.Id);
+        Assert.IsTrue(ProcessScan.TryGetProcessSnapshot(out var second, [@"C:\missing\no-such-game.exe"]));
+        Assert.AreEqual(0, second.Length);
+        GC.Collect();
+        Assert.AreEqual(original, first.Single(process => process.Id == (uint)game.Id));
+        Assert.AreEqual("Client-Win64-Shipping.exe", original.ImageName);
+    }
+
+    [TestMethod]
+    public async Task ChangingTheIdleGameDirectoryUpdatesThePreparedExecutablePaths()
+    {
+        var context = await CreateContextAsync();
+        Assert.IsFalse(context.RuntimeState.IsRunning);
+        var oldGame = Start(Paths()[1]);
+        var newFolder = Path.Combine(directory, "new-installation");
+        var newPaths = GameProcessService.GetExecutablePaths(newFolder, GameType.Waves);
+        await context.GameLocalConfig.SaveConfigAsync(GameLocalSettingName.GameLauncherBassFolder, newFolder);
+        await context.SynchronizeGameProcessAsync();
+        Assert.IsFalse(context.RuntimeState.IsRunning);
+        Start(newPaths[1]);
+        await context.SynchronizeGameProcessAsync();
+        Assert.IsTrue(context.RuntimeState.IsRunning);
+        Assert.IsTrue(await context.StopGameAsync());
+        Assert.IsFalse(oldGame.HasExited);
+    }
+
     private async Task<TestContext> CreateContextAsync(string? settingsPath = null)
     {
         var context = new TestContext

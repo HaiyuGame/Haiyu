@@ -28,8 +28,13 @@ internal static class GameProcessService
     {
         if (!TryGetGameProcessSnapshot(executablePaths, out var processes))
             return new(false, null, false);
-        var earliestStartTime = processes.Where(process => process.StartTimeUtc.HasValue)
-            .Select(process => process.StartTimeUtc).Min();
+        DateTime? earliestStartTime = null;
+        foreach (var process in processes)
+        {
+            if (process.StartTimeUtc is { } startTime
+                && (!earliestStartTime.HasValue || startTime < earliestStartTime.Value))
+                earliestStartTime = startTime;
+        }
         return new(processes.Length > 0, earliestStartTime);
     }
 
@@ -46,13 +51,28 @@ internal static class GameProcessService
         processes = [];
         if (executablePaths.Count == 0)
             return true;
-        var paths = executablePaths.Select(ProcessScan.TryGetNativePath).OfType<string>()
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (paths.Count == 0 || !ProcessScan.TryGetProcessSnapshot(out var snapshot))
+        var targets = executablePaths as string[] ?? executablePaths.ToArray();
+        var paths = new string[targets.Length];
+        var pathCount = 0;
+        foreach (var target in targets)
+        {
+            if (ProcessScan.TryGetNativePath(target) is { } path)
+                paths[pathCount++] = path;
+        }
+        if (pathCount == 0 || !ProcessScan.TryGetProcessSnapshot(out var snapshot, targets))
             return false;
-        var names = executablePaths.Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        processes = snapshot.Where(process => names.Contains(process.ImageName)
-            && ProcessScan.TryGetProcessImagePathById(process.Id) is { } path && paths.Contains(path)).ToArray();
+        var count = 0;
+        foreach (var process in snapshot)
+        {
+            // 直接比较原生路径 span，不为每个候选进程复制完整路径字符串。
+            if (ProcessScan.ProcessImagePathMatches(process.Id, paths.AsSpan(0, pathCount)))
+                snapshot[count++] = process;
+        }
+        if (count == 0)
+            return true;
+        if (count != snapshot.Length)
+            Array.Resize(ref snapshot, count);
+        processes = snapshot;
         return true;
     }
 

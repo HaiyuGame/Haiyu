@@ -5,6 +5,15 @@
 /// </summary>
 public static class ProcessScan
 {
+    private static readonly object SnapshotLock = new();
+    private static readonly object PathQueryLock = new();
+    private static readonly int ProcessHeaderLength = Marshal.SizeOf<SystemProcessInformationHeader>();
+    private static readonly uint ProcessIdHeaderLength = (uint)Marshal.SizeOf<SystemProcessIdInformationHeader>();
+    private static byte[]? _snapshotBuffer;
+    private static char[]? _pathBuffer;
+    private const int MaxSnapshotBufferLength = 64 * 1024 * 1024;
+    private const int MaxPathBufferLength = ushort.MaxValue / sizeof(char);
+
     public enum CREATE_TOOLHELP_SNAPSHOT_FLAGS : uint
     {
         TH32CS_SNAPPROCESS = 0x00000002
@@ -136,55 +145,55 @@ public static class ProcessScan
 
     internal readonly record struct ProcessSnapshot(uint Id, string ImageName, DateTime? StartTimeUtc);
 
-    internal static bool TryGetProcessSnapshot(out ProcessSnapshot[] processes)
+    internal static bool TryGetProcessSnapshot(out ProcessSnapshot[] processes,
+        ReadOnlySpan<string> executablePaths = default)
     {
-        processes = [];
-        const int maxBufferLength = 64 * 1024 * 1024;
-        var bufferLength = 1024 * 1024;
-        // 对照 System Informer phlib/native.c: PhEnumProcessesEx，处理两种缓冲区不足状态。
-        for (var attempt = 0; attempt < 4; attempt++)
+        // 快照与解析共用固定缓冲区；不让指向该缓冲区的 span 逃出锁的生命周期。
+        lock (SnapshotLock)
         {
-            var buffer = Marshal.AllocHGlobal(bufferLength);
-            try
+            processes = [];
+            _snapshotBuffer ??= GC.AllocateUninitializedArray<byte>(1024 * 1024, pinned: true);
+            // 对照 System Informer phlib/native.c: PhEnumProcessesEx，处理两种缓冲区不足状态。
+            for (var attempt = 0; attempt < 4; attempt++)
             {
-                var status = NtQuerySystemInformation(SystemProcessInformation, buffer, (uint)bufferLength, out var requiredLength);
+                var buffer = _snapshotBuffer;
+                var address = Marshal.UnsafeAddrOfPinnedArrayElement(buffer, 0);
+                var status = NtQuerySystemInformation(SystemProcessInformation, address, (uint)buffer.Length, out var requiredLength);
                 if (IsBufferTooSmall(status))
                 {
-                    var nextLength = Math.Max((long)bufferLength * 2, requiredLength);
-                    if (nextLength > maxBufferLength)
+                    var nextLength = Math.Max((long)buffer.Length * 2, requiredLength);
+                    if (nextLength > MaxSnapshotBufferLength)
                         return false;
-                    bufferLength = (int)nextLength;
+                    // 不复制旧数据：下次查询会重新填充整个快照。
+                    _snapshotBuffer = GC.AllocateUninitializedArray<byte>((int)nextLength, pinned: true);
                     continue;
                 }
-                if (status < 0 || requiredLength > bufferLength)
+                if (status < 0 || requiredLength > buffer.Length)
                     return false;
-                return TryReadProcessSnapshot(buffer,
-                    requiredLength == 0 ? bufferLength : (int)requiredLength, out processes);
+                return TryReadProcessSnapshot(buffer, address,
+                    requiredLength == 0 ? buffer.Length : (int)requiredLength, out processes, executablePaths);
             }
-            finally
-            {
-                Marshal.FreeHGlobal(buffer);
-            }
+            return false;
         }
-        return false;
     }
 
-    internal static bool TryReadProcessSnapshot(IntPtr buffer, int length, out ProcessSnapshot[] processes)
+    internal static bool TryReadProcessSnapshot(byte[] buffer, IntPtr bufferAddress, int length,
+        out ProcessSnapshot[] processes, ReadOnlySpan<string> executablePaths = default)
     {
         processes = [];
-        var result = new List<ProcessSnapshot>();
-        var headerLength = Marshal.SizeOf<SystemProcessInformationHeader>();
-        if (buffer == IntPtr.Zero || length < headerLength)
+        if (bufferAddress == IntPtr.Zero || length < ProcessHeaderLength || length > buffer.Length)
             return false;
+        ReadOnlySpan<byte> data = buffer.AsSpan(0, length);
+        List<ProcessSnapshot>? result = null;
         var offset = 0;
-        while (offset <= length - headerLength)
+        while (offset <= length - ProcessHeaderLength)
         {
-            var entry = Marshal.PtrToStructure<SystemProcessInformationHeader>(IntPtr.Add(buffer, offset));
+            ref readonly var entry = ref MemoryMarshal.AsRef<SystemProcessInformationHeader>(data[offset..]);
             var processId = entry.UniqueProcessId.ToInt64();
-            var imageName = ReadUnicodeString(entry.ImageName, buffer, length);
-            if (imageName == null)
+            if (!TryReadUnicodeString(entry.ImageName, data, bufferAddress, out var imageName))
                 return false;
-            if (processId > 0 && processId <= uint.MaxValue)
+            // 先在原始快照上匹配，避免为系统中所有无关进程创建字符串和记录。
+            if (processId > 0 && processId <= uint.MaxValue && MatchesExecutableName(imageName, executablePaths))
             {
                 DateTime? startTime = null;
                 if (entry.CreateTime > 0)
@@ -198,17 +207,29 @@ public static class ProcessScan
                         // 保留进程存在信息，不用无效创建时间计时，也不回退到打开进程句柄。
                     }
                 }
-                result.Add(new((uint)processId, imageName, startTime));
+                (result ??= []).Add(new((uint)processId, imageName.ToString(), startTime));
             }
             if (entry.NextEntryOffset == 0)
             {
-                processes = result.ToArray();
+                processes = result?.ToArray() ?? [];
                 return true;
             }
-            if (entry.NextEntryOffset < headerLength
-                || entry.NextEntryOffset > length - offset - headerLength)
+            if (entry.NextEntryOffset < ProcessHeaderLength
+                || entry.NextEntryOffset > length - offset - ProcessHeaderLength)
                 return false;
             offset += (int)entry.NextEntryOffset;
+        }
+        return false;
+    }
+
+    private static bool MatchesExecutableName(ReadOnlySpan<char> imageName, ReadOnlySpan<string> executablePaths)
+    {
+        if (executablePaths.IsEmpty)
+            return true;
+        foreach (var path in executablePaths)
+        {
+            if (imageName.Equals(Path.GetFileName(path.AsSpan()), StringComparison.OrdinalIgnoreCase))
+                return true;
         }
         return false;
     }
@@ -216,80 +237,125 @@ public static class ProcessScan
     /// <summary>按 PID 查询 NT 完整路径；ProcessId 字段是 PID 值，不是进程句柄。</summary>
     internal static string? TryGetProcessImagePathById(uint processId)
     {
-        var bufferLength = 512;
+        lock (PathQueryLock)
+            return TryQueryProcessImagePath(processId, out var path) ? path.ToString() : null;
+    }
+
+    internal static bool ProcessImagePathMatches(uint processId, ReadOnlySpan<string> paths)
+    {
+        lock (PathQueryLock)
+        {
+            if (!TryQueryProcessImagePath(processId, out var path))
+                return false;
+            foreach (var expected in paths)
+            {
+                if (path.Equals(expected, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
+        }
+    }
+
+    // 调用方须持有 PathQueryLock，返回的 span 仅可在锁内使用。
+    private static bool TryQueryProcessImagePath(uint processId, out ReadOnlySpan<char> path)
+    {
+        path = default;
+        _pathBuffer ??= GC.AllocateUninitializedArray<char>(256, pinned: true);
         // 对照 System Informer phlib/nativeprocess.c: PhGetProcessImageFileNameByProcessId。
         for (var attempt = 0; attempt < 4; attempt++)
         {
-            var buffer = Marshal.AllocHGlobal(bufferLength);
-            try
+            var buffer = _pathBuffer;
+            var address = Marshal.UnsafeAddrOfPinnedArrayElement(buffer, 0);
+            var information = new SystemProcessIdInformationHeader
             {
-                var information = new SystemProcessIdInformationHeader
-                {
-                    ProcessId = (IntPtr)processId,
-                    ImageName = new NativeUnicodeString { MaximumLength = (ushort)bufferLength, Buffer = buffer },
-                };
-                var status = NtQuerySystemInformation(SystemProcessIdInformation, ref information,
-                    (uint)Marshal.SizeOf<SystemProcessIdInformationHeader>(), out _);
-                if (IsBufferTooSmall(status))
-                {
-                    // 此信息类通过 UNICODE_STRING.MaximumLength 返回所需长度。
-                    var nextLength = Math.Max(bufferLength * 2, information.ImageName.MaximumLength);
-                    if (nextLength > ushort.MaxValue)
-                        return null;
-                    bufferLength = nextLength;
-                    continue;
-                }
-                if (status < 0)
-                    return null;
-                var imageName = ReadUnicodeString(information.ImageName, buffer, bufferLength);
-                return string.IsNullOrEmpty(imageName) ? null : imageName;
-            }
-            finally
+                ProcessId = (IntPtr)processId,
+                ImageName = new NativeUnicodeString { MaximumLength = (ushort)(buffer.Length * sizeof(char)), Buffer = address },
+            };
+            var status = NtQuerySystemInformation(SystemProcessIdInformation, ref information, ProcessIdHeaderLength, out _);
+            if (IsBufferTooSmall(status))
             {
-                Marshal.FreeHGlobal(buffer);
+                // 此信息类通过 UNICODE_STRING.MaximumLength 返回所需字节数。
+                var nextLength = Math.Max(buffer.Length * 2, (information.ImageName.MaximumLength + 1) / sizeof(char));
+                if (buffer.Length == MaxPathBufferLength)
+                    return false;
+                _pathBuffer = GC.AllocateUninitializedArray<char>(Math.Min(nextLength, MaxPathBufferLength), pinned: true);
+                continue;
             }
+            return status >= 0 && TryReadUnicodeString(information.ImageName,
+                MemoryMarshal.AsBytes(buffer.AsSpan()), address, out path) && !path.IsEmpty;
         }
-        return null;
+        return false;
     }
 
     /// <summary>把配置的 DOS 路径映射为 NT 路径以便完整匹配，不打开游戏文件或进程。</summary>
     internal static string? TryGetNativePath(string path)
     {
-        for (var attempt = 0; attempt < 8; attempt++)
+        lock (PathQueryLock)
         {
-            if (path.StartsWith(@"\??\", StringComparison.Ordinal)
-                || path.StartsWith(@"\\?\", StringComparison.Ordinal))
-                path = path[4..];
-            if (path.StartsWith(@"UNC\", StringComparison.OrdinalIgnoreCase))
-                path = @"\\" + path[4..];
-            if (path.StartsWith(@"\\", StringComparison.Ordinal))
-                return @"\Device\Mup" + path[1..];
-            if (path.Length < 3 || path[1] != ':' || path[2] != '\\')
-                return null;
-            var target = new StringBuilder(32768);
-            if (QueryDosDevice(path[..2], target, target.Capacity) == 0)
-                return null;
-            var devicePath = target.ToString() + path[2..];
-            if (devicePath.StartsWith(@"\??\", StringComparison.Ordinal))
+            for (var attempt = 0; attempt < 8; attempt++)
             {
-                // SUBST 盘符可指向另一盘符下的目录，继续解析并限制循环次数。
-                path = devicePath;
-                continue;
+                if (path.StartsWith(@"\??\", StringComparison.Ordinal)
+                    || path.StartsWith(@"\\?\", StringComparison.Ordinal))
+                    path = path[4..];
+                if (path.StartsWith(@"UNC\", StringComparison.OrdinalIgnoreCase))
+                    path = @"\\" + path[4..];
+                if (path.StartsWith(@"\\", StringComparison.Ordinal))
+                    return @"\Device\Mup" + path[1..];
+                if (path.Length < 3 || path[1] != ':' || path[2] != '\\')
+                    return null;
+                if (!TryQueryDosDevice(path[..2], out var target))
+                    return null;
+                var devicePath = string.Concat(target, path.AsSpan(2));
+                if (devicePath.StartsWith(@"\??\", StringComparison.Ordinal))
+                {
+                    // SUBST 盘符可指向另一盘符下的目录，继续解析并限制循环次数。
+                    path = devicePath;
+                    continue;
+                }
+                return devicePath;
             }
-            return devicePath;
+            return null;
         }
-        return null;
     }
 
-    private static string? ReadUnicodeString(NativeUnicodeString value, IntPtr buffer, int bufferLength)
+    // 调用方须持有 PathQueryLock；映射每次重新查询，不缓存可能变化的盘符关系。
+    private static bool TryQueryDosDevice(string drive, out ReadOnlySpan<char> target)
     {
+        target = default;
+        _pathBuffer ??= GC.AllocateUninitializedArray<char>(256, pinned: true);
+        while (true)
+        {
+            var buffer = _pathBuffer;
+            var result = QueryDosDevice(drive, Marshal.UnsafeAddrOfPinnedArrayElement(buffer, 0), buffer.Length);
+            if (result != 0)
+            {
+                if (result > buffer.Length)
+                    return false;
+                var characters = buffer.AsSpan(0, (int)result);
+                var terminator = characters.IndexOf('\0');
+                if (terminator <= 0)
+                    return false;
+                target = characters[..terminator];
+                return true;
+            }
+            if (Marshal.GetLastWin32Error() != 122 || buffer.Length == MaxPathBufferLength)
+                return false;
+            _pathBuffer = GC.AllocateUninitializedArray<char>(Math.Min(buffer.Length * 2, MaxPathBufferLength), pinned: true);
+        }
+    }
+
+    private static bool TryReadUnicodeString(NativeUnicodeString value, ReadOnlySpan<byte> buffer,
+        IntPtr bufferAddress, out ReadOnlySpan<char> text)
+    {
+        text = default;
         if (value.Length == 0)
-            return string.Empty;
-        var offset = value.Buffer.ToInt64() - buffer.ToInt64();
+            return true;
+        var offset = value.Buffer.ToInt64() - bufferAddress.ToInt64();
         if ((value.Length & 1) != 0 || value.Length > value.MaximumLength
-            || offset < 0 || offset > bufferLength - value.Length)
-            return null;
-        return Marshal.PtrToStringUni(value.Buffer, value.Length / sizeof(char));
+            || offset < 0 || offset > buffer.Length - value.Length)
+            return false;
+        text = MemoryMarshal.Cast<byte, char>(buffer.Slice((int)offset, value.Length));
+        return true;
     }
 
     private static bool IsBufferTooSmall(int status) =>
@@ -353,7 +419,7 @@ public static class ProcessScan
     private static extern uint GetLogicalDrives();
 
     [DllImport("kernel32.dll", EntryPoint = "QueryDosDeviceW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern uint QueryDosDevice(string deviceName, StringBuilder targetPath, int maximumLength);
+    private static extern uint QueryDosDevice(string deviceName, IntPtr targetPath, int maximumLength);
 
     [Flags]
     public enum ProcessAccessFlags : uint
