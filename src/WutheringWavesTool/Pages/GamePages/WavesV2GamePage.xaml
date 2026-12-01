@@ -560,7 +560,7 @@
                                             Command="{x:Bind ViewModel.ForceStopGameCommand}"
                                             Text="{x:Bind helper:LanguageService.GetString('GamePage_ForceStopGame')}">
                                             <MenuFlyoutItem.Icon>
-                                                <FontIcon Glyph="&#xE71A;" />
+                                                <FontIcon Glyph="&#xE7E8;" />
                                             </MenuFlyoutItem.Icon>
                                         </MenuFlyoutItem>
                                         <MenuFlyoutSeparator />

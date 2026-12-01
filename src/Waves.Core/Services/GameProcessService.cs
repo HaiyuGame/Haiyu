@@ -107,15 +107,31 @@ internal static class GameProcessService
 
             if (requiresElevation)
                 await StopElevatedAsync(executablePaths);
-
-            if (IsGameRunning(executablePaths))
-                throw new InvalidOperationException("游戏进程仍在运行");
-            return true;
         }
         finally
         {
             foreach (var process in processes)
                 process.Dispose();
+        }
+
+        // 先释放终止操作持有的进程对象，再给内核快照留出收敛时间。
+        // 退出信号后的一次快照仍可能命中正在清理的游戏，不能立即报退出失败。
+        if (!await WaitForExitAsync(executablePaths, TimeSpan.FromSeconds(10)))
+            throw new InvalidOperationException("游戏进程仍在运行");
+        return true;
+    }
+
+    internal static async Task<bool> WaitForExitAsync(IReadOnlyCollection<string> executablePaths, TimeSpan timeout)
+    {
+        var elapsed = Stopwatch.StartNew();
+        while (true)
+        {
+            if (!IsGameRunning(executablePaths))
+                return true;
+            var remaining = timeout - elapsed.Elapsed;
+            if (remaining <= TimeSpan.Zero)
+                return false;
+            await Task.Delay(remaining < TimeSpan.FromMilliseconds(100) ? remaining : TimeSpan.FromMilliseconds(100));
         }
     }
 

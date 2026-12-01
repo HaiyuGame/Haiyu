@@ -173,6 +173,34 @@ public sealed class GameProcessServiceTests
         Assert.AreEqual(path, ProcessScan.TryGetProcessPath((uint)process.Id), true);
     }
 
+    [DataTestMethod]
+    [DataRow(GameType.Waves)]
+    [DataRow(GameType.Punish)]
+    public async Task ExitVerificationWaitsForTheGameToDisappear(GameType gameType)
+    {
+        var paths = GameProcessService.GetExecutablePaths(directory, gameType);
+        var game = Start(paths[^1]);
+        var verification = GameProcessService.WaitForExitAsync(paths, TimeSpan.FromSeconds(5));
+        Assert.IsFalse(verification.IsCompleted);
+        await Task.Delay(150);
+        game.Kill();
+        await game.WaitForExitAsync();
+        Assert.IsTrue(await verification);
+        Assert.IsFalse(GameProcessService.IsGameRunning(paths));
+    }
+
+    [DataTestMethod]
+    [DataRow(GameType.Waves)]
+    [DataRow(GameType.Punish)]
+    public async Task ExitVerificationDoesNotReportSuccessWhileTheGameIsStillRunning(GameType gameType)
+    {
+        var paths = GameProcessService.GetExecutablePaths(directory, gameType);
+        var game = Start(paths[^1]);
+        Assert.IsFalse(await GameProcessService.WaitForExitAsync(paths, TimeSpan.FromMilliseconds(150)));
+        Assert.IsFalse(game.HasExited);
+        Assert.IsTrue(GameProcessService.IsGameRunning(paths));
+    }
+
     [TestMethod]
     public async Task StopsRootExecutable()
     {
@@ -294,12 +322,15 @@ public sealed class GameProcessServiceTests
         Assert.AreEqual(TimeSpan.Zero, context.GetGameTime());
     }
 
-    [TestMethod]
-    public async Task IdleMonitorDetectsExternalGameAgainAfterExit()
+    [DataTestMethod]
+    [DataRow(GameType.Waves)]
+    [DataRow(GameType.Punish)]
+    public async Task IdleMonitorDetectsExternalGameAgainAfterExit(GameType gameType)
     {
-        var context = await CreateContextAsync();
+        var executablePath = GameProcessService.GetExecutablePaths(directory, gameType)[^1];
+        var context = await CreateContextAsync(gameType: gameType);
         Assert.IsFalse(context.RuntimeState.IsRunning);
-        var first = Start(Paths()[1]);
+        var first = Start(executablePath);
         await WaitUntilAsync(() => context.RuntimeState.IsRunning);
         var attachedTotal = context.RuntimeState.TotalTime;
         await WaitUntilAsync(() => context.RuntimeState.TotalTime > attachedTotal);
@@ -307,7 +338,7 @@ public sealed class GameProcessServiceTests
         await first.WaitForExitAsync();
         await WaitUntilAsync(() => !context.RuntimeState.IsRunning);
         var previousTotal = context.RuntimeState.TotalTime;
-        Start(Paths()[1]);
+        Start(executablePath);
         await WaitUntilAsync(() => context.RuntimeState.IsRunning);
         Assert.IsTrue(context.RuntimeState.TotalTime >= previousTotal);
         Assert.IsTrue(await context.StopGameAsync());
@@ -435,9 +466,56 @@ public sealed class GameProcessServiceTests
         Assert.IsFalse(oldGame.HasExited);
     }
 
-    private async Task<TestContext> CreateContextAsync(string? settingsPath = null)
+    [TestMethod]
+    public void PunishUsesItsOwnExecutablePaths()
     {
-        var context = new TestContext
+        CollectionAssert.AreEqual(new[] { Path.Combine(directory, "PGR.exe") },
+            GameProcessService.GetExecutablePaths(directory, GameType.Punish));
+    }
+
+    [TestMethod]
+    public async Task TracksAndStopsExternallyStartedPunishGame()
+    {
+        var path = GameProcessService.GetExecutablePaths(directory, GameType.Punish).Single();
+        var game = Start(path);
+        await Task.Delay(1200);
+        var context = await CreateContextAsync(gameType: GameType.Punish);
+        Assert.IsTrue(context.RuntimeState.IsRunning);
+        Assert.IsTrue(context.GetGameTime() >= TimeSpan.FromSeconds(1));
+        Assert.IsTrue(context.RuntimeState.TotalTime >= TimeSpan.FromSeconds(1));
+        Assert.IsFalse(await context.StartGameAsync());
+        Assert.IsTrue(await context.StopGameAsync());
+        Assert.IsTrue(game.HasExited);
+        Assert.IsFalse(context.RuntimeState.IsRunning);
+        Assert.AreEqual(TimeSpan.Zero, context.GetGameTime());
+        var saved = await context.GameLocalConfig.GetConfigAsync(GameLocalSettingName.GameRunTotalTime);
+        Assert.AreEqual((long)context.RuntimeState.TotalTime.TotalSeconds, long.Parse(saved!));
+    }
+
+    [TestMethod]
+    public async Task PunishScanAndStopExcludeOtherInstallationsWavesAndCustomLaunchers()
+    {
+        var paths = GameProcessService.GetExecutablePaths(directory, GameType.Punish);
+        var otherPaths = GameProcessService.GetExecutablePaths(Path.Combine(directory, "other"), GameType.Punish);
+        var other = Start(otherPaths.Single());
+        var waves = Start(Paths()[1]);
+        var launcher = Start(Path.Combine(directory, "mod-loader.exe"));
+        var context = await CreateContextAsync(gameType: GameType.Punish);
+        Assert.IsFalse(context.RuntimeState.IsRunning);
+        Assert.IsFalse(await context.StopGameAsync());
+        var game = Start(paths.Single());
+        await context.SynchronizeGameProcessAsync();
+        Assert.IsTrue(context.RuntimeState.IsRunning);
+        Assert.IsTrue(await context.StopGameAsync());
+        Assert.IsTrue(game.HasExited);
+        Assert.IsFalse(other.HasExited);
+        Assert.IsFalse(waves.HasExited);
+        Assert.IsFalse(launcher.HasExited);
+    }
+
+    private async Task<TestContext> CreateContextAsync(string? settingsPath = null, GameType gameType = GameType.Waves)
+    {
+        var context = new TestContext(gameType)
         {
             GamerConfigPath = settingsPath ?? Path.Combine(directory, "settings", Guid.NewGuid().ToString("N")),
             HttpClientService = new HttpClientService(),
@@ -475,14 +553,14 @@ public sealed class GameProcessServiceTests
             await Task.Delay(50, timeout.Token);
     }
 
-    private sealed class TestContext() : KuroGameContextBaseV2(
-        new KuroGameApiConfig { GameExeName = "Wuthering Waves.exe" },
+    private sealed class TestContext(GameType gameType = GameType.Waves) : KuroGameContextBaseV2(
+        new KuroGameApiConfig { GameExeName = gameType == GameType.Punish ? "PGR.exe" : "Wuthering Waves.exe" },
         "runtime-test", "runtime-test", new Breaker(), new GrayExtension.GrayOpenService())
     {
         public override bool IsBunle => false;
         public override bool SupportsPackageType => false;
         public override string GameContextNameKey => "runtime-test";
-        public override GameType GameType => GameType.Waves;
+        public override GameType GameType => gameType;
         public override Type ContextType => GetType();
     }
 
