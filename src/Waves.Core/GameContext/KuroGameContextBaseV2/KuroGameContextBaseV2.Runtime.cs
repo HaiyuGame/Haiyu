@@ -48,6 +48,12 @@ partial class KuroGameContextBaseV2
                 : [];
         }
         var processState = await Task.Run(() => GameProcessService.GetState(executablePaths), token);
+        if (!processState.IsAvailable)
+        {
+            // 查询失败不是游戏退出；保留上一状态，下次轮询重试。
+            PublishRuntimeState();
+            return;
+        }
         var now = DateTime.UtcNow;
         if (processState.IsRunning)
         {

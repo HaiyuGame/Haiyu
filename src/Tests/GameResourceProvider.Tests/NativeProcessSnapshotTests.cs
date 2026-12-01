@@ -1,0 +1,171 @@
+using System.Runtime.InteropServices;
+using Waves.Core.Common;
+
+namespace Project.Test;
+
+[TestClass]
+public sealed class NativeProcessSnapshotTests
+{
+    private static readonly DateTime CreatedUtc = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+    private static int HeaderLength => Marshal.SizeOf<ProcessScan.SystemProcessInformationHeader>();
+
+    [TestMethod]
+    public void PrefixLayoutMatchesSystemInformerWindows10And11Definitions()
+    {
+        Assert.AreEqual(0, Offset<ProcessScan.SystemProcessInformationHeader>("NextEntryOffset"));
+        Assert.AreEqual(32, Offset<ProcessScan.SystemProcessInformationHeader>("CreateTime"));
+        Assert.AreEqual(56, Offset<ProcessScan.SystemProcessInformationHeader>("ImageName"));
+        Assert.AreEqual(IntPtr.Size == 8 ? 80 : 68,
+            Offset<ProcessScan.SystemProcessInformationHeader>("UniqueProcessId"));
+        Assert.AreEqual(IntPtr.Size == 8 ? 88 : 72, HeaderLength);
+        Assert.AreEqual(IntPtr.Size == 8 ? 8 : 4, Offset<ProcessScan.NativeUnicodeString>("Buffer"));
+        Assert.AreEqual(IntPtr.Size == 8 ? 16 : 8, Marshal.SizeOf<ProcessScan.NativeUnicodeString>());
+        Assert.AreEqual(IntPtr.Size, Offset<ProcessScan.SystemProcessIdInformationHeader>("ImageName"));
+        Assert.AreEqual(IntPtr.Size == 8 ? 24 : 12, Marshal.SizeOf<ProcessScan.SystemProcessIdInformationHeader>());
+    }
+
+    [TestMethod]
+    public void ReadsImageNameAndCreationTimeFromTheSystemSnapshot()
+    {
+        const string name = "Client-Win64-Shipping.exe";
+        WithBuffer(HeaderLength + name.Length * sizeof(char), buffer =>
+        {
+            var entry = Header(1234);
+            entry.ImageName = new()
+            {
+                Buffer = IntPtr.Add(buffer, HeaderLength),
+                Length = (ushort)(name.Length * sizeof(char)),
+                MaximumLength = (ushort)(name.Length * sizeof(char)),
+            };
+            Marshal.StructureToPtr(entry, buffer, false);
+            Marshal.Copy(name.ToCharArray(), 0, entry.ImageName.Buffer, name.Length);
+            Assert.IsTrue(ProcessScan.TryReadProcessSnapshot(buffer, HeaderLength + name.Length * sizeof(char), out var result));
+            Assert.AreEqual(1, result.Length);
+            Assert.AreEqual(1234u, result[0].Id);
+            Assert.AreEqual(name, result[0].ImageName);
+            Assert.AreEqual(CreatedUtc, result[0].StartTimeUtc);
+        });
+    }
+
+    [TestMethod]
+    public void NextEntryOffsetSkipsVariableTrailingFieldsAndThreads()
+    {
+        var nextOffset = HeaderLength + 1024;
+        WithBuffer(nextOffset + HeaderLength, buffer =>
+        {
+            var first = Header(1234);
+            first.NextEntryOffset = (uint)nextOffset;
+            Marshal.StructureToPtr(first, buffer, false);
+            Marshal.StructureToPtr(Header(5678), IntPtr.Add(buffer, nextOffset), false);
+            Assert.IsTrue(ProcessScan.TryReadProcessSnapshot(buffer, nextOffset + HeaderLength, out var result));
+            CollectionAssert.AreEqual(new uint[] { 1234, 5678 }, result.Select(process => process.Id).ToArray());
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow(1u)]
+    [DataRow(uint.MaxValue)]
+    public void RejectsInvalidEntryOffsetsWithoutReturningAPartialSnapshot(uint nextOffset)
+    {
+        WithBuffer(HeaderLength, buffer =>
+        {
+            var entry = Header(1234);
+            entry.NextEntryOffset = nextOffset;
+            Marshal.StructureToPtr(entry, buffer, false);
+            Assert.IsFalse(ProcessScan.TryReadProcessSnapshot(buffer, HeaderLength, out var result));
+            Assert.AreEqual(0, result.Length);
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow("before-buffer")]
+    [DataRow("after-buffer")]
+    [DataRow("odd-length")]
+    [DataRow("exceeds-maximum")]
+    public void RejectsInvalidUnicodeStringBounds(string kind)
+    {
+        WithBuffer(HeaderLength + 4, buffer =>
+        {
+            var entry = Header(1234);
+            entry.ImageName = new() { Buffer = IntPtr.Add(buffer, HeaderLength), Length = 4, MaximumLength = 4 };
+            switch (kind)
+            {
+                case "before-buffer": entry.ImageName.Buffer = IntPtr.Add(buffer, -2); break;
+                case "after-buffer": entry.ImageName.Buffer = IntPtr.Add(buffer, HeaderLength + 2); break;
+                case "odd-length": entry.ImageName.Length = 3; break;
+                case "exceeds-maximum": entry.ImageName.MaximumLength = 2; break;
+            }
+            Marshal.StructureToPtr(entry, buffer, false);
+            Assert.IsFalse(ProcessScan.TryReadProcessSnapshot(buffer, HeaderLength + 4, out var result));
+            Assert.AreEqual(0, result.Length);
+        });
+    }
+
+    [TestMethod]
+    public void InvalidCreationTimeKeepsTheProcessWithoutAHandleBasedFallback()
+    {
+        WithBuffer(HeaderLength, buffer =>
+        {
+            var entry = Header(1234);
+            entry.CreateTime = long.MaxValue;
+            Marshal.StructureToPtr(entry, buffer, false);
+            Assert.IsTrue(ProcessScan.TryReadProcessSnapshot(buffer, HeaderLength, out var result));
+            Assert.AreEqual(1234u, result[0].Id);
+            Assert.IsNull(result[0].StartTimeUtc);
+        });
+    }
+
+    [TestMethod]
+    public void RejectsTruncatedOrMissingNativeBuffers()
+    {
+        Assert.IsFalse(ProcessScan.TryReadProcessSnapshot(IntPtr.Zero, 0, out _));
+        WithBuffer(HeaderLength, buffer =>
+        {
+            Assert.IsFalse(ProcessScan.TryReadProcessSnapshot(buffer, HeaderLength - 1, out _));
+        });
+    }
+
+    [DataTestMethod]
+    [DataRow(-1)]
+    [DataRow(int.MinValue)]
+    public void RejectsNegativeBufferSizes(int length)
+    {
+        WithBuffer(HeaderLength, buffer =>
+        {
+            Assert.IsFalse(ProcessScan.TryReadProcessSnapshot(buffer, length, out _));
+        });
+    }
+
+    [TestMethod]
+    public void ExtendedDosPathsMapToTheSameNativePath()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "game.exe");
+        var expected = ProcessScan.TryGetNativePath(path);
+        Assert.IsNotNull(expected);
+        Assert.IsTrue(expected.StartsWith(@"\Device\", StringComparison.OrdinalIgnoreCase));
+        Assert.AreEqual(expected, ProcessScan.TryGetNativePath(@"\\?\" + path));
+        Assert.IsNull(ProcessScan.TryGetNativePath("relative/game.exe"));
+    }
+
+    private static ProcessScan.SystemProcessInformationHeader Header(int id) => new()
+    {
+        UniqueProcessId = (IntPtr)id,
+        CreateTime = CreatedUtc.ToFileTimeUtc(),
+    };
+
+    private static int Offset<T>(string name) => Marshal.OffsetOf<T>(name).ToInt32();
+
+    private static void WithBuffer(int length, Action<IntPtr> action)
+    {
+        var buffer = Marshal.AllocHGlobal(length);
+        try
+        {
+            Marshal.Copy(new byte[length], 0, buffer, length);
+            action(buffer);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
+}

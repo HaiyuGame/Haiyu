@@ -89,6 +89,33 @@ public sealed class GameProcessServiceTests
     }
 
     [TestMethod]
+    public void QueriesTheCompleteNativeImagePathByProcessId()
+    {
+        var process = Start(Paths()[1]);
+        var path = ProcessScan.TryGetProcessImagePathById((uint)process.Id);
+        Assert.IsNotNull(path);
+        Assert.AreEqual(ProcessScan.TryGetNativePath(Paths()[1]), path, true);
+        Assert.IsTrue(ProcessScan.TryGetProcessSnapshot(out var snapshot));
+        var entry = snapshot.Single(item => item.Id == (uint)process.Id);
+        Assert.AreEqual("Client-Win64-Shipping.exe", entry.ImageName);
+        Assert.IsNotNull(entry.StartTimeUtc);
+        Assert.IsNull(ProcessScan.TryGetProcessImagePathById(uint.MaxValue));
+    }
+
+    [TestMethod]
+    public void GrowsTheImagePathBufferUsingUnicodeStringMaximumLength()
+    {
+        const string fileName = "Client-Win64-Shipping.exe";
+        var segment = new string('x', Math.Max(1, 248 - directory.Length - fileName.Length - 2));
+        var path = Path.Combine(directory, segment, fileName);
+        var expected = ProcessScan.TryGetNativePath(path);
+        Assert.IsNotNull(expected);
+        Assert.IsTrue(expected.Length * sizeof(char) > 512, "测试路径必须超过首次分配的 NT 路径缓冲区。");
+        var process = Start(path);
+        Assert.AreEqual(expected, ProcessScan.TryGetProcessImagePathById((uint)process.Id), true);
+    }
+
+    [TestMethod]
     public async Task StopsRootExecutable()
     {
         var process = Start(Paths()[0]);

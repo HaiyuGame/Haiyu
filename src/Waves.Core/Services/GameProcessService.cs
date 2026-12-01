@@ -3,7 +3,7 @@ using Waves.Core.Models.Options;
 
 namespace Waves.Core.Services;
 
-internal readonly record struct GameProcessState(bool IsRunning, DateTime? StartTime);
+internal readonly record struct GameProcessState(bool IsRunning, DateTime? StartTime, bool IsAvailable = true);
 
 /// <summary>
 /// 按安装目录中的完整路径识别游戏进程，不将第三方启动器或其他目录的同名程序视为游戏。
@@ -26,53 +26,34 @@ internal static class GameProcessService
 
     internal static GameProcessState GetState(IReadOnlyCollection<string> executablePaths)
     {
-        var processes = GetGameProcesses(executablePaths);
-        try
-        {
-            if (processes.Count == 0)
-                return new(false, null);
-
-            var startTimes = ProcessScan.TryGetProcessStartTimes(
-                processes.Select(process => (uint)process.Id).ToArray()
-            );
-            DateTime? earliestStartTime = null;
-            foreach (var process in processes)
-            {
-                DateTime? startTime = null;
-                if (startTimes.TryGetValue((uint)process.Id, out var queriedStartTime))
-                {
-                    startTime = queriedStartTime;
-                }
-                else
-                {
-                    try
-                    {
-                        startTime = process.StartTime.ToUniversalTime();
-                    }
-                    catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
-                    {
-                        // 无法读取创建时间时仍保留运行状态。
-                    }
-                }
-
-                if (startTime.HasValue && (!earliestStartTime.HasValue || startTime < earliestStartTime))
-                    earliestStartTime = startTime;
-            }
-            return new(true, earliestStartTime);
-        }
-        finally
-        {
-            foreach (var process in processes)
-                process.Dispose();
-        }
+        if (!TryGetGameProcessSnapshot(executablePaths, out var processes))
+            return new(false, null, false);
+        var earliestStartTime = processes.Where(process => process.StartTimeUtc.HasValue)
+            .Select(process => process.StartTimeUtc).Min();
+        return new(processes.Length > 0, earliestStartTime);
     }
 
     internal static bool IsGameRunning(IReadOnlyCollection<string> executablePaths)
     {
-        var processes = GetGameProcesses(executablePaths);
-        foreach (var process in processes)
-            process.Dispose();
-        return processes.Count > 0;
+        if (!TryGetGameProcessSnapshot(executablePaths, out var processes))
+            throw new InvalidOperationException("无法查询游戏进程状态");
+        return processes.Length > 0;
+    }
+
+    private static bool TryGetGameProcessSnapshot(IReadOnlyCollection<string> executablePaths,
+        out ProcessScan.ProcessSnapshot[] processes)
+    {
+        processes = [];
+        if (executablePaths.Count == 0)
+            return true;
+        var paths = executablePaths.Select(ProcessScan.TryGetNativePath).OfType<string>()
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (paths.Count == 0 || !ProcessScan.TryGetProcessSnapshot(out var snapshot))
+            return false;
+        var names = executablePaths.Select(Path.GetFileName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        processes = snapshot.Where(process => names.Contains(process.ImageName)
+            && ProcessScan.TryGetProcessImagePathById(process.Id) is { } path && paths.Contains(path)).ToArray();
+        return true;
     }
 
     internal static async Task<bool> StopAsync(IReadOnlyCollection<string> executablePaths)
@@ -120,42 +101,30 @@ internal static class GameProcessService
 
     private static List<Process> GetGameProcesses(IReadOnlyCollection<string> executablePaths)
     {
-        var paths = executablePaths.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var candidates = paths.Select(Path.GetFileNameWithoutExtension)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .SelectMany(name => Process.GetProcessesByName(name!))
-            .ToArray();
-        var matches = new List<Process>();
+        if (!TryGetGameProcessSnapshot(executablePaths, out var snapshot))
+            throw new InvalidOperationException("无法查询游戏进程状态");
+        var processes = new List<Process>();
         try
         {
-            foreach (var process in candidates)
+            // 只有用户确认强制退出才创建用于结束进程的对象；运行检测不访问进程句柄。
+            foreach (var process in snapshot)
             {
                 try
                 {
-                    var path = ProcessScan.TryGetProcessPath((uint)process.Id);
-                    if (path != null && paths.Contains(path))
-                        matches.Add(process);
+                    processes.Add(Process.GetProcessById((int)process.Id));
                 }
-                catch (Win32Exception) when (process.HasExited)
+                catch (ArgumentException)
                 {
-                    // 只忽略已退出的进程；无法确认路径时不能退回按进程名结束。
+                    // 系统快照返回后进程已退出。
                 }
             }
-            return matches;
+            return processes;
         }
         catch
         {
-            foreach (var process in matches)
+            foreach (var process in processes)
                 process.Dispose();
             throw;
-        }
-        finally
-        {
-            foreach (var process in candidates)
-            {
-                if (!matches.Contains(process))
-                    process.Dispose();
-            }
         }
     }
 
