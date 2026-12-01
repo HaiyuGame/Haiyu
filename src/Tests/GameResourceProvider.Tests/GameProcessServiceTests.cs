@@ -1,4 +1,11 @@
 using System.Diagnostics;
+using System.Reflection;
+using Waves.Core.Common;
+using Waves.Core.Contracts;
+using Waves.Core.GameContext;
+using Waves.Core.Models;
+using Waves.Core.Models.CoreApi;
+using Waves.Core.Models.Options;
 using System.Text;
 using Waves.Core.Models.Enums;
 using Waves.Core.Services;
@@ -11,6 +18,7 @@ public sealed class GameProcessServiceTests
 {
     private string directory = null!;
     private readonly List<Process> processes = [];
+    private readonly List<TestContext> contexts = [];
 
     [TestInitialize]
     public void Initialize()
@@ -20,8 +28,10 @@ public sealed class GameProcessServiceTests
     }
 
     [TestCleanup]
-    public void Cleanup()
+    public async Task Cleanup()
     {
+        foreach (var context in contexts)
+            await DisposeContextAsync(context);
         foreach (var process in processes)
         {
             if (!process.HasExited)
@@ -58,6 +68,24 @@ public sealed class GameProcessServiceTests
     {
         Assert.IsFalse(GameProcessService.IsGameRunning(Paths()));
         Assert.IsFalse(await GameProcessService.StopAsync(Paths()));
+    }
+
+    [TestMethod]
+    public async Task ReadsProcessCreationTimeFromNtQuerySystemInformation()
+    {
+        var process = Start(Paths()[1]);
+        await Task.Delay(250);
+        var times = ProcessScan.TryGetProcessStartTimes([(uint)process.Id]);
+        Assert.IsTrue(times.TryGetValue((uint)process.Id, out var createdUtc), "NT 查询必须直接返回创建时间，不能由回退逻辑掩盖失败。");
+        Assert.AreEqual(DateTimeKind.Utc, createdUtc.Kind);
+        Assert.IsTrue((createdUtc - process.StartTime.ToUniversalTime()).Duration() < TimeSpan.FromMilliseconds(1));
+        var state = GameProcessService.GetState(Paths());
+        Assert.IsTrue(state.IsRunning);
+        Assert.IsNotNull(state.StartTime);
+        Assert.IsTrue(state.StartTime <= DateTime.UtcNow);
+        Assert.IsTrue(DateTime.UtcNow - state.StartTime < TimeSpan.FromMinutes(1));
+        Assert.IsTrue(await GameProcessService.StopAsync(Paths()));
+        Assert.IsTrue(process.HasExited);
     }
 
     [TestMethod]
@@ -163,6 +191,160 @@ public sealed class GameProcessServiceTests
         Assert.IsTrue(bootstrap.HasExited);
         Assert.IsTrue(client.HasExited);
         Assert.IsFalse(other.HasExited);
+    }
+
+    [DataTestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    public async Task AttachesGameStartedBeforeHaiyu(int executableIndex)
+    {
+        Start(Paths()[executableIndex]);
+        await Task.Delay(1200);
+        var context = await CreateContextAsync();
+        Assert.IsTrue(context.RuntimeState.IsRunning);
+        Assert.IsTrue(context.GetGameTime() >= TimeSpan.FromSeconds(1));
+        Assert.IsTrue(context.RuntimeState.TotalTime >= TimeSpan.FromSeconds(1));
+        Assert.IsTrue(await context.StopGameAsync());
+        Assert.IsFalse(context.RuntimeState.IsRunning);
+        Assert.AreEqual(TimeSpan.Zero, context.GetGameTime());
+    }
+
+    [TestMethod]
+    public async Task IdleMonitorDetectsExternalGameAgainAfterExit()
+    {
+        var context = await CreateContextAsync();
+        Assert.IsFalse(context.RuntimeState.IsRunning);
+        var first = Start(Paths()[1]);
+        await WaitUntilAsync(() => context.RuntimeState.IsRunning);
+        var attachedTotal = context.RuntimeState.TotalTime;
+        await WaitUntilAsync(() => context.RuntimeState.TotalTime > attachedTotal);
+        first.Kill();
+        await first.WaitForExitAsync();
+        await WaitUntilAsync(() => !context.RuntimeState.IsRunning);
+        var previousTotal = context.RuntimeState.TotalTime;
+        Start(Paths()[1]);
+        await WaitUntilAsync(() => context.RuntimeState.IsRunning);
+        Assert.IsTrue(context.RuntimeState.TotalTime >= previousTotal);
+        Assert.IsTrue(await context.StopGameAsync());
+    }
+
+    [TestMethod]
+    public async Task ExistingExternalGamePreventsDuplicateLaunchAndLogCleaning()
+    {
+        Start(Paths()[1]);
+        var context = await CreateContextAsync();
+        await context.GameLocalConfig.SaveConfigAsync(GameLocalSettingName.CleanGameLogsOnStart, "True");
+        var log = Path.Combine(directory, StartGameOption.WavesLogFolders.First(), "keep.log");
+        Directory.CreateDirectory(Path.GetDirectoryName(log)!);
+        await File.WriteAllTextAsync(log, "keep");
+        Assert.IsFalse(await context.StartGameAsync());
+        Assert.IsTrue(File.Exists(log));
+        Assert.IsTrue(context.RuntimeState.IsRunning);
+    }
+
+    [TestMethod]
+    public async Task RestartingHaiyuDoesNotCountTheSameSessionTwice()
+    {
+        var process = Start(Paths()[1]);
+        await Task.Delay(1200);
+        var first = await CreateContextAsync();
+        var settings = first.GamerConfigPath;
+        await DisposeContextAsync(first);
+        contexts.Remove(first);
+        await Task.Delay(1200);
+        var second = await CreateContextAsync(settings);
+        await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => second.SynchronizeGameProcessAsync()));
+        var actualSeconds = (DateTime.UtcNow - process.StartTime.ToUniversalTime()).TotalSeconds;
+        Assert.IsTrue(Math.Abs(second.RuntimeState.TotalTime.TotalSeconds - actualSeconds) < 1.1,
+            "恢复时只能补齐未统计的区间，不能再次累加整个进程生命周期。");
+        Assert.IsTrue(await second.StopGameAsync());
+        var saved = await second.GameLocalConfig.GetConfigAsync(GameLocalSettingName.GameRunTotalTime);
+        Assert.AreEqual((long)second.RuntimeState.TotalTime.TotalSeconds, long.Parse(saved!));
+        var final = second.RuntimeState.TotalTime;
+        await second.SynchronizeGameProcessAsync();
+        Assert.AreEqual(final, second.RuntimeState.TotalTime);
+    }
+
+    [TestMethod]
+    public async Task ForceStopAttachesExternalSessionBeforeTheFirstTimerTick()
+    {
+        var context = await CreateContextAsync();
+        Start(Paths()[1]);
+        await Task.Delay(1200);
+        Assert.IsTrue(await context.StopGameAsync());
+        Assert.IsFalse(context.RuntimeState.IsRunning);
+        Assert.IsTrue(context.RuntimeState.TotalTime >= TimeSpan.FromSeconds(1));
+    }
+
+    [TestMethod]
+    public async Task OtherInstallationsAndCustomLaunchersDoNotSetRunningState()
+    {
+        var otherPaths = GameProcessService.GetExecutablePaths(Path.Combine(directory, "other"), GameType.Waves);
+        var other = Start(otherPaths[1]);
+        var launcher = Start(Path.Combine(directory, "mod-loader.exe"));
+        var context = await CreateContextAsync();
+        Assert.IsFalse(context.RuntimeState.IsRunning);
+        Assert.AreEqual(TimeSpan.Zero, context.RuntimeState.TotalTime);
+        Assert.IsFalse(await context.StopGameAsync());
+        Assert.IsFalse(other.HasExited);
+        Assert.IsFalse(launcher.HasExited);
+    }
+
+    private async Task<TestContext> CreateContextAsync(string? settingsPath = null)
+    {
+        var context = new TestContext
+        {
+            GamerConfigPath = settingsPath ?? Path.Combine(directory, "settings", Guid.NewGuid().ToString("N")),
+            HttpClientService = new HttpClientService(),
+            GameEventPublisher = new GameEventPublisher(),
+            SystemEventPublisher = new SystemEventPublisher(),
+        };
+        contexts.Add(context);
+        var settings = new GameLocalConfig(Path.Combine(context.GamerConfigPath, "Settings.bat"));
+        await settings.SaveConfigAsync(GameLocalSettingName.GameLauncherBassFolder, directory);
+        await context.InitAsync();
+        return context;
+    }
+
+    private static async Task DisposeContextAsync(TestContext context)
+    {
+        // 生产上下文为应用级单例，测试必须停止其后台计时器再删除独立临时目录。
+        var type = typeof(KuroGameContextBaseV2);
+        (type.GetField("gameRunTimer", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(context)
+            as System.Timers.Timer)?.Dispose();
+        var gate = (SemaphoreSlim)type.GetField("_gameProcessLock", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(context)!;
+        await gate.WaitAsync();
+        gate.Release();
+        await context.ProgressState.DisposeAsync();
+        await ((GameEventPublisher)context.GameEventPublisher).DisposeAsync();
+        (context.Logger.ILogger as IDisposable)?.Dispose();
+        context.HttpClientService.HttpClient.Dispose();
+        context.HttpClientService.GameDownloadClient.Dispose();
+        context.CDNSpeedTester._client.Dispose();
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        while (!condition())
+            await Task.Delay(50, timeout.Token);
+    }
+
+    private sealed class TestContext() : KuroGameContextBaseV2(
+        new KuroGameApiConfig { GameExeName = "Wuthering Waves.exe" },
+        "runtime-test", "runtime-test", new Breaker(), new GrayExtension.GrayOpenService())
+    {
+        public override bool IsBunle => false;
+        public override bool SupportsPackageType => false;
+        public override string GameContextNameKey => "runtime-test";
+        public override GameType GameType => GameType.Waves;
+        public override Type ContextType => GetType();
+    }
+
+    private sealed class Breaker : IIoCircuitBreaker
+    {
+        public bool TryAcquire() => true;
+        public void Release() { }
     }
 
     private string[] Paths() => GameProcessService.GetExecutablePaths(directory, GameType.Waves);

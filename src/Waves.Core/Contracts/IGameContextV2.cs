@@ -48,6 +48,8 @@ public interface IGameContextV2
 
     public DownloadState? ProdDownloadState { get; }
     public TimeSpan GetGameTime();
+    GameRuntimeState RuntimeState { get; }
+    event EventHandler<GameRuntimeState>? RuntimeStateChanged;
 
     public Task<bool> RepairGameAsync(bool isDelete=true,List<string>? skipFilePath = null, GameResourceParameter? parameter = null);
 

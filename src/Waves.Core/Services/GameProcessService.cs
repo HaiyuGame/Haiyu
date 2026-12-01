@@ -3,6 +3,8 @@ using Waves.Core.Models.Options;
 
 namespace Waves.Core.Services;
 
+internal readonly record struct GameProcessState(bool IsRunning, DateTime? StartTime);
+
 /// <summary>
 /// 按安装目录中的完整路径识别游戏进程，不将第三方启动器或其他目录的同名程序视为游戏。
 /// </summary>
@@ -22,18 +24,55 @@ internal static class GameProcessService
         return executables.Select(exe => Path.GetFullPath(Path.Combine(gameFolder, exe))).ToArray();
     }
 
-    internal static bool IsGameRunning(IReadOnlyCollection<string> executablePaths)
+    internal static GameProcessState GetState(IReadOnlyCollection<string> executablePaths)
     {
         var processes = GetGameProcesses(executablePaths);
         try
         {
-            return processes.Count > 0;
+            if (processes.Count == 0)
+                return new(false, null);
+
+            var startTimes = ProcessScan.TryGetProcessStartTimes(
+                processes.Select(process => (uint)process.Id).ToArray()
+            );
+            DateTime? earliestStartTime = null;
+            foreach (var process in processes)
+            {
+                DateTime? startTime = null;
+                if (startTimes.TryGetValue((uint)process.Id, out var queriedStartTime))
+                {
+                    startTime = queriedStartTime;
+                }
+                else
+                {
+                    try
+                    {
+                        startTime = process.StartTime.ToUniversalTime();
+                    }
+                    catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+                    {
+                        // 无法读取创建时间时仍保留运行状态。
+                    }
+                }
+
+                if (startTime.HasValue && (!earliestStartTime.HasValue || startTime < earliestStartTime))
+                    earliestStartTime = startTime;
+            }
+            return new(true, earliestStartTime);
         }
         finally
         {
             foreach (var process in processes)
                 process.Dispose();
         }
+    }
+
+    internal static bool IsGameRunning(IReadOnlyCollection<string> executablePaths)
+    {
+        var processes = GetGameProcesses(executablePaths);
+        foreach (var process in processes)
+            process.Dispose();
+        return processes.Count > 0;
     }
 
     internal static async Task<bool> StopAsync(IReadOnlyCollection<string> executablePaths)

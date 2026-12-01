@@ -133,6 +133,100 @@ public static class ProcessScan
     private static extern bool QueryFullProcessImageName(IntPtr hProcess, uint flags, StringBuilder path, ref int size);
 
 
+    /// <summary>
+    /// 使用 NtQuerySystemInformation(SystemProcessInformation) 获取进程创建时间（UTC）。
+    /// 无法查询或枚举期间已经退出的进程不包含在结果中。
+    /// </summary>
+    public static IReadOnlyDictionary<uint, DateTime> TryGetProcessStartTimes(
+        IReadOnlyCollection<uint> processIds
+    )
+    {
+        var result = new Dictionary<uint, DateTime>();
+        if (processIds.Count == 0)
+            return result;
+
+        var targetIds = processIds.ToHashSet();
+        const int maxBufferLength = 64 * 1024 * 1024;
+        var bufferLength = 1024 * 1024;
+        var headerLength = Marshal.SizeOf<SystemProcessInformationHeader>();
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            var buffer = Marshal.AllocHGlobal(bufferLength);
+            try
+            {
+                var status = NtQuerySystemInformation(5, buffer, (uint)bufferLength, out var requiredLength);
+                if (status == unchecked((int)0xC0000004)) // STATUS_INFO_LENGTH_MISMATCH
+                {
+                    var nextLength = Math.Max((long)bufferLength * 2, requiredLength);
+                    if (nextLength > maxBufferLength)
+                        return result;
+                    bufferLength = (int)nextLength;
+                    continue;
+                }
+                if (status < 0 || requiredLength > bufferLength)
+                    return result;
+
+                var availableLength = requiredLength == 0 ? bufferLength : (int)requiredLength;
+                var offset = 0;
+                while (offset <= availableLength - headerLength)
+                {
+                    var entry = Marshal.PtrToStructure<SystemProcessInformationHeader>(IntPtr.Add(buffer, offset));
+                    var processId = entry.UniqueProcessId.ToInt64();
+                    if (processId > 0 && processId <= uint.MaxValue
+                        && targetIds.Contains((uint)processId) && entry.CreateTime > 0)
+                    {
+                        try
+                        {
+                            result[(uint)processId] = DateTime.FromFileTimeUtc(entry.CreateTime);
+                        }
+                        catch (ArgumentOutOfRangeException)
+                        {
+                            // NT 结构若发生变化，不能把无效的时间用于游玩时长统计。
+                        }
+                    }
+                    if (entry.NextEntryOffset < headerLength
+                        || entry.NextEntryOffset > availableLength - offset - headerLength)
+                        break;
+                    offset += (int)entry.NextEntryOffset;
+                }
+                return result;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+        return result;
+    }
+
+    // SYSTEM_PROCESS_INFORMATION 的固定前缀；顺序布局同时适配 32/64 位指针及对齐。
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SystemProcessInformationHeader
+    {
+        public uint NextEntryOffset;
+        public uint NumberOfThreads;
+        public long WorkingSetPrivateSize;
+        public uint HardFaultCount;
+        public uint NumberOfThreadsHighWatermark;
+        public ulong CycleTime;
+        public long CreateTime;
+        public long UserTime;
+        public long KernelTime;
+        public ushort ImageNameLength;
+        public ushort ImageNameMaximumLength;
+        public IntPtr ImageNameBuffer;
+        public int BasePriority;
+        public IntPtr UniqueProcessId;
+    }
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtQuerySystemInformation(
+        int systemInformationClass,
+        IntPtr systemInformation,
+        uint systemInformationLength,
+        out uint returnLength
+    );
+
     [Flags]
     public enum ProcessAccessFlags : uint
     {
