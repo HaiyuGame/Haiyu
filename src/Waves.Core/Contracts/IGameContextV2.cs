@@ -48,6 +48,8 @@ public interface IGameContextV2
 
     public DownloadState? ProdDownloadState { get; }
     public TimeSpan GetGameTime();
+    GameRuntimeState RuntimeState { get; }
+    event EventHandler<GameRuntimeState>? RuntimeStateChanged;
 
     public Task<bool> RepairGameAsync(bool isDelete=true,List<string>? skipFilePath = null, GameResourceParameter? parameter = null);
 
@@ -132,6 +134,7 @@ public interface IGameContextV2
     /// </summary>
     /// <returns></returns>
     Task<bool> StartGameAsync();
+    Task<bool> StopGameAsync();
 
     /// <summary>
     /// 更新游戏
