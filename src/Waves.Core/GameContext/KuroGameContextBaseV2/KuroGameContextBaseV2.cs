@@ -163,6 +163,8 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2
         }
 
         await InitSettingAsync();
+        await SynchronizeGameProcessAsync();
+        StartGameRunTimer();
     }
 
     /// <summary>
@@ -410,6 +412,7 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2
         var gameProgramFile = await GameLocalConfig.GetConfigAsync(
             GameLocalSettingName.GameLauncherBassProgram
         );
+        await SynchronizeGameProcessAsync(token);
         var updateing = await GameLocalConfig.GetConfigAsync(
             GameLocalSettingName.LocalGameUpdateing
         );

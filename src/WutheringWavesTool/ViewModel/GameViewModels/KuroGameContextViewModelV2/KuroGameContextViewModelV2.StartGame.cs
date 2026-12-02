@@ -82,6 +82,40 @@ partial class KuroGameContextViewModelV2
     }
 
     [RelayCommand]
+    async Task ForceStopGameAsync()
+    {
+        var context = GameContext;
+        var confirmation = await WindowManager.Shell.DialogManager.ShowMessageDialog(new ShowDialogOption
+        {
+            Context = LanguageService.GetStringByText("强制退出可能导致未保存的游戏进度丢失，确定要退出游戏吗？"),
+            ShowPrimaryButton = true,
+            PrimaryText = LanguageService.GetStringByText("强制退出游戏"),
+            CloseText = LanguageService.GetString("Display_SDecline"),
+        });
+        if (confirmation != ContentDialogResult.Primary)
+            return;
+
+        try
+        {
+            var stopped = await context.StopGameAsync();
+            await WindowManager.Shell.TipShow.ShowMessageAsync(
+                LanguageService.GetStringByText(stopped ? "游戏已退出" : "未检测到正在运行的游戏"),
+                stopped ? Symbol.Accept : Symbol.Message);
+        }
+        catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
+        {
+            await WindowManager.Shell.TipShow.ShowMessageAsync(
+                LanguageService.GetStringByText("已取消强制退出游戏"), Symbol.Message);
+        }
+        catch (Exception ex)
+        {
+            Logger.WriteError($"强制退出游戏失败：{ex.Message}");
+            await WindowManager.Shell.TipShow.ShowMessageAsync(
+                LanguageService.GetStringByText("强制退出游戏失败，请重试或检查权限。"), Symbol.Clear);
+        }
+    }
+
+    [RelayCommand]
     async Task StartDownloadProdGameResource()
     {
         var status = await this.GameContext.GetGameContextStatusAsync(this.CTS.Token);
