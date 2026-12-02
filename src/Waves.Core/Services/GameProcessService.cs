@@ -166,13 +166,13 @@ internal static class GameProcessService
 
     private static async Task StopElevatedAsync(IReadOnlyCollection<string> executablePaths)
     {
-        // UAC 等待期间 PID 可能复用，提权后重新按完整路径查找，不能直接使用之前的 PID。
         var script = BuildStopScript(executablePaths);
         var encodedCommand = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
         using var helper = Process.Start(new ProcessStartInfo
         {
-            FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
-                @"WindowsPowerShell\v1.0\powershell.exe"),
+            //FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
+            //    @"WindowsPowerShell\v1.0\powershell.exe"),
+            FileName = "powershell.exe",
             Arguments = $"-NoProfile -NonInteractive -EncodedCommand {encodedCommand}",
             UseShellExecute = true,
             Verb = "runas",

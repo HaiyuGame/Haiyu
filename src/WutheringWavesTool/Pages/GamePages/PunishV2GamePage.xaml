@@ -546,6 +546,12 @@
 
                                 <Button.Flyout>
                                     <MenuFlyout Placement="Bottom">
+                                        <MenuFlyoutItem Command="{x:Bind ViewModel.ForceStopGameCommand}" Text="{x:Bind helper:LanguageService.GetString('GamePage_ForceStopGame')}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE7E8;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutSeparator />
                                         <MenuFlyoutItem
                                             Command="{x:Bind ViewModel.RepirGameCommand}"
                                             IsEnabled="{x:Bind ViewModel.CanManageGameResources, Mode=OneWay}"
@@ -1200,7 +1206,6 @@
             IsHitTestVisible="False"
             Opacity="0"
             Tapped="DismissServerSelector" />
-        <!--  The menu and its handle share a surface; only the menu height is animated.  -->
         <StackPanel
             Grid.RowSpan="3"
             Grid.ColumnSpan="2"
@@ -1209,15 +1214,18 @@
             KeyDown="ServerSelectorKeyDown">
             <Grid
                 x:Name="ServerSelectorMenu"
-                Height="150"
-                VerticalAlignment="Top"
+                Height="0"
                 IsHitTestVisible="False"
                 SizeChanged="ServerSelectorMenuSizeChanged">
                 <Grid.Clip>
                     <RectangleGeometry Rect="0,0,0,0" />
                 </Grid.Clip>
-                <control:InAppAcrylicVisual />
-                <Border>
+                <Grid
+                    Height="150"
+                    Margin="0,0"
+                    VerticalAlignment="Top"
+                    BorderThickness="0,0,0,1">
+                    <control:InAppAcrylicVisual />
                     <GridView
                         x:Name="ServerCards"
                         Margin="0,12"
@@ -1293,7 +1301,7 @@
                             </DataTemplate>
                         </GridView.ItemTemplate>
                     </GridView>
-                </Border>
+                </Grid>
             </Grid>
             <StackPanel
                 Margin="0,0,0,0"

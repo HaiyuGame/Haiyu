@@ -556,9 +556,7 @@
 
                                 <Button.Flyout>
                                     <MenuFlyout Placement="Bottom">
-                                        <MenuFlyoutItem
-                                            Command="{x:Bind ViewModel.ForceStopGameCommand}"
-                                            Text="{x:Bind helper:LanguageService.GetString('GamePage_ForceStopGame')}">
+                                        <MenuFlyoutItem Command="{x:Bind ViewModel.ForceStopGameCommand}" Text="{x:Bind helper:LanguageService.GetString('GamePage_ForceStopGame')}">
                                             <MenuFlyoutItem.Icon>
                                                 <FontIcon Glyph="&#xE7E8;" />
                                             </MenuFlyoutItem.Icon>
@@ -1320,7 +1318,6 @@
             IsHitTestVisible="False"
             Opacity="0"
             Tapped="DismissServerSelector" />
-        <!--  The menu and its handle share a surface; only the menu height is animated.  -->
         <StackPanel
             Grid.RowSpan="3"
             Grid.ColumnSpan="2"
