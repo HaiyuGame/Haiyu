@@ -145,8 +145,31 @@ public partial class WavesV2GameContextViewModel : KuroGameContextViewModelV2
     [ObservableProperty]
     public partial string LocalUserTitle { get; set; }
 
+    private WavesPlayerPrivacySettings? _playerPrivacySettings;
+    private int _playerCardRefreshVersion;
+
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlayerIdText), nameof(PlayerIdVisibilityButtonVisibility))]
+    [NotifyCanExecuteChangedFor(nameof(TogglePlayerIdVisibilityCommand))]
     public partial Base Base { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlayerIdText), nameof(PlayerIdVisibilityGlyph), nameof(PlayerIdVisibilityToolTip))]
+    public partial bool IsPlayerIdHidden { get; private set; }
+
+    public string PlayerIdText => Base?.Id is > 0
+        ? IsPlayerIdHidden ? "*********" : Base.Id.ToString()
+        : string.Empty;
+
+    public Visibility PlayerIdVisibilityButtonVisibility => Base?.Id is > 0
+        ? Visibility.Visible
+        : Visibility.Collapsed;
+
+    public string PlayerIdVisibilityGlyph => IsPlayerIdHidden ? "\uE890" : "\uED1A";
+
+    public string PlayerIdVisibilityToolTip => LanguageService.GetStringByText(
+        IsPlayerIdHidden ? "显示特征码" : "隐藏特征码"
+    );
 
     [ObservableProperty]
     public partial MusicData MusicData { get; private set; }
@@ -218,6 +241,8 @@ public partial class WavesV2GameContextViewModel : KuroGameContextViewModelV2
         }
         else
         {
+            ++_playerCardRefreshVersion;
+            _playerPrivacySettings = null;
             this.Base = null;
             this.MusicData = null;
             this.BattlePass = null;
@@ -238,6 +263,9 @@ public partial class WavesV2GameContextViewModel : KuroGameContextViewModelV2
         bool isRefresh = false
     )
     {
+        var refreshVersion = ++_playerCardRefreshVersion;
+        var context = GameContext;
+        var token = LifetimeToken;
         var cacheType = isRefresh ? HaiyuCacheMode.Refresh : HaiyuCacheMode.Default;
         IsLocalUserRefresh = true;
         var lastSelect = await this.GameContext.GameLocalConfig.GetConfigAsync(
@@ -366,7 +394,19 @@ public partial class WavesV2GameContextViewModel : KuroGameContextViewModelV2
         }
         var result = userPlayerInfoCache.Result;
         var wavesData = (result.Items[0] as WavesLocalGameRoleItem)!;
-        this.Base = wavesData.Base ?? new();
+        var playerBase = wavesData.Base ?? new();
+        var privacySettings = playerBase.Id > 0
+            ? new WavesPlayerPrivacySettings(context.GameLocalConfig, playerItem.ServerName, playerBase.Id)
+            : null;
+        var isPlayerIdHidden = privacySettings != null
+            && await privacySettings.GetPlayerIdHiddenAsync(token);
+        if (!IsAlive || token.IsCancellationRequested || !ReferenceEquals(GameContext, context)
+            || refreshVersion != _playerCardRefreshVersion)
+            return;
+
+        _playerPrivacySettings = privacySettings;
+        IsPlayerIdHidden = isPlayerIdHidden;
+        this.Base = playerBase;
         this.MusicData = wavesData.MusicData;
         this.BattlePass = wavesData.BattlePass ?? new();
         this.MotorData = wavesData.MotorData ?? new();
@@ -374,10 +414,38 @@ public partial class WavesV2GameContextViewModel : KuroGameContextViewModelV2
         IsLocalUserRefresh = false;
     }
 
+    private bool CanTogglePlayerIdVisibility() => Base?.Id is > 0 && _playerPrivacySettings != null;
+
+    [RelayCommand(CanExecute = nameof(CanTogglePlayerIdVisibility))]
+    private async Task TogglePlayerIdVisibilityAsync()
+    {
+        var settings = _playerPrivacySettings;
+        if (Base?.Id is not > 0 || settings == null)
+            return;
+
+        var hidden = !IsPlayerIdHidden;
+        var token = LifetimeToken;
+        var saved = await settings.SetPlayerIdHiddenAsync(hidden, token);
+        if (!IsAlive || token.IsCancellationRequested || !ReferenceEquals(_playerPrivacySettings, settings))
+            return;
+
+        if (saved)
+        {
+            IsPlayerIdHidden = hidden;
+        }
+        else
+        {
+            await WindowManager.Shell.TipShow.ShowMessageAsync(
+                LanguageService.GetStringByText("保存特征码显示设置失败，请重试"),
+                Symbol.Clear
+            );
+        }
+    }
+
     [RelayCommand]
     public void CopyGameItemId()
     {
-        if (Base.Id == null)
+        if (Base?.Id is not > 0)
             return;
         var package = new DataPackage();
         package.SetText(Base.Id.ToString());

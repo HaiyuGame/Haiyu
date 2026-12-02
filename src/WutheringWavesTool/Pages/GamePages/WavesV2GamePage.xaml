@@ -866,26 +866,53 @@
                                     VerticalAlignment="Center"
                                     Orientation="Horizontal">
                                     <TextBlock
+                                        VerticalAlignment="Center"
                                         FontFamily="{StaticResource DefaultFont}"
                                         FontSize="12"
                                         Foreground="{ThemeResource SystemChromeGrayColor}"
                                         Text="{x:Bind helper:LanguageService.GetString('Display_SignatureCode')}" />
                                     <TextBlock
+                                        VerticalAlignment="Center"
                                         FontFamily="{StaticResource DefaultFont}"
                                         FontSize="12"
                                         Foreground="{ThemeResource SystemChromeGrayColor}"
-                                        Text="{x:Bind ViewModel.Base.Id, Mode=OneWay}" />
-                                    <Button
-                                        Grid.Column="2"
-                                        Margin="10,0,0,0"
-                                        Padding="3"
+                                        Text="{x:Bind ViewModel.PlayerIdText, Mode=OneWay}" />
+                                    <StackPanel
+                                        Margin="4,0,0,0"
                                         VerticalAlignment="Center"
-                                        Command="{x:Bind ViewModel.CopyGameItemIdCommand}">
-                                        <FontIcon
-                                            FontFamily="Segoe Fluent Icons"
-                                            FontSize="10"
-                                            Glyph="&#xE8C8;" />
-                                    </Button>
+                                        Orientation="Horizontal">
+                                        <Button
+                                            Width="20"
+                                            Height="22"
+                                            MinWidth="0"
+                                            MinHeight="0"
+                                            Padding="0"
+                                            AutomationProperties.Name="{x:Bind helper:LanguageService.GetString('Display_Copy')}"
+                                            Command="{x:Bind ViewModel.CopyGameItemIdCommand}"
+                                            Style="{ThemeResource TransparentButtonStyle}"
+                                            ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Display_Copy')}">
+                                            <FontIcon
+                                                FontFamily="Segoe Fluent Icons"
+                                                FontSize="10"
+                                                Glyph="&#xE8C8;" />
+                                        </Button>
+                                        <Button
+                                            Width="20"
+                                            Height="22"
+                                            MinWidth="0"
+                                            MinHeight="0"
+                                            Padding="0"
+                                            AutomationProperties.Name="{x:Bind ViewModel.PlayerIdVisibilityToolTip, Mode=OneWay}"
+                                            Command="{x:Bind ViewModel.TogglePlayerIdVisibilityCommand}"
+                                            Style="{ThemeResource TransparentButtonStyle}"
+                                            ToolTipService.ToolTip="{x:Bind ViewModel.PlayerIdVisibilityToolTip, Mode=OneWay}"
+                                            Visibility="{x:Bind ViewModel.PlayerIdVisibilityButtonVisibility, Mode=OneWay}">
+                                            <FontIcon
+                                                FontFamily="Segoe Fluent Icons"
+                                                FontSize="10"
+                                                Glyph="{x:Bind ViewModel.PlayerIdVisibilityGlyph, Mode=OneWay}" />
+                                        </Button>
+                                    </StackPanel>
                                 </StackPanel>
                                 <NavigationViewItemSeparator Grid.Row="1" Margin="-8,5,-8,0" />
 
