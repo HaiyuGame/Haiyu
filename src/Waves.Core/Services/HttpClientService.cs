@@ -1,25 +1,48 @@
+using Waves.Settings.Models;
+
 namespace Waves.Core.Services;
 
-public class HttpClientService : IHttpClientService
+public sealed class HttpClientService : IHttpClientService, IDisposable
 {
     private readonly object _clientLock = new();
-
+    private readonly SystemProxySettings? _settings;
+    private bool _disposed;
+    public HttpClientService(SystemProxySettings? settings = null) => _settings = settings;
     public HttpClient HttpClient { get; private set; } = null!;
     public HttpClient GameDownloadClient { get; private set; } = null!;
 
-    public void BuildClient()
+    public void BuildClient(SystemProxyConfig? config = null)
     {
         lock (_clientLock)
         {
-            // 重复初始化保持实例稳定，避免释放 Provider 和运行中请求使用的客户端。
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            // The routing handlers read current settings per request; keep stable client identities.
             if (HttpClient is not null && GameDownloadClient is not null) return;
-
-            HttpClient = new HttpClient(new WavesGameHandler());
-            GameDownloadClient = new HttpClient(new GameDownloadSocketHandler());
+            var regular = _settings is null
+                ? (HttpMessageHandler)new WavesGameHandler(config.GetProxy())
+                : new SettingsProxyHandler(_settings, ProxyCategory.GameDownload,
+                    current => new WavesGameHandler(current.GetProxy()));
+            var download = _settings is null
+                ? (HttpMessageHandler)new GameDownloadSocketHandler(config.GetProxy())
+                : new SettingsProxyHandler(_settings, ProxyCategory.GameDownload,
+                    current => new GameDownloadSocketHandler(current.GetProxy()));
+            HttpClient = new HttpClient(regular);
+            GameDownloadClient = new HttpClient(download) { Timeout = Timeout.InfiniteTimeSpan };
             GameDownloadClient.DefaultRequestHeaders.ConnectionClose = false;
             GameDownloadClient.DefaultRequestHeaders.TryAddWithoutValidation("Accept-Encoding", "identity");
-            // 流式下载由 DownloadTask 控制单次读取空闲超时。
-            GameDownloadClient.Timeout = Timeout.InfiniteTimeSpan;
+        }
+    }
+
+    public HttpClient CreateHttpClient(SystemProxyConfig? config) => new(new WavesGameHandler(config.GetProxy()));
+
+    public void Dispose()
+    {
+        lock (_clientLock)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            HttpClient?.Dispose();
+            GameDownloadClient?.Dispose();
         }
     }
 }

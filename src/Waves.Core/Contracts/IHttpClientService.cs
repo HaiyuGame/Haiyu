@@ -1,4 +1,5 @@
 using Waves.Core.Models.Options;
+using Waves.Settings.Models;
 
 namespace Waves.Core.Contracts;
 
@@ -8,5 +9,7 @@ public interface IHttpClientService
 
     public HttpClient GameDownloadClient { get; }
 
-    public void BuildClient();
+    public void BuildClient(SystemProxyConfig? config=null);
+
+    public HttpClient CreateHttpClient(SystemProxyConfig? config);
 }

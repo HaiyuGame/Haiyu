@@ -1,13 +1,29 @@
+using Waves.Settings;
+using Waves.Settings.Models;
+
 namespace Haiyu.KuroClient;
 
-public sealed partial class KuroClient : IKuroClient
+public sealed partial class KuroClient : IKuroClient, IDisposable
 {
-    public HttpClient HttpClient { get; }
+    public HttpClient HttpClient { get; private set; }
     public string Ip { get; private set; } = string.Empty;
+    public SystemProxySettings SystemProxySettings { get; }
 
-    public KuroClient()
+    public KuroClient(SystemProxySettings systemProxySettings)
     {
-        HttpClient = new HttpClient(new KuroHttpHandler());
+        SystemProxySettings = systemProxySettings;
+        HttpClient = new HttpClient(new SettingsProxyHandler(systemProxySettings, ProxyCategory.Default,
+            config => new KuroHttpHandler(config.GetProxy())));
+    }
+
+    public void SetSockets5Proxy(string host, int port, string userName, string password)
+    {
+        SystemProxySettings.SetDefaultProxyConfigAsync(new SystemProxyConfig
+        {
+            Type = ProxyType.Sockets5,
+            Socks5Proxy = new() { Host = host, Port = port, UserName = userName, Password = password },
+        }).GetAwaiter().GetResult();
+        SystemProxySettings.SetDefaultProxyEnableAsync(true).GetAwaiter().GetResult();
     }
 
     private Dictionary<string, string> GetDeviceHeader(
@@ -17,7 +33,7 @@ public sealed partial class KuroClient : IKuroClient
     {
         var dict = new Dictionary<string, string>()
         {
-            {"ip",this.Ip },
+            { "ip", this.Ip },
             { "Accept", "application/json, text/plain, */*" },
             { "Accept-Encoding", "gzip, deflate" },
             { "Accept-Language", "zh-CN,zh;q=0.9,en-US;q=0.8,en;q=0.7" },
@@ -447,9 +463,8 @@ public sealed partial class KuroClient : IKuroClient
 
     public async Task InitAsync()
     {
-        using (HttpClient client = new HttpClient())
-        {
-            this.Ip = await client.GetStringAsync("https://event.kurobbs.com/event/ip");
-        }
+        Ip = await HttpClient.GetStringAsync("https://event.kurobbs.com/event/ip");
     }
+
+    public void Dispose() => HttpClient.Dispose();
 }

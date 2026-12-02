@@ -10,9 +10,9 @@ public class WavesMainGameContextV2 : KuroGameContextBaseV2
         KuroGameApiConfig config,
         string name,
         IIoCircuitBreaker ioCircuitBreaker,
-        GrayOpenService grayOpenService
+        GrayOpenService grayOpenService, SystemProxySettings? systemProxySettings = null
     )
-        : base(config, name, "鸣潮官服", ioCircuitBreaker, grayOpenService) { }
+        : base(config, name, "鸣潮官服", ioCircuitBreaker, grayOpenService, systemProxySettings) { }
 
     public override Type ContextType => typeof(WavesMainGameContextV2);
     public override GameType GameType => GameType.Waves;

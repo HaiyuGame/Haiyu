@@ -13,6 +13,7 @@ public static class Waves
     public static IServiceCollection AddGameContext(this IServiceCollection services)
     {
         services.TryAddSingleton<AppSettings>();
+        services.TryAddSingleton<SystemProxySettings>();
         services.TryAddSingleton<IIoCircuitBreaker, IoCircuitBreaker>();
 
         #region 新核心测试
@@ -26,7 +27,8 @@ public static class Waves
                 {
                     var context = GameContextFactory.GetMainPunishGameContextV2(
                         provider.GetRequiredService<IIoCircuitBreaker>(),
-                        provider.GetRequiredService<GrayOpenService>()
+                        provider.GetRequiredService<GrayOpenService>(),
+                        provider.GetRequiredService<SystemProxySettings>()
                     );
                     context.HttpClientService = provider.GetRequiredService<IHttpClientService>();
                     context.GameEventPublisher =
@@ -45,7 +47,8 @@ public static class Waves
                 {
                     var context = GameContextFactory.GetBiliBiliPunishGameContextV2(
                         provider.GetRequiredService<IIoCircuitBreaker>(),
-                        provider.GetRequiredService<GrayOpenService>()
+                        provider.GetRequiredService<GrayOpenService>(),
+                        provider.GetRequiredService<SystemProxySettings>()
                     );
                     context.HttpClientService = provider.GetRequiredService<IHttpClientService>();
                     context.GameEventPublisher =
@@ -64,7 +67,8 @@ public static class Waves
                 {
                     var context = GameContextFactory.GetGlobalPunishGameContextV2(
                         provider.GetRequiredService<IIoCircuitBreaker>(),
-                        provider.GetRequiredService<GrayOpenService>()
+                        provider.GetRequiredService<GrayOpenService>(),
+                        provider.GetRequiredService<SystemProxySettings>()
                     );
                     context.HttpClientService = provider.GetRequiredService<IHttpClientService>();
                     context.GameEventPublisher =
@@ -83,7 +87,8 @@ public static class Waves
                 {
                     var context = GameContextFactory.GetTwPunishGameContextV2(
                         provider.GetRequiredService<IIoCircuitBreaker>(),
-                        provider.GetRequiredService<GrayOpenService>()
+                        provider.GetRequiredService<GrayOpenService>(),
+                        provider.GetRequiredService<SystemProxySettings>()
                     );
                     context.HttpClientService = provider.GetRequiredService<IHttpClientService>();
                     context.GameEventPublisher =
@@ -102,7 +107,8 @@ public static class Waves
                 {
                     var context = GameContextFactory.GetMainWavesGameContextV2(
                         provider.GetRequiredService<IIoCircuitBreaker>(),
-                        provider.GetRequiredService<GrayOpenService>()
+                        provider.GetRequiredService<GrayOpenService>(),
+                        provider.GetRequiredService<SystemProxySettings>()
                     );
                     context.HttpClientService = provider.GetRequiredService<IHttpClientService>();
                     context.GameEventPublisher =
@@ -121,7 +127,8 @@ public static class Waves
                 {
                     var context = GameContextFactory.GetBilibiliWavesGameContextV2(
                         provider.GetRequiredService<IIoCircuitBreaker>(),
-                        provider.GetRequiredService<GrayOpenService>()
+                        provider.GetRequiredService<GrayOpenService>(),
+                        provider.GetRequiredService<SystemProxySettings>()
                     );
                     context.HttpClientService = provider.GetRequiredService<IHttpClientService>();
                     context.GameEventPublisher =
@@ -140,7 +147,8 @@ public static class Waves
                 {
                     var context = GameContextFactory.GetWavesGlobalGameContextV2(
                         provider.GetRequiredService<IIoCircuitBreaker>(),
-                        provider.GetRequiredService<GrayOpenService>()
+                        provider.GetRequiredService<GrayOpenService>(),
+                        provider.GetRequiredService<SystemProxySettings>()
                     );
                     context.HttpClientService = provider.GetRequiredService<IHttpClientService>();
                     context.GameEventPublisher =
@@ -170,7 +178,7 @@ public static class Waves
                 }
             )
         #endregion
-            .AddTransient<IHttpClientService, HttpClientService>();
+            .AddSingleton<IHttpClientService, HttpClientService>();
         return services;
     }
 }

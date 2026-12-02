@@ -95,7 +95,7 @@ partial class KuroGameContextBaseV2
                 parameter,
                 token
             );
-        HttpClientService.BuildClient();
+        this.HttpClientService.BuildClient();
         var state = await CreateResourceStateAsync(false, token);
         Setups = ["下载校验", "保存数据"];
         CurrentSetups = 0;

@@ -1,4 +1,5 @@
 using Haiyu.Common.Contracts;
+using Haiyu.Pages.Settings;
 
 namespace Haiyu.Pages;
 
@@ -6,37 +7,69 @@ public sealed partial class SettingPage : Page, IPage
 {
     public SettingPage()
     {
-        this.InitializeComponent();
-        this.ViewModel = Instance.GetService<SettingViewModel>()!;
+        ViewModel = Instance.GetService<SettingViewModel>()!;
+        InitializeComponent();
     }
 
     public Type PageType => typeof(SettingPage);
+    public SettingViewModel? ViewModel { get; private set; }
+
+    protected override async void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        var vm = ViewModel!;
+        vm.SettingNavigation.Navigated += Settings_Navigated;
+        vm.SettingNavigation.RegisterView(SettingsFrame);
+        vm.SettingNavigation.Open(nameof(HomeSettingPage), vm);
+        await vm.LoadedCommand.ExecuteAsync(null);
+    }
+
+    private void Settings_Navigated(object sender, NavigationEventArgs e)
+    {
+        BackButton.IsEnabled = SettingsFrame.CanGoBack;
+        SectionTitle.Text = e.SourcePageType == typeof(GeneralSettingPage)
+            ? LanguageService.GetString("Display_General")
+            : e.SourcePageType == typeof(StorageSettingPage)
+                ? LanguageService.GetString("Display_StorageOther")
+                : e.SourcePageType == typeof(ProxySettingPage) ? "代理设置" : "";
+    }
+
+    private void Back_Click(object sender, RoutedEventArgs e) => ViewModel?.SettingNavigation.GoBack();
+
+    private void Home_Click(object sender, RoutedEventArgs e)
+    {
+        if (ViewModel is not { } vm) return;
+        vm.SettingNavigation.Open(nameof(HomeSettingPage), vm);
+        vm.SettingNavigation.ClearHistory();
+        BackButton.IsEnabled = false;
+    }
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
         try
         {
-            this.Bindings.StopTracking();
-            this.ViewModel?.Dispose();
+            Bindings.StopTracking();
+            if (ViewModel is { } vm)
+            {
+                // Frame.Content = null does not navigate: release the active child's bindings explicitly.
+                switch (SettingsFrame.Content)
+                {
+                    case GeneralSettingPage page: page.Release(); break;
+                    case HomeSettingPage page: page.Release(); break;
+                    case StorageSettingPage page: page.Release(); break;
+                    case ProxySettingPage page: page.Release(); break;
+                }
+                vm.SettingNavigation.UnRegisterView();
+                vm.SettingNavigation.Navigated -= Settings_Navigated;
+                SettingsFrame.Content = null;
+                vm.SettingNavigation.Parameter = null;
+                vm.Dispose();
+            }
         }
         finally
         {
-            this.ViewModel = null;
+            ViewModel = null;
             base.OnNavigatedFrom(e);
         }
-    }
-
-    public SettingViewModel? ViewModel { get; private set; }
-
-    private async void Button_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel is null)
-            return;
-        await ViewModel.WindowManager.Shell.DialogManager.ShowMessageDialog(new ShowDialogOption()
-        {
-            Context = LanguageService.GetString("Settings_ExplainMirror"),
-            CloseText  = LanguageService.GetStringByText("确定"),
-             ShowPrimaryButton = false,
-        });
     }
 }

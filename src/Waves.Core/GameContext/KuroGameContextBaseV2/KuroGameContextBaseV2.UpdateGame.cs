@@ -59,7 +59,9 @@ partial class KuroGameContextBaseV2
         );
         try
         {
-            var folder = await GameLocalConfig.GetConfigAsync(GameLocalSettingName.GameLauncherBassFolder);
+            var folder = await GameLocalConfig.GetConfigAsync(
+                GameLocalSettingName.GameLauncherBassFolder
+            );
             if (string.IsNullOrWhiteSpace(folder))
             {
                 Interlocked.Exchange(ref _resourceOperationActive, 0);
@@ -73,7 +75,8 @@ partial class KuroGameContextBaseV2
                 DownloadFolder = option.ResolveDownloadFolder(folder),
                 TargetPackVersions = parameter?.TargetPackVersions,
                 VerificationPackVersions = parameter?.VerificationPackVersions,
-                VerificationSource = parameter?.VerificationSource ?? GameVerificationSource.Official
+                VerificationSource =
+                    parameter?.VerificationSource ?? GameVerificationSource.Official,
             };
             var plan = await query(parameter);
             if (!IsExecutable(plan))
@@ -81,8 +84,11 @@ partial class KuroGameContextBaseV2
                 Interlocked.Exchange(ref _resourceOperationActive, 0);
                 return false;
             }
-            if (GameResourceProvider is Services.GameResourceProvider.BundleGameResourceProvider provider
-                && plan.PackageType is { } packageType)
+            if (
+                GameResourceProvider
+                    is Services.GameResourceProvider.BundleGameResourceProvider provider
+                && plan.PackageType is { } packageType
+            )
                 await provider.SavePackageTypeAsync(plan.BundleName!, packageType);
             var baseFolder = await GameLocalConfig.GetConfigAsync(
                 GameLocalSettingName.GameLauncherBassFolder
@@ -172,7 +178,7 @@ partial class KuroGameContextBaseV2
         var cache = option.ResolveDownloadFolder(baseFolder);
         option.DownloadFolder = cache;
         var state = await CreateResourceStateAsync(option.IsProd, token);
-        HttpClientService.BuildClient();
+        this.HttpClientService.BuildClient();
         if (option.IsProd)
             await GameLocalConfig.SaveConfigsAsync(
                 new Dictionary<string, string>
@@ -181,7 +187,8 @@ partial class KuroGameContextBaseV2
                     [GameLocalSettingName.ProdDownloadVersion] = plan.NewGameVersion,
                     [GameLocalSettingName.ProdDownloadBundleName] = plan.BundleName ?? "",
                     [GameLocalSettingName.ProdDownloadPackageType] = plan.PackageType is { } type
-                        ? GamePackageStateService.ToValue(type) : "",
+                        ? GamePackageStateService.ToValue(type)
+                        : "",
                     [GameLocalSettingName.ProdDownloadFolderDone] = "False",
                 }
             );
@@ -244,7 +251,8 @@ partial class KuroGameContextBaseV2
                     [GameLocalSettingName.ProdDownloadVersion] = plan.NewGameVersion,
                     [GameLocalSettingName.ProdDownloadBundleName] = plan.BundleName ?? "",
                     [GameLocalSettingName.ProdDownloadPackageType] = plan.PackageType is { } type
-                        ? GamePackageStateService.ToValue(type) : "",
+                        ? GamePackageStateService.ToValue(type)
+                        : "",
                     [GameLocalSettingName.ProdDownloadPath] = cache,
                 },
                 state.CancelToken.Token
@@ -437,7 +445,7 @@ partial class KuroGameContextBaseV2
         var patches = plan.PatchResources.Where(x => x.IsSelected && !x.IsGroup).ToList();
         var groups = plan.PatchResources.Where(x => x.IsSelected && x.IsGroup).ToList();
         #region 补丁V2版本
-        var grayPreView = this.GrayOpenService.GetOpen((uint)GrayConfigId.CoreDiffV2,false);
+        var grayPreView = this.GrayOpenService.GetOpen((uint)GrayConfigId.CoreDiffV2, false);
         #endregion
         if (patches.Count != 0)
             Add(
@@ -495,7 +503,12 @@ partial class KuroGameContextBaseV2
                         ),
                 }
             );
-        Setups = steps.Select(x => x.Name).Append("重新校验文件").Append("删除旧文件").Append("写入配置文件").ToList();
+        Setups = steps
+            .Select(x => x.Name)
+            .Append("重新校验文件")
+            .Append("删除旧文件")
+            .Append("写入配置文件")
+            .ToList();
         for (var i = 0; i < steps.Count; i++)
         {
             state.CancelToken.Token.ThrowIfCancellationRequested();
@@ -526,13 +539,24 @@ partial class KuroGameContextBaseV2
             return false;
         state.CancelToken.Token.ThrowIfCancellationRequested();
         CurrentSetups = steps.Count + 1;
-        await GameEventPublisher.PublishStepAsync("删除旧文件", CurrentSetups, Setups, isProd: false);
-        await using var deletion = new global::Waves.Core.GameContext.Common.FilesAction.FileDeleteResource();
-        deletion.SetParam(new()
-        {
-            ["files"] = plan.DeleteFiles.Select(dest => BuildFileHelper.ResolveFilePath(baseFolder, dest)),
-            ["downloadState"] = state
-        }, GameEventPublisher);
+        await GameEventPublisher.PublishStepAsync(
+            "删除旧文件",
+            CurrentSetups,
+            Setups,
+            isProd: false
+        );
+        await using var deletion =
+            new global::Waves.Core.GameContext.Common.FilesAction.FileDeleteResource();
+        deletion.SetParam(
+            new()
+            {
+                ["files"] = plan.DeleteFiles.Select(dest =>
+                    BuildFileHelper.ResolveFilePath(baseFolder, dest)
+                ),
+                ["downloadState"] = state,
+            },
+            GameEventPublisher
+        );
         _currentRunningAction = deletion;
         Logger.WriteInfo($"开始删除旧文件：{plan.DeleteFiles.Count} 个");
         if (await deletion.ExecuteAsync(true) is not true)
@@ -588,7 +612,10 @@ partial class KuroGameContextBaseV2
 
     public async Task AdvanceInstallGameResourceAsync(GameResourceParameter? parameter = null)
     {
-        if (GameResourceProvider is Services.GameResourceProvider.BundleGameResourceProvider provider)
+        if (
+            GameResourceProvider
+            is Services.GameResourceProvider.BundleGameResourceProvider provider
+        )
             parameter = await provider.ReadPredownloadParameterAsync(parameter);
         var summary = await GetResourceSummaryAsync(parameter);
         var local = await GameLocalConfig.GetConfigAsync(GameLocalSettingName.LocalGameVersion);
@@ -609,8 +636,11 @@ partial class KuroGameContextBaseV2
         GameResourceParameter? parameter = null
     )
     {
-        if ((option.IsProd || option.IsAdvance)
-            && GameResourceProvider is Services.GameResourceProvider.BundleGameResourceProvider provider)
+        if (
+            (option.IsProd || option.IsAdvance)
+            && GameResourceProvider
+                is Services.GameResourceProvider.BundleGameResourceProvider provider
+        )
             parameter = await provider.ReadPredownloadParameterAsync(parameter);
         var summary = await GetResourceSummaryAsync(parameter);
         var recorded = await GameLocalConfig.GetConfigAsync(
@@ -730,4 +760,3 @@ partial class KuroGameContextBaseV2
         }
     }
 }
-

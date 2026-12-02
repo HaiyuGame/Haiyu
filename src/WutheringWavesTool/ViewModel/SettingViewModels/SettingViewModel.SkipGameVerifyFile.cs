@@ -15,7 +15,7 @@ partial class SettingViewModel
     async Task SaveVerifyFiles()
     {
         var list = this.SkipVerifyFiles.Select(x => x.FilePath).ToList();
-        await AppSettings.SetskipVerifyFilesAsync(list, this.CTS.Token);
+        await AppSettings.SetskipVerifyFilesAsync(list, LifetimeToken);
        
     }
 
@@ -23,7 +23,7 @@ partial class SettingViewModel
     {
         if (oldValue == null || newValue == null)
             return;
-        await AppSettings.SetverifySkilDeleteAsync(newValue.Value, this.CTS.Token);
+        await AppSettings.SetverifySkilDeleteAsync(newValue.Value, LifetimeToken);
     }
 
     async private void SkipGameVerifyFileMethod(object recipient, SkipGameVerifyWrapper message)

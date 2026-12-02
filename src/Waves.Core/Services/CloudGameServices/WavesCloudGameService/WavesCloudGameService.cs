@@ -419,7 +419,7 @@ public sealed partial class WavesCloudGameService : IWavesCloudGameService
             "User-Agent",
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Safari/537.36 Edg/139.0.0.0"
         );
-        using (HttpClient client = new(new WavesGameHandler()))
+        using (HttpClient client = new(new WavesGameHandler(null)))
         {
             var result = await client.SendAsync(message, token);
             var str = await result.Content.ReadAsStringAsync(token);
