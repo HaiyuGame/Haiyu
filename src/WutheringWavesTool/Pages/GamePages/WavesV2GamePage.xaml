@@ -556,7 +556,10 @@
 
                                 <Button.Flyout>
                                     <MenuFlyout Placement="Bottom">
-                                        <MenuFlyoutItem Command="{x:Bind ViewModel.ForceStopGameCommand}" Text="{x:Bind helper:LanguageService.GetString('GamePage_ForceStopGame')}">
+                                        <MenuFlyoutItem
+                                            Command="{x:Bind ViewModel.ForceStopGameCommand}"
+                                            IsEnabled="{x:Bind ViewModel.CanManageGameResources, Mode=OneWay, Converter={StaticResource BoolReversalConvert}}"
+                                            Text="{x:Bind helper:LanguageService.GetString('GamePage_ForceStopGame')}">
                                             <MenuFlyoutItem.Icon>
                                                 <FontIcon Glyph="&#xE7E8;" />
                                             </MenuFlyoutItem.Icon>
