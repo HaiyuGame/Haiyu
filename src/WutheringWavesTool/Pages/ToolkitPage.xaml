@@ -25,6 +25,12 @@
         HorizontalScrollBarVisibility="Hidden"
         VerticalScrollBarVisibility="Hidden">
         <StackPanel Orientation="Vertical" Spacing="5">
+            <StackPanel.ChildrenTransitions>
+                <TransitionCollection>
+                    <EntranceThemeTransition FromVerticalOffset="36" IsStaggeringEnabled="True" />
+                    <RepositionThemeTransition />
+                </TransitionCollection>
+            </StackPanel.ChildrenTransitions>
 
             <Grid>
                 <TextBlock
@@ -257,6 +263,7 @@
             <ItemsControl ItemsSource="{x:Bind ViewModel.Tasks, Mode=OneWay}">
                 <ItemsControl.ItemContainerTransitions>
                     <TransitionCollection>
+                        <EntranceThemeTransition FromVerticalOffset="24" IsStaggeringEnabled="True" />
                         <AddDeleteThemeTransition />
                         <RepositionThemeTransition />
                     </TransitionCollection>

@@ -23,19 +23,12 @@
             <i:InvokeCommandAction Command="{x:Bind ViewModel.LoadedCommand}" />
         </i:EventTriggerBehavior>
     </i:Interaction.Behaviors>
-    <Page.Resources>
-        <media:AttachedCardShadow
-            x:Key="CommonShadow"
-            BlurRadius="10"
-            Opacity="1"
-            Offset="4"
-            Color="Black" />
-    </Page.Resources>
-    <Grid>
+    <Grid RowSpacing="10">
         <Grid.RowDefinitions>
-            <RowDefinition Height="185" />
-            <RowDefinition />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
         </Grid.RowDefinitions>
+
         <Grid Visibility="{x:Bind ViewModel.Loading, Mode=OneWay, Converter={StaticResource BoolToVisibilityReversalConverter}}">
             <ani:Implicit.ShowAnimations>
                 <ani:OpacityAnimation
@@ -46,26 +39,24 @@
             <ani:Implicit.HideAnimations>
                 <ani:OpacityAnimation To="0" Duration="0:0:0.2" />
             </ani:Implicit.HideAnimations>
-
             <Grid.ChildrenTransitions>
                 <TransitionCollection>
                     <RepositionThemeTransition />
                 </TransitionCollection>
             </Grid.ChildrenTransitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="auto" />
-                <RowDefinition Height="auto" />
-            </Grid.RowDefinitions>
+
             <StackPanel HorizontalAlignment="Stretch" Orientation="Vertical">
                 <TextBlock
-                    Margin="5,0,0,0"
+                    Margin="2,0,0,8"
                     FontFamily="{ThemeResource DefaultFont}"
-                    FontSize="20"
+                    FontSize="16"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
                     Text="{x:Bind helper:LanguageService.GetString('Display_CurrentActivity')}" />
                 <ScrollViewer
-                    Padding="0,0,0,10"
+                    Padding="0,0,0,8"
                     VerticalAlignment="Top"
-                    HorizontalScrollBarVisibility="Visible"
+                    HorizontalScrollBarVisibility="Auto"
                     HorizontalScrollMode="Enabled"
                     VerticalScrollMode="Disabled">
                     <ItemsControl ItemsSource="{x:Bind ViewModel.Actives, Mode=OneWay}">
@@ -77,68 +68,82 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="wikiModel:HotContentSideWrapper">
                                 <ui:HeaderTileCard
-                                    Width="350"
-                                    Margin="3"
+                                    Width="340"
+                                    Margin="0,0,10,4"
                                     Command="{x:Bind JumpWebCommand}"
-                                    CornerRadius="5">
-                                    <Grid Padding="5" BorderThickness="2">
+                                    CornerRadius="8">
+                                    <Grid Padding="10" RowSpacing="8">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="auto" />
-                                            <ColumnDefinition />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
-                                            <RowDefinition />
-                                            <RowDefinition Height="auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
                                         <ui:ImageEx
-                                            Width="120"
-                                            Height="120"
-                                            CornerRadius="5"
+                                            Width="108"
+                                            Height="108"
+                                            CornerRadius="6"
                                             Source="{x:Bind ImageUrl}"
-                                            Stretch="Uniform" />
-                                        <Grid Grid.Column="1" Margin="8,0,0,0">
+                                            Stretch="UniformToFill" />
+                                        <Grid Grid.Column="1" Margin="10,0,0,0">
                                             <Grid.RowDefinitions>
-                                                <RowDefinition Height="auto" />
-                                                <RowDefinition Height="auto" />
-                                                <RowDefinition Height="auto" />
-                                                <RowDefinition />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="*" />
                                             </Grid.RowDefinitions>
                                             <TextBlock
                                                 FontFamily="{ThemeResource DefaultFont}"
-                                                FontSize="17"
-                                                Text="{x:Bind Title}" />
+                                                FontSize="15"
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                MaxLines="1"
+                                                Text="{x:Bind Title}"
+                                                TextTrimming="CharacterEllipsis" />
                                             <TextBlock
                                                 Grid.Row="1"
-                                                Margin="0,10,0,0"
-                                                FontSize="15"
+                                                Margin="0,6,0,0"
+                                                FontSize="12"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                 Text="{x:Bind StartTime}"
                                                 Visibility="{x:Bind TimeVisibility}" />
                                             <TextBlock
                                                 Grid.Row="2"
-                                                Margin="0,10,0,0"
-                                                FontSize="15"
+                                                Margin="0,4,0,0"
+                                                FontSize="12"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                 Text="{x:Bind EndTime}"
                                                 Visibility="{x:Bind TimeVisibility}" />
                                             <StackPanel
                                                 Grid.Row="3"
                                                 VerticalAlignment="Bottom"
-                                                Orientation="Horizontal">
-                                                <TextBlock
-                                                    Margin="0,3,0,0"
+                                                Orientation="Horizontal"
+                                                Spacing="4">
+                                                <FontIcon
                                                     FontFamily="Segoe Fluent Icons"
-                                                    Text="&#xEC92;" />
+                                                    FontSize="12"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    Glyph="&#xEC92;" />
                                                 <TextBlock
-                                                    Margin="3,0,0,0"
+                                                    FontSize="12"
+                                                    FontWeight="Medium"
                                                     Foreground="{ThemeResource AccentAAFillColorDefaultBrush}"
                                                     Text="{x:Bind Message, Mode=OneWay}" />
-                                                <TextBlock Text="" />
-                                                <TextBlock Text="{x:Bind TotalSpan}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock
+                                                    FontSize="12"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    Text="{x:Bind TotalSpan}"
+                                                    TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                         </Grid>
                                         <ProgressBar
                                             Grid.Row="1"
                                             Grid.ColumnSpan="2"
-                                            Margin="0,5,0,0"
+                                            Height="3"
+                                            MinHeight="3"
+                                            Margin="0"
                                             HorizontalAlignment="Stretch"
                                             Maximum="{x:Bind MaxProgress, Mode=OneWay}"
                                             Value="{x:Bind CurrentProgress, Mode=OneWay}" />
@@ -155,7 +160,8 @@
                 </ScrollViewer>
             </StackPanel>
         </Grid>
-        <Border Grid.Row="1" Visibility="{x:Bind ViewModel.Loading, Mode=OneWay, Converter={StaticResource BoolToVisibilityReversalConverter}}">
+
+        <Grid Grid.Row="1" Visibility="{x:Bind ViewModel.Loading, Mode=OneWay, Converter={StaticResource BoolToVisibilityReversalConverter}}">
             <ani:Implicit.ShowAnimations>
                 <ani:OpacityAnimation
                     From="0"
@@ -166,40 +172,36 @@
                 <ani:OpacityAnimation To="0" Duration="0:0:0.2" />
             </ani:Implicit.HideAnimations>
 
-
-            <Grid>
+            <Grid ColumnSpacing="10">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition />
+                    <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="240" />
                 </Grid.ColumnDefinitions>
-                <Grid
-                    Margin="5"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    BorderBrush="{ThemeResource SystemColorGrayTextBrush}"
+
+                <!--  未登录提示玻璃卡片  -->
+                <Border
+                    ui1:Effects.Shadow="{ThemeResource HaiyuCardShadow}"
+                    Background="{ThemeResource HaiyuCardBackgroundBrush}"
+                    BorderBrush="{ThemeResource HaiyuCardBorderBrush}"
                     BorderThickness="1"
-                    CornerRadius="4"
+                    CornerRadius="8"
                     Visibility="{x:Bind ViewModel.KuroLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityReversalConverter}}">
-                    <SystemBackdropElement>
-                        <SystemBackdropElement.SystemBackdrop>
-                            <MicaBackdrop />
-                        </SystemBackdropElement.SystemBackdrop>
-                    </SystemBackdropElement>
                     <StackPanel
                         HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         Orientation="Vertical">
                         <TextBlock
                             FontFamily="{ThemeResource DefaultFont}"
-                            FontSize="18"
+                            FontSize="16"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                             Text="{x:Bind helper:LanguageService.GetString('Display_NotLoggedInOrExpired')}" />
                     </StackPanel>
-                </Grid>
-                <Grid
-                    Margin="5"
-                    CornerRadius="4"
-                    Visibility="{x:Bind ViewModel.KuroLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                </Border>
+
+                <!--  已登录：角色列表 + 六宫格工具  -->
+                <Grid Visibility="{x:Bind ViewModel.KuroLogin, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="300" />
+                        <ColumnDefinition Width="260" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Grid.ContextFlyout>
@@ -211,398 +213,406 @@
                             </MenuFlyoutItem>
                         </MenuFlyout>
                     </Grid.ContextFlyout>
-                    <Grid
-                        Margin="0,0,1.5,0"
-                        BorderBrush="{ThemeResource ControlElevationBorderBrush}"
+
+                    <!--  左侧角色列表卡片  -->
+                    <Border
+                        ui1:Effects.Shadow="{ThemeResource HaiyuCardShadow}"
+                        Background="{ThemeResource HaiyuCardBackgroundBrush}"
+                        BorderBrush="{ThemeResource HaiyuCardBorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="5">
-                        <Grid.RowDefinitions>
-                            <RowDefinition />
-                            <RowDefinition Height="auto" />
-                            <RowDefinition Height="auto" />
-                        </Grid.RowDefinitions>
-                        <SystemBackdropElement Grid.RowSpan="4" CornerRadius="5">
-                            <SystemBackdropElement.SystemBackdrop>
-                                <MicaBackdrop />
-                            </SystemBackdropElement.SystemBackdrop>
-                        </SystemBackdropElement>
+                        CornerRadius="8">
                         <ListView
-                            Padding="4"
+                            Padding="6"
                             ItemsSource="{x:Bind ViewModel.Gamers, Mode=OneWay}"
                             SelectedItem="{x:Bind ViewModel.SelectGamer, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="item:GameRoilDataItem">
-                                    <StackPanel Padding="0,10" Orientation="Horizontal">
+                                    <Grid Padding="4,8" ColumnSpacing="10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
                                         <ui:ImageEx
-                                            Width="30"
-                                            Height="30"
-                                            Source="{x:Bind HeadPhotoUrl, Mode=OneWay}" />
-                                        <TextBlock
-                                            Margin="5,0,0,0"
+                                            Width="34"
+                                            Height="34"
+                                            CornerRadius="17"
+                                            Source="{x:Bind HeadPhotoUrl, Mode=OneWay}"
+                                            Stretch="UniformToFill" />
+                                        <StackPanel
+                                            Grid.Column="1"
                                             VerticalAlignment="Center"
-                                            FontSize="18"
-                                            Text="{x:Bind RoleName, Mode=OneWay}" />
-                                        <TextBlock
-                                            VerticalAlignment="Center"
-                                            FontSize="12"
-                                            Foreground="{ThemeResource SystemColorGrayTextBrush}"
-                                            Text="-" />
-                                        <TextBlock
-                                            VerticalAlignment="Center"
-                                            FontSize="12"
-                                            Foreground="{ThemeResource SystemColorGrayTextBrush}"
-                                            Text="{x:Bind ServerName, Mode=OneWay}" />
-                                    </StackPanel>
+                                            Orientation="Horizontal"
+                                            Spacing="4">
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                FontSize="15"
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                                Text="{x:Bind RoleName, Mode=OneWay}"
+                                                TextTrimming="CharacterEllipsis" />
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                FontSize="12"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                Text="-" />
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                FontSize="12"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                Text="{x:Bind ServerName, Mode=OneWay}" />
+                                        </StackPanel>
+                                    </Grid>
                                 </DataTemplate>
                             </ListView.ItemTemplate>
                         </ListView>
-                    </Grid>
-                    <Grid
+                    </Border>
+
+                    <!--  中间 2x3 工具入口卡片  -->
+                    <Border
                         Grid.Column="1"
-                        Margin="5,0,0,0"
-                        BorderBrush="{ThemeResource ControlElevationBorderBrush}"
+                        Margin="10,0,0,0"
+                        Padding="12"
+                        ui1:Effects.Shadow="{ThemeResource HaiyuCardShadow}"
+                        Background="{ThemeResource HaiyuCardBackgroundBrush}"
+                        BorderBrush="{ThemeResource HaiyuCardBorderBrush}"
                         BorderThickness="1"
-                        CornerRadius="5">
-                        <Grid.RowDefinitions />
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition />
-                            <ColumnDefinition />
-                            <ColumnDefinition />
-                        </Grid.ColumnDefinitions>
-                        <SystemBackdropElement
-                            Grid.RowSpan="3"
-                            Grid.ColumnSpan="3"
-                            CornerRadius="5">
-
-                            <SystemBackdropElement.SystemBackdrop>
-                                <MicaBackdrop />
-                            </SystemBackdropElement.SystemBackdrop>
-                        </SystemBackdropElement>
-
-                        <Grid
-                            Grid.Row="2"
-                            Grid.ColumnSpan="3"
-                            Margin="12"
-                            Padding="8"
-                            ColumnSpacing="5"
-                            CornerRadius="5"
-                            RowSpacing="15">
+                        CornerRadius="8">
+                        <Grid ColumnSpacing="10" RowSpacing="10">
                             <Grid.RowDefinitions>
-                                <RowDefinition />
-                                <RowDefinition />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition />
-                                <ColumnDefinition />
-                                <ColumnDefinition />
-                                <ColumnDefinition />
-                                <ColumnDefinition />
-                                <ColumnDefinition />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
 
                             <Button
+                                Grid.Row="0"
                                 Grid.Column="0"
-                                Grid.ColumnSpan="2"
-                                Margin="0,0,8,0"
+                                Padding="10"
                                 HorizontalAlignment="Stretch"
                                 VerticalAlignment="Stretch"
-                                BorderThickness="1"
                                 Command="{x:Bind ViewModel.OpenDataCenterCommand}"
-                                CornerRadius="3">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition />
-                                        <RowDefinition />
-                                    </Grid.RowDefinitions>
-                                    <ui:ImageEx Height="50" Source="Assets\KuroClient\waves-dataCenter.png" />
+                                CornerRadius="8"
+                                Style="{ThemeResource TitleBarButtonStyle}">
+                                <StackPanel
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Spacing="8">
+                                    <ui:ImageEx Height="44" Source="Assets\KuroClient\waves-dataCenter.png" />
                                     <TextBlock
-                                        Grid.Row="1"
                                         HorizontalAlignment="Center"
-                                        VerticalAlignment="Bottom"
-                                        FontSize="12"
+                                        FontSize="12.5"
+                                        FontWeight="Medium"
                                         Text="{x:Bind helper:LanguageService.GetString('Display_DataPlane')}"
                                         TextAlignment="Center"
                                         TextTrimming="CharacterEllipsis"
                                         TextWrapping="Wrap" />
-                                </Grid>
+                                </StackPanel>
                             </Button>
+
                             <Button
-                                Grid.Column="2"
-                                Grid.ColumnSpan="2"
-                                Margin="8,0"
+                                Grid.Row="0"
+                                Grid.Column="1"
+                                Padding="10"
                                 HorizontalAlignment="Stretch"
                                 VerticalAlignment="Stretch"
-                                BorderThickness="1"
                                 Command="{x:Bind ViewModel.OpenResourceBriefingCommand}"
-                                CornerRadius="3">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition />
-                                        <RowDefinition />
-                                    </Grid.RowDefinitions>
-                                    <ui:ImageEx Height="50" Source="Assets\KuroClient\waves-resource.gif" />
+                                CornerRadius="8"
+                                Style="{ThemeResource TitleBarButtonStyle}">
+                                <StackPanel
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Spacing="8">
+                                    <ui:ImageEx Height="44" Source="Assets\KuroClient\waves-resource.gif" />
                                     <TextBlock
-                                        Grid.Row="1"
-                                        Margin="8"
                                         HorizontalAlignment="Center"
-                                        VerticalAlignment="Bottom"
-                                        FontSize="12"
-                                        Text="{x:Bind helper:LanguageService.GetString('Display_ResourceBrief')}" />
-                                </Grid>
+                                        FontSize="12.5"
+                                        FontWeight="Medium"
+                                        Text="{x:Bind helper:LanguageService.GetString('Display_ResourceBrief')}"
+                                        TextAlignment="Center"
+                                        TextTrimming="CharacterEllipsis"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
                             </Button>
+
                             <Button
-                                Grid.Column="4"
-                                Grid.ColumnSpan="2"
-                                Margin="8,0,0,0"
+                                Grid.Row="0"
+                                Grid.Column="2"
+                                Padding="10"
                                 HorizontalAlignment="Stretch"
                                 VerticalAlignment="Stretch"
-                                BorderThickness="1"
                                 Command="{x:Bind ViewModel.OpenGrowthCalculatorCommand}"
-                                CornerRadius="3">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition />
-                                        <RowDefinition />
-                                    </Grid.RowDefinitions>
-                                    <ui:ImageEx Height="50" Source="Assets\KuroClient\waves-cali.png" />
+                                CornerRadius="8"
+                                Style="{ThemeResource TitleBarButtonStyle}">
+                                <StackPanel
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Spacing="8">
+                                    <ui:ImageEx Height="44" Source="Assets\KuroClient\waves-cali.png" />
                                     <TextBlock
-                                        Grid.Row="1"
-                                        Margin="8"
                                         HorizontalAlignment="Center"
-                                        VerticalAlignment="Bottom"
-                                        FontSize="12"
+                                        FontSize="12.5"
+                                        FontWeight="Medium"
                                         Text="{x:Bind helper:LanguageService.GetString('Display_BuildCalculator')}"
                                         TextAlignment="Center"
+                                        TextTrimming="CharacterEllipsis"
                                         TextWrapping="Wrap" />
-                                </Grid>
+                                </StackPanel>
                             </Button>
+
                             <Button
                                 Grid.Row="1"
                                 Grid.Column="0"
-                                Grid.ColumnSpan="2"
-                                Margin="0,0,8,0"
+                                Padding="10"
                                 HorizontalAlignment="Stretch"
                                 VerticalAlignment="Stretch"
-                                BorderThickness="1"
                                 Command="{x:Bind ViewModel.OpenCalendarCommand}"
-                                CornerRadius="3">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition />
-                                        <RowDefinition />
-                                    </Grid.RowDefinitions>
-                                    <ui:ImageEx Height="50" Source="Assets\KuroClient\waves-active.gif" />
+                                CornerRadius="8"
+                                Style="{ThemeResource TitleBarButtonStyle}">
+                                <StackPanel
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Spacing="8">
+                                    <ui:ImageEx Height="44" Source="Assets\KuroClient\waves-active.gif" />
                                     <TextBlock
-                                        Grid.Row="1"
-                                        Margin="8"
                                         HorizontalAlignment="Center"
-                                        VerticalAlignment="Bottom"
-                                        FontSize="12"
+                                        FontSize="12.5"
+                                        FontWeight="Medium"
                                         Text="{x:Bind helper:LanguageService.GetString('Display_TheEventsCalendar')}"
                                         TextAlignment="Center"
+                                        TextTrimming="CharacterEllipsis"
                                         TextWrapping="Wrap" />
-                                </Grid>
+                                </StackPanel>
                             </Button>
+
+                            <Button
+                                Grid.Row="1"
+                                Grid.Column="1"
+                                Padding="10"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Stretch"
+                                Command="{x:Bind ViewModel.OpenMapCommand}"
+                                CornerRadius="8"
+                                Style="{ThemeResource TitleBarButtonStyle}">
+                                <StackPanel
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Spacing="8">
+                                    <ui:ImageEx Height="44" Source="Assets\KuroClient\waves-map.png" />
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        FontSize="12.5"
+                                        FontWeight="Medium"
+                                        Text="{x:Bind helper:LanguageService.GetString('Display_BigMap')}"
+                                        TextAlignment="Center"
+                                        TextTrimming="CharacterEllipsis"
+                                        TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Button>
+
                             <Button
                                 Grid.Row="1"
                                 Grid.Column="2"
-                                Grid.ColumnSpan="2"
-                                Margin="8,0"
+                                Padding="10"
                                 HorizontalAlignment="Stretch"
                                 VerticalAlignment="Stretch"
-                                BorderThickness="1"
-                                Command="{x:Bind ViewModel.OpenMapCommand}"
-                                CornerRadius="3">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition />
-                                        <RowDefinition />
-                                    </Grid.RowDefinitions>
-                                    <ui:ImageEx Height="50" Source="Assets\KuroClient\waves-map.png" />
-                                    <TextBlock
-                                        Grid.Row="1"
-                                        Margin="8"
-                                        HorizontalAlignment="Center"
-                                        VerticalAlignment="Bottom"
-                                        FontSize="12"
-                                        Text="{x:Bind helper:LanguageService.GetString('Display_BigMap')}"
-                                        TextAlignment="Center"
-                                        TextWrapping="Wrap" />
-                                </Grid>
-                            </Button>
-                            <Button
-                                Grid.Row="1"
-                                Grid.Column="4"
-                                Grid.ColumnSpan="2"
-                                Margin="8,0,0,0"
-                                HorizontalAlignment="Stretch"
-                                VerticalAlignment="Stretch"
-                                BorderThickness="1"
                                 Command="{x:Bind ViewModel.OpenGameSignCommand}"
-                                CornerRadius="3">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition />
-                                        <RowDefinition />
-                                    </Grid.RowDefinitions>
-                                    <ui:ImageEx Height="50" Source="Assets\KuroClient\waves-sign.png" />
+                                CornerRadius="8"
+                                Style="{ThemeResource TitleBarButtonStyle}">
+                                <StackPanel
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Spacing="8">
+                                    <ui:ImageEx Height="44" Source="Assets\KuroClient\waves-sign.png" />
                                     <TextBlock
-                                        Grid.Row="1"
-                                        Margin="8"
                                         HorizontalAlignment="Center"
-                                        VerticalAlignment="Bottom"
-                                        FontSize="12"
+                                        FontSize="12.5"
+                                        FontWeight="Medium"
                                         Text="{x:Bind helper:LanguageService.GetString('Display_GameCheckIn')}"
                                         TextAlignment="Center"
+                                        TextTrimming="CharacterEllipsis"
                                         TextWrapping="Wrap" />
-                                </Grid>
+                                </StackPanel>
                             </Button>
                         </Grid>
-
-                    </Grid>
-
+                    </Border>
                 </Grid>
-                <Grid
-                    Grid.Column="1"
-                    Margin="0,5,5,5"
-                    CornerRadius="3">
+
+                <!--  右侧武器池与角色池卡片列  -->
+                <Grid Grid.Column="1" RowSpacing="6">
                     <Grid.ChildrenTransitions>
                         <TransitionCollection>
                             <AddDeleteThemeTransition />
                         </TransitionCollection>
                     </Grid.ChildrenTransitions>
-                    <Grid CornerRadius="3">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="100" />
-                            <RowDefinition />
-                        </Grid.RowDefinitions>
-                        <Grid Grid.Row="1" Margin="0,4,0,0">
-                            <SystemBackdropElement Grid.RowSpan="4" CornerRadius="5">
-                                <SystemBackdropElement.SystemBackdrop>
-                                    <MicaBackdrop />
-                                </SystemBackdropElement.SystemBackdrop>
-                            </SystemBackdropElement>
-                            <FlipView Background="Transparent" ItemsSource="{x:Bind ViewModel.RoleActive, Mode=OneWay}">
-                                <FlipView.ItemTemplate>
-                                    <DataTemplate x:DataType="wikiModel:EventContentSideWrapper">
-                                        <Grid>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="auto" />
-                                                <RowDefinition Height="auto" />
-                                                <RowDefinition />
-                                            </Grid.RowDefinitions>
-                                            <StackPanel Background="{ThemeResource SystemControlPageBackgroundAltMediumBrush}">
-                                                <TextBlock Margin="5" FontSize="14">
-                                                    <Run FontWeight="Bold" Text="{x:Bind Title}" />
-                                                    <Run Foreground="{ThemeResource AccentAAFillColorDefaultBrush}" Text="{x:Bind DisplayTime}" />
-                                                </TextBlock>
-                                            </StackPanel>
-                                            <ProgressBar
-                                                Grid.Row="1"
-                                                HorizontalAlignment="Stretch"
-                                                Background="Transparent"
-                                                Maximum="{x:Bind MaxProgress, Mode=OneWay}"
-                                                Value="{x:Bind CurrentProgress, Mode=OneWay}" />
-                                            <Grid
-                                                Grid.Row="2"
-                                                Margin="0,3,0,0"
-                                                HorizontalAlignment="Center"
-                                                VerticalAlignment="Center">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="100" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+
+                    <!--  武器池  -->
+                    <Border
+                        Grid.Row="0"
+                        ui1:Effects.Shadow="{ThemeResource HaiyuCardShadow}"
+                        Background="{ThemeResource HaiyuCardBackgroundBrush}"
+                        BorderBrush="{ThemeResource HaiyuCardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <FlipView Background="Transparent" ItemsSource="{x:Bind ViewModel.WeaponActive, Mode=OneWay}">
+                            <FlipView.ItemTemplate>
+                                <DataTemplate x:DataType="wikiModel:EventContentSideWrapper">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <Grid Padding="8,5,8,4">
+                                            <TextBlock
+                                                FontSize="13"
+                                                TextTrimming="CharacterEllipsis">
+                                                <Run FontWeight="SemiBold" Text="{x:Bind Title}" />
+                                                <Run Text=" " />
+                                                <Run Foreground="{ThemeResource AccentAAFillColorDefaultBrush}" Text="{x:Bind DisplayTime}" />
+                                            </TextBlock>
+                                        </Grid>
+                                        <ProgressBar
+                                            Grid.Row="1"
+                                            Height="2"
+                                            MinHeight="2"
+                                            HorizontalAlignment="Stretch"
+                                            Background="Transparent"
+                                            Maximum="{x:Bind MaxProgress}"
+                                            Value="{x:Bind CurrentProgress}" />
+                                        <Border
+                                            Grid.Row="2"
+                                            Padding="4,3,4,4"
+                                            CornerRadius="6">
+                                            <Grid HorizontalAlignment="Center" ColumnSpacing="4">
                                                 <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition />
-                                                    <ColumnDefinition Width="auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="Auto" />
                                                 </Grid.ColumnDefinitions>
                                                 <ui:ImageEx
-                                                    Grid.Row="1"
+                                                    Grid.Column="0"
+                                                    Width="50"
+                                                    Height="50"
+                                                    CornerRadius="6"
+                                                    Source="{x:Bind Image1}" />
+                                                <ui:ImageEx
+                                                    Grid.Column="1"
+                                                    Width="50"
+                                                    Height="50"
+                                                    CornerRadius="6"
+                                                    Source="{x:Bind Image2}" />
+                                                <ui:ImageEx
+                                                    Grid.Column="2"
+                                                    Width="50"
+                                                    Height="50"
+                                                    CornerRadius="6"
+                                                    Source="{x:Bind Image3}" />
+                                                <ui:ImageEx
+                                                    Grid.Column="3"
+                                                    Width="50"
+                                                    Height="50"
+                                                    CornerRadius="6"
+                                                    Source="{x:Bind Image4}" />
+                                            </Grid>
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </FlipView.ItemTemplate>
+                        </FlipView>
+                    </Border>
+
+                    <!--  角色池  -->
+                    <Border
+                        Grid.Row="1"
+                        ui1:Effects.Shadow="{ThemeResource HaiyuCardShadow}"
+                        Background="{ThemeResource HaiyuCardBackgroundBrush}"
+                        BorderBrush="{ThemeResource HaiyuCardBorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <FlipView Background="Transparent" ItemsSource="{x:Bind ViewModel.RoleActive, Mode=OneWay}">
+                            <FlipView.ItemTemplate>
+                                <DataTemplate x:DataType="wikiModel:EventContentSideWrapper">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="*" />
+                                        </Grid.RowDefinitions>
+                                        <Grid Padding="8,5,8,4">
+                                            <TextBlock
+                                                FontSize="13"
+                                                TextTrimming="CharacterEllipsis">
+                                                <Run FontWeight="SemiBold" Text="{x:Bind Title}" />
+                                                <Run Text=" " />
+                                                <Run Foreground="{ThemeResource AccentAAFillColorDefaultBrush}" Text="{x:Bind DisplayTime}" />
+                                            </TextBlock>
+                                        </Grid>
+                                        <ProgressBar
+                                            Grid.Row="1"
+                                            Height="2"
+                                            MinHeight="2"
+                                            HorizontalAlignment="Stretch"
+                                            Background="Transparent"
+                                            Maximum="{x:Bind MaxProgress, Mode=OneWay}"
+                                            Value="{x:Bind CurrentProgress, Mode=OneWay}" />
+                                        <Border
+                                            Grid.Row="2"
+                                            Padding="4,3,4,4"
+                                            CornerRadius="6">
+                                            <Grid
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                ColumnSpacing="2">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <ui:ImageEx
+                                                    CornerRadius="6"
                                                     Source="{x:Bind Image1}"
                                                     Stretch="Uniform" />
-                                                <Grid Grid.Row="1" Grid.Column="1">
+                                                <Grid Grid.Column="1" RowSpacing="2">
                                                     <Grid.RowDefinitions>
-                                                        <RowDefinition />
-                                                        <RowDefinition />
-                                                        <RowDefinition />
+                                                        <RowDefinition Height="*" />
+                                                        <RowDefinition Height="*" />
+                                                        <RowDefinition Height="*" />
                                                     </Grid.RowDefinitions>
-                                                    <ui:ImageEx Grid.Row="0" Source="{x:Bind Image2}" />
-                                                    <ui:ImageEx Grid.Row="1" Source="{x:Bind Image3}" />
-                                                    <ui:ImageEx Grid.Row="2" Source="{x:Bind Image4}" />
+                                                    <ui:ImageEx
+                                                        Grid.Row="0"
+                                                        CornerRadius="6"
+                                                        Source="{x:Bind Image2}"
+                                                        Stretch="Uniform" />
+                                                    <ui:ImageEx
+                                                        Grid.Row="1"
+                                                        CornerRadius="6"
+                                                        Source="{x:Bind Image3}"
+                                                        Stretch="Uniform" />
+                                                    <ui:ImageEx
+                                                        Grid.Row="2"
+                                                        CornerRadius="6"
+                                                        Source="{x:Bind Image4}"
+                                                        Stretch="Uniform" />
                                                 </Grid>
                                             </Grid>
-                                        </Grid>
-                                    </DataTemplate>
-                                </FlipView.ItemTemplate>
-                            </FlipView>
-                        </Grid>
-                        <Grid Grid.Row="0" VerticalAlignment="Top">
-                            <SystemBackdropElement Grid.RowSpan="4" CornerRadius="5">
-                                <SystemBackdropElement.SystemBackdrop>
-                                    <MicaBackdrop />
-                                </SystemBackdropElement.SystemBackdrop>
-                            </SystemBackdropElement>
-                            <FlipView Background="Transparent" ItemsSource="{x:Bind ViewModel.WeaponActive, Mode=OneWay}">
-                                <FlipView.ItemTemplate>
-                                    <DataTemplate x:DataType="wikiModel:EventContentSideWrapper">
-                                        <Grid>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="auto" />
-                                                <RowDefinition Height="auto" />
-                                                <RowDefinition Height="auto" />
-                                            </Grid.RowDefinitions>
-                                            <StackPanel Background="{ThemeResource SystemControlPageBackgroundAltMediumBrush}">
-                                                <TextBlock Margin="5" FontSize="14">
-                                                    <Run FontWeight="Bold" Text="{x:Bind Title}" />
-                                                    <Run Foreground="{ThemeResource AccentAAFillColorDefaultBrush}" Text="{x:Bind DisplayTime}" />
-                                                </TextBlock>
-                                            </StackPanel>
-                                            <ProgressBar
-                                                Grid.Row="1"
-                                                HorizontalAlignment="Stretch"
-                                                Background="Transparent"
-                                                Maximum="{x:Bind MaxProgress}"
-                                                Value="{x:Bind CurrentProgress}" />
-                                            <Grid
-                                                Grid.Row="2"
-                                                Margin="0,3,0,0"
-                                                Padding="5"
-                                                HorizontalAlignment="Center">
-                                                <Grid Grid.Row="1" Grid.Column="1">
-                                                    <Grid.ColumnDefinitions>
-                                                        <ColumnDefinition Width="auto" />
-                                                        <ColumnDefinition Width="auto" />
-                                                        <ColumnDefinition Width="auto" />
-                                                        <ColumnDefinition Width="auto" />
-                                                    </Grid.ColumnDefinitions>
-                                                    <ui:ImageEx
-                                                        Grid.Column="0"
-                                                        Width="50"
-                                                        Height="50"
-                                                        Source="{x:Bind Image1}" />
-                                                    <ui:ImageEx
-                                                        Grid.Column="1"
-                                                        Width="50"
-                                                        Height="50"
-                                                        Source="{x:Bind Image2}" />
-                                                    <ui:ImageEx
-                                                        Grid.Column="2"
-                                                        Width="50"
-                                                        Height="50"
-                                                        Source="{x:Bind Image3}" />
-                                                    <ui:ImageEx
-                                                        Grid.Column="3"
-                                                        Width="50"
-                                                        Height="50"
-                                                        Source="{x:Bind Image4}" />
-                                                </Grid>
-                                            </Grid>
-                                        </Grid>
-                                    </DataTemplate>
-                                </FlipView.ItemTemplate>
-                            </FlipView>
-                        </Grid>
-                    </Grid>
-
+                                        </Border>
+                                    </Grid>
+                                </DataTemplate>
+                            </FlipView.ItemTemplate>
+                        </FlipView>
+                    </Border>
                 </Grid>
             </Grid>
-        </Border>
+        </Grid>
+
         <ProgressRing
             Grid.RowSpan="2"
             Width="40"

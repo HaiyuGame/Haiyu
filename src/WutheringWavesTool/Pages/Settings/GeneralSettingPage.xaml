@@ -21,7 +21,16 @@
     mc:Ignorable="d">
     <ScrollView Padding="25,0" HorizontalScrollBarVisibility="Hidden">
         <StackPanel HorizontalAlignment="Stretch">
-            <ui:SettingsExpander Margin="0,5,0,0" Header="{x:Bind helper:LanguageService.GetString('Setting_WindowHeightHeader')}">
+            <StackPanel.ChildrenTransitions>
+                <TransitionCollection>
+                    <EntranceThemeTransition FromVerticalOffset="36" IsStaggeringEnabled="True" />
+                    <RepositionThemeTransition />
+                </TransitionCollection>
+            </StackPanel.ChildrenTransitions>
+            <ui:SettingsExpander
+                Margin="0,5,0,0"
+                Header="{x:Bind helper:LanguageService.GetString('Setting_WindowHeightHeader')}"
+                Style="{ThemeResource HaiyuSettingsExpanderStyle}">
                 <ui:SettingsExpander.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="" />
                 </ui:SettingsExpander.HeaderIcon>
@@ -48,7 +57,7 @@
                 Margin="0,5,0,0"
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Stretch"
-                Style="{x:Null}">
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <ui:SettingsCard.Header>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock VerticalAlignment="Center" Text="{x:Bind helper:LanguageService.GetString('Display_BackgroundType')}" />
@@ -89,7 +98,10 @@
                     </ComboBox>
                 </ui:SettingsCard.Content>
             </ui:SettingsCard>
-            <ui:SettingsExpander Margin="0,5,0,0" Header="{x:Bind helper:LanguageService.GetString('Display_Screenshot')}">
+            <ui:SettingsExpander
+                Margin="0,5,0,0"
+                Header="{x:Bind helper:LanguageService.GetString('Display_Screenshot')}"
+                Style="{ThemeResource HaiyuSettingsExpanderStyle}">
                 <ToggleSwitch
                     x:Name="captureSwitch"
                     IsOn="{x:Bind ViewModel.IsOn, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -144,7 +156,8 @@
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Stretch"
                 Header="{x:Bind helper:LanguageService.GetString('Display_CloseButton')}"
-                IsClickEnabled="False">
+                IsClickEnabled="False"
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <ui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe UI Emoji" Glyph="😕" />
                 </ui:SettingsCard.HeaderIcon>
@@ -158,7 +171,8 @@
             <ui:SettingsCard
                 Margin="0,5,0,0"
                 Description="{x:Bind helper:LanguageService.GetString('Display_TrySolve')}"
-                Header="{x:Bind helper:LanguageService.GetString('Display_LaunchingGame')}">
+                Header="{x:Bind helper:LanguageService.GetString('Display_LaunchingGame')}"
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <ui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="" />
                 </ui:SettingsCard.HeaderIcon>
@@ -166,7 +180,10 @@
                     <CheckBox IsChecked="{x:Bind ViewModel.StartGameAllowCloseMain, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" IsThreeState="False" />
                 </Border>
             </ui:SettingsCard>
-            <ui:SettingsCard Margin="0,5,0,0" Header="{x:Bind helper:LanguageService.GetString('Settings_AutoSkipDelete')}">
+            <ui:SettingsCard
+                Margin="0,5,0,0"
+                Header="{x:Bind helper:LanguageService.GetString('Settings_AutoSkipDelete')}"
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <ui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="" />
                 </ui:SettingsCard.HeaderIcon>
@@ -177,7 +194,8 @@
             <ui:SettingsExpander
                 Margin="0,5,0,0"
                 Header="{x:Bind helper:LanguageService.GetString('Settings_SkipVerifyGameFile')}"
-                ItemsSource="{x:Bind ViewModel.SkipVerifyFiles, Mode=OneWay}">
+                ItemsSource="{x:Bind ViewModel.SkipVerifyFiles, Mode=OneWay}"
+                Style="{ThemeResource HaiyuSettingsExpanderStyle}">
                 <ui:SettingsExpander.ItemTemplate>
                     <DataTemplate x:DataType="wr:SkipGameVerifyWrapper">
                         <ui:SettingsCard Header="{x:Bind FilePath, Mode=OneWay}">
@@ -215,6 +233,7 @@
                 Margin="0,5,0,0"
                 Description="{x:Bind a:App.AppVersion}"
                 Header="{x:Bind helper:LanguageService.GetString('Display_Version')}"
+                Style="{ThemeResource HaiyuSettingsCardStyle}"
                 Visibility="{x:Bind ViewModel.CheckUpdateVisibility, Mode=OneWay, Converter={StaticResource BoolToVisibilityReversalConverter}}">
                 <ui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe UI Emoji" Glyph="🗝" />

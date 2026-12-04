@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:a="using:Haiyu"
     xmlns:controls="using:Haiyu.Controls"
+    xmlns:cui="using:CommunityToolkit.WinUI"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:ext="using:Haiyu.Plugin.Extensions"
     xmlns:gamer="using:Waves.Api.Models.Communitys"
@@ -27,80 +28,98 @@
                     <RepositionThemeTransition />
                 </TransitionCollection>
             </StackPanel.ChildrenTransitions>
-            <Grid Height="150">
-                <Grid.RowDefinitions>
-                    <RowDefinition />
-                    <RowDefinition />
-                    <RowDefinition Height="auto" />
-                </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="auto" />
-                    <ColumnDefinition />
-                </Grid.ColumnDefinitions>
+            <Grid Height="150" cui:Effects.Shadow="{ThemeResource HaiyuCardShadow}">
                 <Grid
-                    Grid.RowSpan="3"
-                    Margin="15,0,0,0"
-                    Padding="10"
-                    HorizontalAlignment="Center"
-                    VerticalAlignment="Center"
-                    Background="{ThemeResource AccentAAFillColorDisabledBrush}"
+                    controls:CardRevealEffect.IsEnabled="True"
+                    controls:CardRevealEffect.Radius="220"
+                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                    BorderThickness="4"
-                    CornerRadius="10">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="auto" />
-                        <ColumnDefinition Width="auto" />
-                    </Grid.ColumnDefinitions>
+                    BorderThickness="1"
+                    CornerRadius="8">
                     <Grid.RowDefinitions>
                         <RowDefinition />
                         <RowDefinition />
+                        <RowDefinition Height="auto" />
                     </Grid.RowDefinitions>
-                    <controls:ImageEx
-                        Width="35"
-                        Height="35"
-                        Margin="5"
-                        Source="ms-appx:///Assets/GameIcons/global.ico" />
-                    <controls:ImageEx
-                        Grid.Column="1"
-                        Width="35"
-                        Height="35"
-                        Margin="5"
-                        Source="ms-appx:///Assets/GameIcons/pgr.ico" />
-                    <controls:ImageEx
-                        Grid.Row="1"
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="auto" />
+                        <ColumnDefinition />
+                    </Grid.ColumnDefinitions>
+                    <Border
+                        Grid.RowSpan="3"
                         Grid.ColumnSpan="2"
-                        Width="35"
-                        Height="35"
-                        Margin="5"
-                        Source="ms-appx:///Assets/appLogo.png" />
+                        Background="{ThemeResource CardGradient2Brush}"
+                        CornerRadius="8"
+                        IsHitTestVisible="False"
+                        Opacity="0.28" />
+                    <Grid
+                        Grid.RowSpan="3"
+                        Margin="15,0,0,0"
+                        Padding="10"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource HaiyuCardContentBackgroundBrush}"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="auto" />
+                            <ColumnDefinition Width="auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition />
+                            <RowDefinition />
+                        </Grid.RowDefinitions>
+                        <controls:ImageEx
+                            Width="35"
+                            Height="35"
+                            Margin="5"
+                            CornerRadius="8"
+                            PointerEntered="HeroIcon_PointerEntered"
+                            PointerExited="HeroIcon_PointerExited"
+                            Source="ms-appx:///Assets/GameIcons/global.ico" />
+                        <controls:ImageEx
+                            Grid.Column="1"
+                            Width="35"
+                            Height="35"
+                            Margin="5"
+                            CornerRadius="8"
+                            PointerEntered="HeroIcon_PointerEntered"
+                            PointerExited="HeroIcon_PointerExited"
+                            Source="ms-appx:///Assets/GameIcons/pgr.ico" />
+                        <controls:ImageEx
+                            Grid.Row="1"
+                            Grid.ColumnSpan="2"
+                            Width="35"
+                            Height="35"
+                            Margin="5"
+                            CornerRadius="8"
+                            PointerEntered="HeroIcon_PointerEntered"
+                            PointerExited="HeroIcon_PointerExited"
+                            Source="ms-appx:///Assets/appLogo.png" />
+                    </Grid>
+                    <TextBlock
+                        Grid.Row="0"
+                        Grid.RowSpan="2"
+                        Grid.Column="1"
+                        Margin="25"
+                        VerticalAlignment="Top"
+                        FontFamily="{ThemeResource DefaultFont}"
+                        Text="{x:Bind helper:LanguageService.GetString('Display_MaintenanceLightweighting')}"
+                        TextWrapping="WrapWholeWords" />
+                    <StackPanel
+                        Grid.Row="2"
+                        Grid.Column="1"
+                        Margin="15,0,0,25"
+                        VerticalAlignment="Bottom"
+                        Orientation="Horizontal">
+                        <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/BlameTwo/Haiyu" />
+                        <HyperlinkButton Content="{x:Bind helper:LanguageService.GetString('Display_MingchaoOfficialSite')}" NavigateUri="https://mc.kurogames.com/" />
+                        <HyperlinkButton Content="{x:Bind helper:LanguageService.GetString('Display_OfficialSite')}" NavigateUri="https://pns.kurogames.com/" />
+                        <HyperlinkButton Content="{x:Bind helper:LanguageService.GetString('Display_DownloadTheLatestVersion')}" NavigateUri="https://github.com/BlameTwo/Haiyu/releases/latest" />
+                        <HyperlinkButton Content="{x:Bind helper:LanguageService.GetString('Display_JoinTheDeveloperSNest')}" NavigateUri="https://qm.qq.com/q/4raTeh9MWI" />
+                    </StackPanel>
                 </Grid>
-                <Border
-                    Grid.RowSpan="3"
-                    Grid.ColumnSpan="2"
-                    Background="{ThemeResource CardGradient2Brush}"
-                    Canvas.ZIndex="-1"
-                    CornerRadius="5" />
-                <TextBlock
-                    Grid.Row="0"
-                    Grid.RowSpan="2"
-                    Grid.Column="1"
-                    Margin="25"
-                    VerticalAlignment="Top"
-                    FontFamily="{ThemeResource DefaultFont}"
-                    Text="{x:Bind helper:LanguageService.GetString('Display_MaintenanceLightweighting')}"
-                    TextWrapping="WrapWholeWords" />
-                <StackPanel
-                    Grid.Row="2"
-                    Grid.Column="1"
-                    Margin="15,0,0,25"
-                    VerticalAlignment="Bottom"
-                    Orientation="Horizontal">
-                    <HyperlinkButton Content="GitHub" NavigateUri="https://github.com/BlameTwo/Haiyu" />
-                    <HyperlinkButton Content="{x:Bind helper:LanguageService.GetString('Display_MingchaoOfficialSite')}" NavigateUri="https://mc.kurogames.com/" />
-                    <HyperlinkButton Content="{x:Bind helper:LanguageService.GetString('Display_OfficialSite')}" NavigateUri="https://pns.kurogames.com/" />
-                    <HyperlinkButton Content="{x:Bind helper:LanguageService.GetString('Display_DownloadTheLatestVersion')}" NavigateUri="https://github.com/BlameTwo/Haiyu/releases/latest" />
-                    <HyperlinkButton Content="{x:Bind helper:LanguageService.GetString('Display_JoinTheDeveloperSNest')}" NavigateUri="https://qm.qq.com/q/4raTeh9MWI" />
-                </StackPanel>
             </Grid>
             <TextBlock
                 Margin="0,15,0,0"
@@ -111,7 +130,8 @@
                 Margin="0,5,0,0"
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Stretch"
-                Header="{x:Bind helper:LanguageService.GetString('Display_LauncherTheme')}">
+                Header="{x:Bind helper:LanguageService.GetString('Display_LauncherTheme')}"
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <ui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="" />
                 </ui:SettingsCard.HeaderIcon>
@@ -124,7 +144,8 @@
                 Margin="0,5,0,0"
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Stretch"
-                Header="{x:Bind helper:LanguageService.GetString('Display_LaunchHome')}">
+                Header="{x:Bind helper:LanguageService.GetString('Display_LaunchHome')}"
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <ui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="" />
                 </ui:SettingsCard.HeaderIcon>
@@ -143,7 +164,8 @@
                 Margin="0,5,0,0"
                 HorizontalAlignment="Stretch"
                 HorizontalContentAlignment="Stretch"
-                Header="{x:Bind helper:LanguageService.GetString('SelectLanguage')}">
+                Header="{x:Bind helper:LanguageService.GetString('SelectLanguage')}"
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <ui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="" />
                 </ui:SettingsCard.HeaderIcon>
@@ -159,6 +181,7 @@
                 Margin="0,5,0,0"
                 Description="{x:Bind a:App.AppVersion}"
                 Header="{x:Bind helper:LanguageService.GetString('Display_Version')}"
+                Style="{ThemeResource HaiyuSettingsExpanderStyle}"
                 Visibility="{x:Bind ViewModel.CheckUpdateVisibility, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
                 <ui:SettingsExpander.HeaderIcon>
                     <FontIcon FontFamily="Segoe UI Emoji" Glyph="🗝" />
@@ -213,6 +236,7 @@
                 Description="窗口、背景、截图、游戏启动及版本更新"
                 Header="{x:Bind helper:LanguageService.GetString('Display_General')}"
                 IsClickEnabled="True"
+                Style="{ThemeResource HaiyuSettingsCardStyle}"
                 Tag="GeneralSettingPage" />
             <ui:SettingsCard
                 Margin="0,12,0,0"
@@ -220,6 +244,7 @@
                 Description="缓存、配置文件及运行环境"
                 Header="{x:Bind helper:LanguageService.GetString('Display_StorageOther')}"
                 IsClickEnabled="True"
+                Style="{ThemeResource HaiyuSettingsCardStyle}"
                 Tag="StorageSettingPage" />
             <ui:SettingsCard
                 Margin="0,12,0,0"
@@ -227,6 +252,7 @@
                 Description="应用更新、游戏下载及普通请求代理"
                 Header="代理设置"
                 IsClickEnabled="True"
+                Style="{ThemeResource HaiyuSettingsCardStyle}"
                 Tag="ProxySettingPage" />
         </StackPanel>
     </ScrollView>

@@ -2,56 +2,38 @@
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:local="using:Haiyu.Controls">
+    xmlns:local="using:Haiyu.Controls"
+    xmlns:ui="using:CommunityToolkit.WinUI">
     <Style BasedOn="{StaticResource DefaultHeaderTileStyle}" TargetType="local:HeaderTileCard" />
     <Style x:Key="DefaultHeaderTileStyle" TargetType="local:HeaderTileCard">
         <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Background" Value="{ThemeResource HaiyuCardBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{ThemeResource HaiyuCardBorderBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="ui:Effects.Shadow" Value="{ThemeResource HaiyuCardShadow}" />
+        <Setter Property="local:CardRevealEffect.IsEnabled" Value="True" />
+        <Setter Property="local:CardRevealEffect.Radius" Value="160" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="local:HeaderTileCard">
                     <Grid
                         Width="{TemplateBinding Width}"
                         Height="{TemplateBinding Height}"
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
                         CornerRadius="{TemplateBinding CornerRadius}">
-                        <Grid.Resources>
-                            <ResourceDictionary>
-                                <ResourceDictionary.ThemeDictionaries>
-                                    <ResourceDictionary x:Key="Light">
-                                        <SolidColorBrush x:Key="HyperlinkButtonBorderBrush" Color="{ThemeResource ControlStrokeColorDefault}" />
-                                        <SolidColorBrush x:Key="HyperlinkButtonBorderBrushPointerOver" Color="{ThemeResource ControlStrokeColorSecondary}" />
-                                        <SolidColorBrush x:Key="HyperlinkButtonBorderBrushPressed" Color="{ThemeResource ControlStrokeColorDefault}" />
-                                        <SolidColorBrush x:Key="HyperlinkButtonBorderBrushDisabled" Color="{ThemeResource ControlStrokeColorDefault}" />
-                                    </ResourceDictionary>
-                                    <ResourceDictionary x:Key="Default">
-                                        <SolidColorBrush x:Key="HyperlinkButtonBorderBrush" Color="{ThemeResource ControlStrokeColorDefault}" />
-                                        <SolidColorBrush x:Key="HyperlinkButtonBorderBrushPointerOver" Color="{ThemeResource ControlStrokeColorSecondary}" />
-                                        <SolidColorBrush x:Key="HyperlinkButtonBorderBrushPressed" Color="{ThemeResource ControlStrokeColorDefault}" />
-                                        <SolidColorBrush x:Key="HyperlinkButtonBorderBrushDisabled" Color="{ThemeResource ControlStrokeColorDefault}" />
-                                    </ResourceDictionary>
-                                    <ResourceDictionary x:Key="HighContrast">
-                                        <SolidColorBrush x:Key="HyperlinkButtonBorderBrush" Color="{ThemeResource SystemColorButtonTextColor}" />
-                                        <SolidColorBrush x:Key="HyperlinkButtonBorderBrushPointerOver" Color="{ThemeResource SystemColorButtonTextColor}" />
-                                        <SolidColorBrush x:Key="HyperlinkButtonBorderBrushPressed" Color="{ThemeResource SystemColorButtonTextColor}" />
-                                        <SolidColorBrush x:Key="HyperlinkButtonBorderBrushDisabled" Color="{ThemeResource SystemColorButtonTextColor}" />
-                                    </ResourceDictionary>
-                                </ResourceDictionary.ThemeDictionaries>
-                            </ResourceDictionary>
-                        </Grid.Resources>
-                        <SystemBackdropElement CornerRadius="{TemplateBinding CornerRadius}">
-                            <SystemBackdropElement.SystemBackdrop>
-                                <MicaBackdrop />
-                            </SystemBackdropElement.SystemBackdrop>
-                        </SystemBackdropElement>
                         <HyperlinkButton
                             x:Name="PART_HyperLink"
-                            Padding="-1"
+                            Padding="0"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch"
                             HorizontalContentAlignment="Stretch"
                             VerticalContentAlignment="Stretch"
                             AutomationProperties.LabeledBy="{Binding ElementName=TitleText}"
+                            BorderThickness="0"
                             Command="{TemplateBinding Command}"
-                            CornerRadius="{StaticResource OverlayCornerRadius}">
+                            CornerRadius="{TemplateBinding CornerRadius}">
                             <ContentPresenter Content="{TemplateBinding Content}" />
                         </HyperlinkButton>
                     </Grid>

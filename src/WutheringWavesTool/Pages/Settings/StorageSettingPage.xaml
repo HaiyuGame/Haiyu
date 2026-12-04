@@ -21,10 +21,17 @@
     mc:Ignorable="d">
     <ScrollView Padding="25,0" HorizontalScrollBarVisibility="Hidden">
         <StackPanel HorizontalAlignment="Stretch">
+            <StackPanel.ChildrenTransitions>
+                <TransitionCollection>
+                    <EntranceThemeTransition FromVerticalOffset="36" IsStaggeringEnabled="True" />
+                    <RepositionThemeTransition />
+                </TransitionCollection>
+            </StackPanel.ChildrenTransitions>
             <ui:SettingsCard
                 Command="{x:Bind ViewModel.DeleteWebCacheCommandCommand}"
                 Header="{x:Bind helper:LanguageService.GetString('Display_DeleteWebCache')}"
-                IsClickEnabled="True">
+                IsClickEnabled="True"
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <ui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="" />
                 </ui:SettingsCard.HeaderIcon>
@@ -33,7 +40,8 @@
                 Margin="0,5,0,0"
                 Command="{x:Bind ViewModel.OpenConfigFolderCommand}"
                 Header="{x:Bind helper:LanguageService.GetString('Display_ConfigureFolders')}"
-                IsClickEnabled="True">
+                IsClickEnabled="True"
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <ui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe UI Emoji" Glyph="📚" />
                 </ui:SettingsCard.HeaderIcon>
@@ -44,7 +52,8 @@
             <ui:SettingsCard
                 Margin="0,5,0,0"
                 Header="{x:Bind helper:LanguageService.GetString('Display_RpcKey')}"
-                IsEnabled="True">
+                IsEnabled="True"
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <ui:SettingsCard.Content>
                     <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
                         <PasswordBox
@@ -72,6 +81,7 @@
                 Command="{x:Bind ViewModel.CreateLinkCommand}"
                 Header="{x:Bind helper:LanguageService.GetString('Display_CreateShortcut')}"
                 IsClickEnabled="True"
+                Style="{ThemeResource HaiyuSettingsCardStyle}"
                 Visibility="Collapsed">
                 <ui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="" />
@@ -80,7 +90,10 @@
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="" />
                 </ui:SettingsCard.ActionIcon>
             </ui:SettingsCard>
-            <ui:SettingsExpander Margin="0,5,0,0" Header="{x:Bind helper:LanguageService.GetString('Display_DiagnosticEnvironment')}">
+            <ui:SettingsExpander
+                Margin="0,5,0,0"
+                Header="{x:Bind helper:LanguageService.GetString('Display_DiagnosticEnvironment')}"
+                Style="{ThemeResource HaiyuSettingsExpanderStyle}">
                 <ui:SettingsExpander.Items>
                     <ui:SettingsCard Description="{x:Bind helper:LanguageService.GetString('Display_IconCheck')}" Header="{x:Bind helper:LanguageService.GetString('Display_FontFile')}">
                         <ui:SettingsCard.Content>

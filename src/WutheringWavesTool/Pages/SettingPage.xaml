@@ -19,7 +19,7 @@
                 Padding="10,8"
                 AutomationProperties.Name="返回设置"
                 Click="Back_Click"
-                CornerRadius="10"
+                CornerRadius="8"
                 Style="{ThemeResource TitleBarButtonStyle}"
                 ToolTipService.ToolTip="返回设置">
                 <FontIcon
@@ -30,7 +30,7 @@
             <Button
                 Padding="10,8"
                 Click="Home_Click"
-                CornerRadius="10"
+                CornerRadius="8"
                 Style="{ThemeResource TitleBarButtonStyle}">
                 <FontIcon
                     FontFamily="Segoe Fluent Icons"
