@@ -506,7 +506,8 @@ public sealed partial class BundleResourceProviderTests
     {
         public HttpClient HttpClient { get; private set; } = new(handler, false);
         public HttpClient GameDownloadClient => HttpClient;
-        public void BuildClient() { HttpClient.Dispose(); HttpClient = new(handler, false); }
+        public HttpClient CreateHttpClient(Waves.Settings.Models.SystemProxyConfig? config) => new();
+        public void BuildClient(Waves.Settings.Models.SystemProxyConfig? config = null) { HttpClient.Dispose(); HttpClient = new(handler, false); }
     }
     private sealed class Fixture : IDisposable
     {

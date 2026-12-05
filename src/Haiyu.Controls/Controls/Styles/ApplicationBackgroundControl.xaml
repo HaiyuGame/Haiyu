@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
+<?xml version="1.0" encoding="utf-8" ?>
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -7,15 +7,21 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="local:ApplicationBackgroundControl">
-                    <Grid>
+                    <Grid x:Name="RootGrid">
                         <ProgressBar x:Name="LoadingControl" Background="Transparent" />
-                        <Border x:Name="MediaBorder" Opacity="1">
-                            <MediaPlayerPresenter x:Name="MediaControl" Stretch="{TemplateBinding Stretch}" />
-                        </Border>
-                        <local:ImageEx
-                            x:Name="ImageControl"
-                            Opacity="1"
-                            Stretch="{TemplateBinding Stretch}" />
+                        <Grid x:Name="ParallaxStage">
+                            <Border x:Name="MediaBorder" Opacity="1">
+                                <MediaPlayerPresenter x:Name="MediaControl" Stretch="{TemplateBinding Stretch}" />
+                            </Border>
+                            <local:ImageEx
+                                x:Name="ImageControl"
+                                Opacity="1"
+                                Stretch="{TemplateBinding Stretch}" />
+                        </Grid>
+                        <local:AmbientParticleOverlay
+                            x:Name="ParticleOverlay"
+                            IsParticlesEnabled="{TemplateBinding IsParticlesEnabled}"
+                            ParticleCount="{TemplateBinding ParticleCount}" />
                         <VisualStateManager.VisualStateGroups>
                             <VisualStateGroup x:Name="CommonStates">
                                 <VisualState x:Name="ShowMedia">

@@ -16,15 +16,25 @@
             <i:InvokeCommandAction Command="{x:Bind ViewModel.LoadedCommand}" />
         </i:EventTriggerBehavior>
     </i:Interaction.Behaviors>
-    <Grid Padding="10">
+    <Grid Padding="14,6,14,12" RowSpacing="8">
         <Grid.RowDefinitions>
             <RowDefinition Height="auto" />
             <RowDefinition />
         </Grid.RowDefinitions>
-        <labs:Segmented
+        <Border
+            Padding="3"
             HorizontalAlignment="Center"
-            ItemsSource="{x:Bind ViewModel.Tabs}"
-            SelectedItem="{x:Bind ViewModel.SelectTab, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+            ui:Effects.Shadow="{ThemeResource HaiyuCardShadow}"
+            Background="{ThemeResource HaiyuCardBackgroundBrush}"
+            BorderBrush="{ThemeResource HaiyuCardBorderBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+            <labs:Segmented
+                Background="Transparent"
+                BorderThickness="0"
+                ItemsSource="{x:Bind ViewModel.Tabs}"
+                SelectedItem="{x:Bind ViewModel.SelectTab, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        </Border>
         <Grid Grid.Row="1">
             <Frame x:Name="frame" />
         </Grid>

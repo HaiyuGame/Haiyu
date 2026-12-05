@@ -4,9 +4,11 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
     xmlns:controls="using:Microsoft.UI.Xaml.Controls"
+    xmlns:local="using:Haiyu.Controls"
     xmlns:media="using:Microsoft.UI.Xaml.Media"
     xmlns:primitives="using:Microsoft.UI.Xaml.Controls.Primitives"
-    xmlns:property="using:Haiyu.Controls.Propertys">
+    xmlns:property="using:Haiyu.Controls.Propertys"
+    xmlns:ui="using:CommunityToolkit.WinUI">
     <Style x:Key="AcrylicComboBoxStyle" TargetType="ComboBox">
         <Setter Property="Padding" Value="{ThemeResource ComboBoxPadding}" />
         <Setter Property="MaxDropDownHeight" Value="504" />
@@ -30,7 +32,7 @@
         <Setter Property="FontSize" Value="{ThemeResource ControlContentThemeFontSize}" />
         <Setter Property="UseSystemFocusVisuals" Value="{ThemeResource IsApplicationFocusVisualKindReveal}" />
         <Setter Property="primitives:ComboBoxHelper.KeepInteriorCornersSquare" Value="true" />
-        <Setter Property="CornerRadius" Value="{ThemeResource ControlCornerRadius}" />
+        <Setter Property="CornerRadius" Value="8" />
         <Setter Property="ItemsPanel">
             <Setter.Value>
                 <ItemsPanelTemplate>
@@ -73,14 +75,24 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="38" />
                         </Grid.ColumnDefinitions>
-                        <SystemBackdropElement
-                            Grid.RowSpan="3"
+                        <Grid
+                            x:Name="ShadowHost"
+                            Grid.Row="1"
+                            Grid.Column="0"
                             Grid.ColumnSpan="2"
-                            CornerRadius="{TemplateBinding CornerRadius}">
-                            <SystemBackdropElement.SystemBackdrop>
-                                <DesktopAcrylicBackdrop />
-                            </SystemBackdropElement.SystemBackdrop>
-                        </SystemBackdropElement>
+                            ui:Effects.Shadow="{ThemeResource TitleBarButtonShadow}"
+                            Background="Transparent"
+                            IsHitTestVisible="False">
+                            <Grid CornerRadius="{TemplateBinding CornerRadius}">
+                                <local:InAppAcrylicVisual CornerRadius="7" />
+                                <Rectangle
+                                    Height="1"
+                                    Margin="8,0,8,0"
+                                    VerticalAlignment="Top"
+                                    Fill="{ThemeResource TitleBarButtonTopHighlightBrush}"
+                                    IsHitTestVisible="False" />
+                            </Grid>
+                        </Grid>
                         <ContentPresenter
                             x:Name="HeaderContentPresenter"
                             Grid.Row="0"
@@ -245,10 +257,10 @@
 
                                     <Storyboard>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Background" Storyboard.TargetProperty="Background">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource AcrylicBackgroundFillColorBaseBrush}" />
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TitleBarButtonBackgroundPointerOverBrush}" />
                                         </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Background" Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ComboBoxBorderBrushPointerOver}" />
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TitleBarButtonBorderPointerOverBrush}" />
                                         </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter" Storyboard.TargetProperty="Foreground">
                                             <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ComboBoxForegroundPointerOver}" />
@@ -267,10 +279,10 @@
 
                                     <Storyboard>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Background" Storyboard.TargetProperty="Background">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource AcrylicBackgroundFillColorBaseBrush}" />
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TitleBarButtonBackgroundPressedBrush}" />
                                         </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="Background" Storyboard.TargetProperty="BorderBrush">
-                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ComboBoxBorderBrushPointerOver}" />
+                                            <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource TitleBarButtonBorderPointerOverBrush}" />
                                         </ObjectAnimationUsingKeyFrames>
                                         <ObjectAnimationUsingKeyFrames Storyboard.TargetName="ContentPresenter" Storyboard.TargetProperty="Foreground">
                                             <DiscreteObjectKeyFrame KeyTime="0" Value="{ThemeResource ComboBoxForegroundPressed}" />

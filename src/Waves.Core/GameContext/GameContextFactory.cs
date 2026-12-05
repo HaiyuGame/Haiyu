@@ -10,13 +10,15 @@ public static class GameContextFactory
 
     internal static PunishMainGameContextV2 GetMainPunishGameContextV2(
         IIoCircuitBreaker ioBreak,
-        GrayOpenService grayOpenService
+        GrayOpenService grayOpenService,
+        SystemProxySettings? systemProxySettings = null
     ) =>
         new PunishMainGameContextV2(
             KuroGameApiConfig.MainBGRConfig,
             nameof(PunishMainGameContextV2),
             ioBreak,
-            grayOpenService
+            grayOpenService,
+            systemProxySettings
         )
         {
             GamerConfigPath = GameContextFactory.GameBassPath + "\\MainPGRConfig",
@@ -25,13 +27,15 @@ public static class GameContextFactory
 
     internal static PunishBiliBiliGameContextV2 GetBiliBiliPunishGameContextV2(
         IIoCircuitBreaker ioBreak,
-        GrayOpenService grayOpenService
+        GrayOpenService grayOpenService,
+        SystemProxySettings? systemProxySettings = null
     ) =>
         new PunishBiliBiliGameContextV2(
             KuroGameApiConfig.BiliBiliBGRConfig,
             nameof(PunishBiliBiliGameContextV2),
             ioBreak,
-            grayOpenService
+            grayOpenService,
+            systemProxySettings
         )
         {
             GamerConfigPath = GameContextFactory.GameBassPath + "\\BilibiliPRGConfig",
@@ -40,13 +44,15 @@ public static class GameContextFactory
 
     internal static PunishGlobalGameContextV2 GetGlobalPunishGameContextV2(
         IIoCircuitBreaker ioBreak,
-        GrayOpenService grayOpenService
+        GrayOpenService grayOpenService,
+        SystemProxySettings? systemProxySettings = null
     ) =>
         new PunishGlobalGameContextV2(
             KuroGameApiConfig.GlobalBGRConfig,
             nameof(PunishGlobalGameContextV2),
             ioBreak,
-            grayOpenService
+            grayOpenService,
+            systemProxySettings
         )
         {
             GamerConfigPath = GameContextFactory.GameBassPath + "\\GlokbalPGRConfig",
@@ -55,13 +61,15 @@ public static class GameContextFactory
 
     internal static PunishTwGameContextV2 GetTwPunishGameContextV2(
         IIoCircuitBreaker ioBreak,
-        GrayOpenService grayOpenService
+        GrayOpenService grayOpenService,
+        SystemProxySettings? systemProxySettings = null
     ) =>
         new PunishTwGameContextV2(
             KuroGameApiConfig.TWBGRConfig,
             nameof(PunishTwGameContextV2),
             ioBreak,
-            grayOpenService
+            grayOpenService,
+            systemProxySettings
         )
         {
             GamerConfigPath = GameContextFactory.GameBassPath + "\\TwPGRConfig",
@@ -70,13 +78,15 @@ public static class GameContextFactory
 
     internal static ContextsV2.Waves.WavesMainGameContextV2 GetMainWavesGameContextV2(
         IIoCircuitBreaker ioBreak,
-        GrayOpenService grayOpenService
+        GrayOpenService grayOpenService,
+        SystemProxySettings? systemProxySettings = null
     ) =>
         new ContextsV2.Waves.WavesMainGameContextV2(
             KuroGameApiConfig.MainAPiConfig,
             nameof(WavesMainGameContextV2),
             ioBreak,
-            grayOpenService
+            grayOpenService,
+            systemProxySettings
         )
         {
             GamerConfigPath = GameContextFactory.GameBassPath + "\\MainConfig",
@@ -85,13 +95,15 @@ public static class GameContextFactory
 
     internal static ContextsV2.Waves.WavesBiliBiliGameContextV2 GetBilibiliWavesGameContextV2(
         IIoCircuitBreaker ioBreak,
-        GrayOpenService grayOpenService
+        GrayOpenService grayOpenService,
+        SystemProxySettings? systemProxySettings = null
     ) =>
         new ContextsV2.Waves.WavesBiliBiliGameContextV2(
             KuroGameApiConfig.BilibiliConfig,
             nameof(WavesBiliBiliGameContextV2),
             ioBreak,
-            grayOpenService
+            grayOpenService,
+            systemProxySettings
         )
         {
             GamerConfigPath = GameContextFactory.GameBassPath + "\\BiliBiliConfig",
@@ -100,13 +112,15 @@ public static class GameContextFactory
 
     internal static ContextsV2.Waves.WavesGlobalGameContextV2 GetWavesGlobalGameContextV2(
         IIoCircuitBreaker ioBreak,
-        GrayOpenService grayOpenService
+        GrayOpenService grayOpenService,
+        SystemProxySettings? systemProxySettings = null
     ) =>
         new ContextsV2.Waves.WavesGlobalGameContextV2(
             KuroGameApiConfig.GlobalConfig,
             nameof(WavesGlobalGameContextV2),
             ioBreak,
-            grayOpenService
+            grayOpenService,
+            systemProxySettings
         )
         {
             GamerConfigPath = GameContextFactory.GameBassPath + "\\GlobalConfig",

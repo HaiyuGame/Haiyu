@@ -191,7 +191,8 @@ public sealed class ResourceDownloadTests
     {
         public HttpClient HttpClient => client;
         public HttpClient GameDownloadClient => client;
-        public void BuildClient() { }
+        public HttpClient CreateHttpClient(Waves.Settings.Models.SystemProxyConfig? config) => new();
+        public void BuildClient(Waves.Settings.Models.SystemProxyConfig? config = null) { }
     }
     private sealed class Handler : HttpMessageHandler
     {

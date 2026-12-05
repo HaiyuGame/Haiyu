@@ -166,7 +166,6 @@ public sealed partial class PunishV2GamePage : Page,IPage
                 if (index is null) { preview.Status = "暂无背景预览"; return; }
                 var background = await context.GetLauncherBackgroundDataAsync(index.FunctionCode.Background, token);
                 token.ThrowIfCancellationRequested();
-                // Decode a thumbnail, never decode the full launcher wallpaper for a card.
                 var imageUrl = background?.FirstFrameImage;
                 if (!Uri.TryCreate(imageUrl, UriKind.Absolute, out var uri))
                 {
