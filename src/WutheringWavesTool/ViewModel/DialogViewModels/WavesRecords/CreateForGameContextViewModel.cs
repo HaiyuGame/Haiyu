@@ -80,10 +80,22 @@ public partial class CreateForGameContextViewModel : DialogViewModelBase
             );
             return;
         }
-        var fileText = await GameLogService.DecryptGameLogsAsync(
-            files.LogFiles.First(),
-            this.CTS.Token
-        );
+        string fileText;
+        try
+        {
+            fileText = await GameLogService.DecryptGameLogsAsync(
+                files.LogFiles.First(),
+                this.CTS.Token
+            );
+        }
+        catch (InvalidDataException)
+        {
+            await WindowManager.Shell.TipShow.ShowMessageAsync(
+                LanguageService.GetStringByText("操作失败"),
+                Symbol.Clear
+            );
+            return;
+        }
         var link = ParseRecordText().Matches(fileText);
         if (link.Count == 0)
         {

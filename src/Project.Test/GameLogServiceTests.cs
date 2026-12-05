@@ -18,6 +18,7 @@ namespace Project.Test;
 /// 覆盖日志定位的前置分支与解密导出的有效性校验。
 /// </summary>
 [TestClass]
+[DoNotParallelize]
 public class GameLogServiceTests
 {
     private string _tempRoot = null!;
@@ -31,26 +32,20 @@ public class GameLogServiceTests
         _tempRoot = Path.Combine(Path.GetTempPath(), "Haiyu.GameLogTests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_tempRoot);
 
-        // GameContextFactory.GameBassPath 是静态属性，指向它以让 GameLocalConfig 落在临时目录
-        _originalGameBassPath = GameContextFactory.GameBassPath;
-        GameContextFactory.GameBassPath = _tempRoot;
-
         _logger = new LoggerService();
         var logDir = Path.Combine(_tempRoot, "appLogs");
         Directory.CreateDirectory(logDir);
         _logger.InitLogger(Path.Combine(logDir, "test.log"), Serilog.RollingInterval.Infinite);
 
         _appSettings = new AppSettings();
-        // 真实容器：定位逻辑按 WavesAutoOpenContext 配置解析 keyed IGameContextV2（默认 WavesMainGameContextV2）。
-        // GameLocalConfig 在 InitAsync 中创建，必须初始化默认上下文（GameBassPath 已指向临时目录，无网络请求）。
+        _originalGameBassPath = GameContextFactory.GameBassPath;
+        GameContextFactory.GameBassPath = _tempRoot;
         _provider = new ServiceCollection()
-            .AddSingleton<AppSettings>()
             .AddGameContext()
+            .AddSingleton<GrayExtension.GrayOpenService>()
             .BuildServiceProvider();
-        var defaultContext = _provider.GetRequiredKeyedService<IGameContextV2>(
-            nameof(WavesMainGameContextV2)
-        );
-        await defaultContext.InitAsync();
+        _context = _provider.GetRequiredKeyedService<IGameContextV2>(nameof(WavesMainGameContextV2));
+        await _context.InitAsync();
         _service = new GameLogService(_logger, _appSettings, _provider);
     }
 
@@ -66,6 +61,7 @@ public class GameLogServiceTests
         {
             _provider?.Dispose();
         }
+        (_logger.ILogger as IDisposable)?.Dispose();
         try
         {
             Directory.Delete(_tempRoot, recursive: true);
@@ -75,6 +71,7 @@ public class GameLogServiceTests
         }
     }
 
+    private IGameContextV2 _context = null!;
     private string? _originalGameBassPath;
     private ServiceProvider _provider = null!;
 
@@ -85,7 +82,7 @@ public class GameLogServiceTests
     {
         // AppSettings 默认无 WavesAutoOpenContext → 走默认 WavesMainGameContextV2，
         // 其 GameLocalConfig 从未保存过游戏目录 → 目录未设置
-        var result = await _service.LocateGameLogsAsync();
+        var result = await _service.LocateGameLogsAsync(_context);
 
         Assert.AreEqual(GameLogLocateState.GameFolderMissing, result.State);
         Assert.AreEqual(0, result.LogFiles.Count);
@@ -98,7 +95,7 @@ public class GameLogServiceTests
         Directory.CreateDirectory(gameFolder);
         await SaveGameFolderToDefaultContextAsync(gameFolder);
 
-        var result = await _service.LocateGameLogsAsync();
+        var result = await _service.LocateGameLogsAsync(_context);
 
         Assert.AreEqual(GameLogLocateState.LogsFolderMissing, result.State);
     }
@@ -110,7 +107,7 @@ public class GameLogServiceTests
         // 只有 cgsdk_.log（不匹配 Client*.log）
         await File.WriteAllTextAsync(Path.Combine(logsFolder, "cgsdk_.log"), "sdk log");
 
-        var result = await _service.LocateGameLogsAsync();
+        var result = await _service.LocateGameLogsAsync(_context);
 
         Assert.AreEqual(GameLogLocateState.NoLogFiles, result.State);
     }
@@ -125,7 +122,7 @@ public class GameLogServiceTests
         WriteEncryptedLog(older, "older");
         new FileInfo(older).LastWriteTime = DateTime.Now.AddHours(-2);
 
-        var result = await _service.LocateGameLogsAsync();
+        var result = await _service.LocateGameLogsAsync(_context);
 
         Assert.AreEqual(GameLogLocateState.Ready, result.State);
         Assert.AreEqual(2, result.LogFiles.Count);
@@ -284,6 +281,82 @@ public class GameLogServiceTests
 
     #endregion
 
+    [TestMethod]
+    public async Task Locate_SkipsPreviousDecryptedExports()
+    {
+        var logs = CreateLogsFolder();
+        await File.WriteAllTextAsync(Path.Combine(logs, "Client.log.decrypted.log"), "export");
+        var result = await _service.LocateGameLogsAsync(_context);
+        Assert.AreEqual(GameLogLocateState.NoLogFiles, result!.State);
+        await File.WriteAllTextAsync(Path.Combine(logs, "Client.log"), "original");
+        result = await _service.LocateGameLogsAsync(_context);
+        Assert.AreEqual(1, result!.LogFiles.Count);
+        StringAssert.EndsWith(result.LogFiles[0], "Client.log");
+    }
+
+    [TestMethod]
+    public async Task Locate_CancellationIsPropagated()
+    {
+        await Assert.ThrowsExceptionAsync<OperationCanceledException>(() =>
+            _service.LocateGameLogsAsync(_context, new CancellationToken(true)));
+    }
+
+    [TestMethod]
+    public async Task Locate_InvalidContextIsReportedAsFailure()
+    {
+        _context.GameLocalConfig.SettingPath = "\0";
+        Assert.IsNull(await _service.LocateGameLogsAsync(_context));
+    }
+
+    [TestMethod]
+    public async Task DecryptSingleFile_WrongKeyButValidUtf8_ThrowsInsteadOfReturningGarbage()
+    {
+        var log = Path.Combine(CreateLogsFolder(), "Client.log");
+        var plain = "\uFEFFLog file open, fixture\nASCII-only log content\n"u8.ToArray();
+        for (var i = 0; i < plain.Length; i++)
+            plain[i] ^= (byte)((plain[i] & 1) == 0 ? 0xA7 : 0xEF);
+        await File.WriteAllBytesAsync(log, plain);
+        await Assert.ThrowsExceptionAsync<InvalidDataException>(() =>
+            _service.DecryptGameLogsAsync(log));
+    }
+
+    [TestMethod]
+    public async Task DecryptSingleFile_LogStillOpenForWriting_IsReadable()
+    {
+        var log = Path.Combine(CreateLogsFolder(), "Client.log");
+        var plain = "\uFEFFLog file open, fixture\n[Info] fixture\n"u8.ToArray();
+        await using var writer = new FileStream(log, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+        await writer.WriteAsync(plain);
+        await writer.FlushAsync();
+        var text = await _service.DecryptGameLogsAsync(log);
+        Assert.AreEqual(Encoding.UTF8.GetString(plain), text);
+    }
+
+    [TestMethod]
+    public async Task Decrypt_LogStillOpenForWriting_IsReadable()
+    {
+        var log = Path.Combine(CreateLogsFolder(), "Client.log");
+        var plain = "\uFEFFLog file open\n[Info] fixture\n"u8.ToArray();
+        await using var writer = new FileStream(log, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
+        await writer.WriteAsync(plain);
+        await writer.FlushAsync();
+        var output = NewOutputFolder();
+        var result = await _service.DecryptGameLogsAsync([log], output);
+        Assert.AreEqual(1, result.CopiedCount);
+        Assert.AreEqual(0, result.FailedCount);
+        CollectionAssert.AreEqual(plain, await File.ReadAllBytesAsync(Path.Combine(output, "Client.log.decrypted.log")));
+    }
+
+    [TestMethod]
+    public void IsValidDecryptedLog_WrongKeyButValidUtf8_ReturnsFalse()
+    {
+        var plain = "\uFEFFLog file open, fixture\nASCII only\n"u8.ToArray();
+        var encrypted = plain.Select(x => (byte)(x ^ ((x & 1) == 0 ? 0xA7 : 0xEF))).ToArray();
+        var decrypted = KrKeyHelper.TransformELog(encrypted);
+        _ = new UTF8Encoding(false, true).GetString(decrypted);
+        Assert.IsFalse(KrKeyHelper.IsValidDecryptedLog(decrypted));
+    }
+
     #region 辅助
 
     /// <summary>
@@ -291,14 +364,7 @@ public class GameLogServiceTests
     /// </summary>
     private async Task SaveGameFolderToDefaultContextAsync(string gameFolder)
     {
-        var configPath = Path.Combine(
-            GameContextFactory.GameBassPath,
-            "MainConfig",
-            "Settings.bat"
-        );
-        Directory.CreateDirectory(Path.GetDirectoryName(configPath)!);
-        var config = new GameLocalConfig(configPath);
-        await config.SaveConfigAsync(GameLocalSettingName.GameLauncherBassFolder, gameFolder);
+        await _context.GameLocalConfig.SaveConfigAsync(GameLocalSettingName.GameLauncherBassFolder, gameFolder);
     }
 
     private string CreateLogsFolder()

@@ -220,7 +220,7 @@ public static class InstanceBuilderExtensions
                     .AddSingleton<IKuroClient, global::Haiyu.KuroClient.KuroClient>()
                     .AddTransient<IPlayerCardService, PlayerCardService>()
                     .AddSingleton<IScreenCaptureService, ScreenCaptureService>()
-                    .AddTransient<IOfficialLauncherRecordService, OfficialLauncherRecordService>()
+                    .AddTransient<IOfficialLauncherRecordService, Haiyu.Services.OfficialLauncherRecordService>()
                     .AddSingleton<IGameWikiClient, GameWikiClient>()
                     .AddTransient<IViewFactorys, ViewFactorys>()
                     .AddSingleton<IThemeService, ThemeService>()

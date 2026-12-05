@@ -1,3 +1,4 @@
+﻿using System.Text;
 using System.Net.Sockets;
 using System.Net.WebSockets;
 using ChromeCDPSharp.Common;
@@ -24,7 +25,7 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
     private CDPClient? _cdpClient;
     private string? _webSocketDebuggerUrl;
     private string? _lastReadableResponseRequestId;
-    private Dictionary<string, object?>? _requestHeader;
+    private readonly Dictionary<string, (string? Did, string? Token)> _requestCredentials = [];
 
     public AutoKuroTokenViewModel(
         WindowSession windowSession,
@@ -221,22 +222,14 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
                 {
                     if (IsTargetUrl(e.Request.Url))
                     {
-                        _requestHeader = e.Request.Headers;
-                        if (TryGetHeader(_requestHeader, "did", out var did))
+                        TryGetHeader(e.Request.Headers, "did", out var did);
+                        TryGetHeader(e.Request.Headers, "token", out var token);
+                        lock (_trackedRequestGate)
                         {
-                            this.WindowSession.Context.GetWindow()
-                                .DispatcherQueue.TryEnqueue(() =>
-                                {
-                                    this.Did = did?.ToString();
-                                });
-                        }
-                        if (TryGetHeader(_requestHeader, "token", out var token))
-                        {
-                            this.WindowSession.Context.GetWindow()
-                                .DispatcherQueue.TryEnqueue(() =>
-                                {
-                                    this.Token = token?.ToString();
-                                });
+                            // 按请求关联响应中的账号 ID，避免并发请求把三元组拼成不同账号。
+                            if (_requestCredentials.Count >= 256)
+                                _requestCredentials.Remove(_requestCredentials.Keys.First());
+                            _requestCredentials[e.RequestId] = (did?.ToString(), token?.ToString());
                         }
                         AppendLog(
                             LanguageService.FormatByText(
@@ -283,7 +276,7 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
                 CdpJsonContext.Default.LoadingFinishedEvent,
                 async e =>
                 {
-                    if (RemoveTrackedRequest(e.RequestId))
+                    if (RemoveTrackedRequest(e.RequestId, out var credentials))
                     {
                         _lastReadableResponseRequestId = e.RequestId;
                         try
@@ -295,11 +288,16 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
                                 CdpJsonContext.Default.CdpCommandResponseGetResponseBodyResult,
                                 CTS.Token
                             );
-                            var jsonO = JsonObject.Parse(result.Body);
+                            var body = result.Base64Encoded
+                                ? Encoding.UTF8.GetString(Convert.FromBase64String(result.Body))
+                                : result.Body;
+                            var jsonO = JsonObject.Parse(body);
                             var playerId = jsonO?["data"]?["userId"];
                             this.WindowSession.Context.GetWindow()
                                 .DispatcherQueue.TryEnqueue(() =>
                                 {
+                                    this.Did = credentials.Did;
+                                    this.Token = credentials.Token;
                                     this.PlayerId = playerId?.ToString();
                                 });
                             AppendLog(
@@ -328,7 +326,7 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
                 CdpJsonContext.Default.LoadingFailedEvent,
                 e =>
                 {
-                    if (RemoveTrackedRequest(e.RequestId))
+                    if (RemoveTrackedRequest(e.RequestId, out _))
                     {
                         AppendLog(
                             LanguageService.FormatByText(
@@ -449,17 +447,18 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
         lock (_trackedRequestGate)
         {
             _trackedRequestIds.Clear();
+            _requestCredentials.Clear();
         }
 
         _lastReadableResponseRequestId = null;
-        _requestHeader = null;
     }
 
-    private bool RemoveTrackedRequest(string requestId)
+    private bool RemoveTrackedRequest(string requestId, out (string? Did, string? Token) credentials)
     {
         lock (_trackedRequestGate)
         {
-            return _trackedRequestIds.Remove(requestId);
+            var tracked = _trackedRequestIds.Remove(requestId);
+            return _requestCredentials.Remove(requestId, out credentials) && tracked;
         }
     }
 
@@ -532,10 +531,15 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
     async Task AddSessionAsAccount()
     {
         var tipShow = WindowSession.Context.TipShow;
+        // 捕获仍在持续更新界面；校验与入库必须始终使用点击时的同一组凭据。
+        var did = Did;
+        var token = Token;
+        var playerId = PlayerId;
+        var cancellationToken = LifetimeToken;
         if (
-            string.IsNullOrWhiteSpace(Did)
-            || string.IsNullOrWhiteSpace(Token)
-            || string.IsNullOrWhiteSpace(PlayerId)
+            string.IsNullOrWhiteSpace(did)
+            || string.IsNullOrWhiteSpace(token)
+            || string.IsNullOrWhiteSpace(playerId)
         )
         {
             await tipShow.ShowMessageAsync(
@@ -545,7 +549,7 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
             return;
         }
 
-        if (!long.TryParse(PlayerId, out var tokenId))
+        if (!long.TryParse(playerId, out var tokenId))
         {
             await tipShow.ShowMessageAsync(
                 LanguageService.GetStringByText("TokenId格式错误！"),
@@ -554,10 +558,12 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
             return;
         }
 
-        var account = KuroAccount.Create(PlayerId, Token, Did);
+        var account = KuroAccount.Create(playerId, token, did);
         var (code, mine, message) = await TryInvokeAsync(() =>
-            KuroClient.GetWavesMineAsync(account, tokenId, CTS.Token)
+            KuroClient.GetWavesMineAsync(account, tokenId, cancellationToken)
         );
+        if (!IsAlive || cancellationToken.IsCancellationRequested)
+            return;
         if (code != 0 || mine is null)
         {
             await tipShow.ShowMessageAsync(
@@ -567,7 +573,7 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
             return;
         }
 
-        if (!mine.Success)
+        if (!mine.Success || mine.Data?.Mine is null)
         {
             await tipShow.ShowMessageAsync(
                 mine.Msg ?? LanguageService.GetStringByText("操作失败"),
@@ -576,7 +582,7 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
             return;
         }
 
-        var localAccount = new LocalAccount() { Token = Token, TokenId = PlayerId, TokenDid = Did };
+        var localAccount = new LocalAccount() { Token = token, TokenId = playerId, TokenDid = did };
         if (!await KuroAccountService.SaveUserAsync(localAccount))
         {
             await tipShow.ShowMessageAsync(
@@ -585,7 +591,10 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
             );
             return;
         }
+        if (!IsAlive || cancellationToken.IsCancellationRequested)
+            return;
         KuroAccountService.SetCurrentUser(localAccount);
+        WeakReferenceMessenger.Default.Send(new SelectUserMessanger(true));
         var addedTip = LanguageService.FormatByText(
             LanguageService.GetStringByText("账号{0}添加成功"),
             mine.Data.Mine.UserName
