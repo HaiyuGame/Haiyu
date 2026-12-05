@@ -17,7 +17,8 @@ public class XBoxService : IDisposable
 {
     public XBoxController Controller { get; private set; }
 
-    private CancellationTokenSource? _cts;
+    private readonly CancellationTokenSource _cts = new();
+    private int _disposed;
     private Task? _pollTask;
 
     private const float LeftThumbDeadZone = 0.15f;
@@ -29,6 +30,7 @@ public class XBoxService : IDisposable
     private System.Threading.SemaphoreSlim _slim = new(1, 1);
     private bool _isRuning = false;
 
+    private readonly object _mouseButtonGate = new();
     private bool _xPressed;
     private bool _bPressed;
 
@@ -40,8 +42,8 @@ public class XBoxService : IDisposable
     {
         Controller = xBoxController;
         _sessionSource = sessionSource;
-        _cts = new CancellationTokenSource();
-        _pollTask = Task.Run(() => PollLoopAsync(_cts.Token), _cts.Token);
+        var token = _cts.Token;
+        _pollTask = Task.Run(() => PollLoopAsync(token));
     }
 
     public async Task<RunResult> SetModelAsync(bool model)
@@ -49,7 +51,13 @@ public class XBoxService : IDisposable
         await _slim.WaitAsync();
         try
         {
-            _isRuning = model;
+            lock (_mouseButtonGate)
+            {
+                ObjectDisposedException.ThrowIf(_disposed != 0, this);
+                _isRuning = model;
+                if (!model)
+                    ReleasePressedMouseButtons();
+            }
             return RunResult.Success;
         }
         catch (Exception ex)
@@ -68,75 +76,102 @@ public class XBoxService : IDisposable
         {
             while (!token.IsCancellationRequested)
             {
-                if (_isRuning == false)
+                var delay = PollIntervalMs;
+                lock (_mouseButtonGate)
                 {
-                    await Task.Delay(3000);
-                    continue;
-                }
-                if (Controller != null)
-                {
-                    //var leftClick = Controller.LeftThumbclick.Value;
-                    //var rightClick = Controller.LeftThumbclick.Value;
-                    //if (leftClick && rightClick)
-                    //{
-                    //    this.Controller.BoxTrigger = !this.Controller.BoxTrigger;
-                    //}
-                    if (!this.Controller.BoxTrigger)
+                    if (!_isRuning || _disposed != 0)
                     {
-                        await Task.Delay(10);
-                        continue;
+                        ReleasePressedMouseButtons();
+                        delay = 3000;
                     }
-                    Vector2 left = Controller.LeftThumbstick.Value;
-                    if (
-                        Math.Abs(left.X) > LeftThumbDeadZone
-                        || Math.Abs(left.Y) > LeftThumbDeadZone
-                    )
+                    else if (!Controller.BoxTrigger || !Controller.IsConnected)
                     {
-                        int dx = (int)(left.X * MouseSensitivity);
-                        int dy = (int)(-left.Y * MouseSensitivity);
-                        if (dx != 0 || dy != 0)
+                        ReleasePressedMouseButtons();
+                        delay = 10;
+                    }
+                    else
+                    {
+                        Vector2 left = Controller.LeftThumbstick.Value;
+                        if (
+                            Math.Abs(left.X) > LeftThumbDeadZone
+                            || Math.Abs(left.Y) > LeftThumbDeadZone
+                        )
                         {
-                            RealKey.SendMouseMove(dx, dy);
+                            int dx = (int)(left.X * MouseSensitivity);
+                            int dy = (int)(-left.Y * MouseSensitivity);
+                            if (dx != 0 || dy != 0)
+                            {
+                                RealKey.SendMouseMove(dx, dy);
+                            }
                         }
-                    }
-                    Vector2 right = Controller.RightThumbstick.Value;
-                    if (Math.Abs(right.Y) > RightThumbDeadZone)
-                    {
-                        int wheel = (int)(right.Y * ScrollSensitivity * RealKey.WHEEL_DELTA);
-                        if (wheel != 0)
+                        Vector2 right = Controller.RightThumbstick.Value;
+                        if (Math.Abs(right.Y) > RightThumbDeadZone)
                         {
-                            RealKey.SendMouseWheel(wheel);
+                            int wheel = (int)(right.Y * ScrollSensitivity * RealKey.WHEEL_DELTA);
+                            if (wheel != 0)
+                            {
+                                RealKey.SendMouseWheel(wheel);
+                            }
                         }
-                    }
-                    bool xState = Controller.X.Value;
-                    if (xState && !_xPressed)
-                    {
-                        RealKey.SendMouseLeftDown();
-                        _xPressed = true;
-                    }
-                    else if (!xState && _xPressed)
-                    {
-                        RealKey.SendMouseLeftUp();
-                        _xPressed = false;
-                    }
-                    bool bState = Controller.B.Value;
-                    if (bState && !_bPressed)
-                    {
-                        RealKey.SendMouseRightDown();
-                        _bPressed = true;
-                    }
-                    else if (!bState && _bPressed)
-                    {
-                        RealKey.SendMouseRightUp();
-                        _bPressed = false;
+                        UpdateMouseButtonState(Controller.X.Value, Controller.B.Value);
                     }
                 }
-
-                await Task.Delay(PollIntervalMs, token);
+                await Task.Delay(delay, token).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) { }
         catch (Exception) { }
+        finally
+        {
+            ReleasePressedMouseButtons();
+        }
+    }
+
+    private void UpdateMouseButtonState(bool xState, bool bState)
+    {
+        lock (_mouseButtonGate)
+        {
+            // 拒绝关闭/释放前已采样但尚未发送的按钮状态。
+            xState &= _isRuning && _disposed == 0;
+            bState &= _isRuning && _disposed == 0;
+            if (xState && !_xPressed)
+            {
+                RealKey.SendMouseLeftDown();
+                _xPressed = true;
+            }
+            else if (!xState && _xPressed)
+            {
+                RealKey.SendMouseLeftUp();
+                _xPressed = false;
+            }
+            if (bState && !_bPressed)
+            {
+                RealKey.SendMouseRightDown();
+                _bPressed = true;
+            }
+            else if (!bState && _bPressed)
+            {
+                RealKey.SendMouseRightUp();
+                _bPressed = false;
+            }
+        }
+    }
+
+    private void ReleasePressedMouseButtons()
+    {
+        lock (_mouseButtonGate)
+        {
+            if (_xPressed)
+            {
+                RealKey.SendMouseLeftUp();
+                _xPressed = false;
+            }
+            if (_bPressed)
+            {
+                RealKey.SendMouseRightUp();
+                _bPressed = false;
+            }
+        }
     }
 
     /// <summary>
@@ -145,8 +180,17 @@ public class XBoxService : IDisposable
     /// </summary>
     public void Dispose()
     {
-        _cts?.Cancel();
-        _cts?.Dispose();
-        _cts = null;
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+        _cts.Cancel();
+        try
+        {
+            _pollTask?.GetAwaiter().GetResult();
+        }
+        finally
+        {
+            _cts.Dispose();
+            ReleasePressedMouseButtons();
+        }
     }
 }

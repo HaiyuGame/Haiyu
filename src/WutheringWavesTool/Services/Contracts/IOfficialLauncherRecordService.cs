@@ -17,7 +17,7 @@ public interface IOfficialLauncherRecordService
     Task<OfficialRecordLocateResult> LocateGameFolderAsync(CancellationToken token = default);
 
     /// <summary>
-    /// 生成安装记录（appId、bundle 名、逐包版本），逐包版本取服务器当前配置；
+    /// 生成安装记录（appId、bundle 名、逐包版本），逐包版本取本地已安装记录；
     /// 旧协议固定 default 包。多画质并存时已安装的其他画质组合一并返回（AdditionalBundles）。
     /// </summary>
     Task<OfficialInstallRecord?> BuildInstallRecordAsync(CancellationToken token = default);
@@ -25,7 +25,7 @@ public interface IOfficialLauncherRecordService
     /// <summary>
     /// 写入安装记录（launcherDownloadConfig.json + 分包版本文件）。
     /// 合并写：保留目录中已有的其他 bundle 节点；分包版本文件内容相同则跳过。
-    /// 单文件失败不中断，结果逐项汇总。
+    /// 安装配置与分包版本作为一批暂存并回滚；资源清单由独立接口 best-effort 写入。
     /// </summary>
     Task<OfficialRecordWriteResult> WriteInstallRecordAsync(string gameFolder, OfficialInstallRecord record, CancellationToken token = default);
 
@@ -42,7 +42,7 @@ public interface IOfficialLauncherRecordService
     Task<OfficialRecordWriteResult> RemoveRecordsAsync(string gameFolder, CancellationToken token = default);
 
     /// <summary>
-    /// 目录中是否存在任意官方记录（安装配置或资源清单）。
+    /// 目录中是否存在任意官方记录（安装配置、分包版本或资源清单）。
     /// </summary>
     Task<bool> HasAnyRecordAsync(string gameFolder, CancellationToken token = default);
 }

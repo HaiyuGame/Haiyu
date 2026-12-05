@@ -250,10 +250,7 @@ public sealed partial class WavesCloudGameViewModel : ViewModelBase
         // 先判空再取值
         if (
             walletInfo.TimeCardInfo is not null
-            && (
-                DateTimeOffset.FromUnixTimeSeconds(walletInfo.TimeCardInfo.ExpireTimeSeconds)
-                - DateTime.Now
-            ).TotalSeconds > 0
+            && walletInfo.TimeCardInfo.ExpireTimeSeconds > DateTimeOffset.UtcNow.ToUnixTimeSeconds()
         )
         {
             return (uint) CloudPayType.Pay;

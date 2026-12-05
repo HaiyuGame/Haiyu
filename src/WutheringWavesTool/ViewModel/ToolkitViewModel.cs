@@ -191,6 +191,11 @@ public sealed partial class ToolkitViewModel : ViewModelBase
     {
         var locate = await GameLogService.LocateGameLogsAsync(this.CTS.Token);
         var tipShow = this.AppContext.WindowManager.Shell.TipShow;
+        if (locate is null)
+        {
+            await tipShow.ShowMessageAsync(LanguageService.GetStringByText("操作失败"), Symbol.Clear);
+            return;
+        }
         switch (locate.State)
         {
             case GameLogLocateState.GameFolderMissing:
@@ -342,6 +347,7 @@ public sealed partial class ToolkitViewModel : ViewModelBase
         );
         if (indexResult.HasFailed)
         {
+            // 资源清单只是修复辅助信息；失败不撤销已成功写入的启动器安装记录。
             await tipShow.ShowMessageAsync(
                 string.Format(
                     LanguageService.GetString("OfficialRecord_IndexWriteFailed"),
