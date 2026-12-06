@@ -52,7 +52,7 @@ partial class WavesCloudGameViewModel
         if (timeCardExpireSeconds > 0)
         {
             var expireTime = DateTimeOffset.FromUnixTimeSeconds(timeCardExpireSeconds);
-            if (expireTime.LocalDateTime > DateTime.Now)
+            if (expireTime > DateTimeOffset.UtcNow)
             {
                 wrapper.PlayerCard = expireTime;
             }

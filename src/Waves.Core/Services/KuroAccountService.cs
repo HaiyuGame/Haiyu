@@ -100,33 +100,38 @@ public class KuroAccountService : IKuroAccountService
         try
         {
             await GetUsersAsync();
-            if (_cache.TryGetValue(localAccount.TokenId, out var tuple))
-            {
-                File.Delete(tuple.Item1);
-            }
-            using (
-                var fs = new FileStream(
-                    Path.Combine(AppSettings.LocalUserFolder, $"{localAccount.TokenId}.dat"),
-                    FileMode.Create,
-                    FileAccess.Write,
-                    FileShare.Read,
-                    4096,
-                    true
-                )
-            )
-            {
-                await MemoryPackSerializer.SerializeAsync(
-                    fs,
-                    localAccount,
-                    new MemoryPackSerializerOptions() { StringEncoding = StringEncoding.Utf8 }
-                );
-            }
+            var targetPath = _cache.TryGetValue(localAccount.TokenId, out var tuple)
+                ? tuple.Item1
+                : Path.Combine(AppSettings.LocalUserFolder, $"{localAccount.TokenId}.dat");
+            await SaveAccountFileAsync(targetPath, localAccount);
             return true;
         }
         catch (Exception ex)
         {
             LoggerService.WriteError($"保存本地账号失败：{ex.Message}");
             return false;
+        }
+    }
+
+    internal static async Task SaveAccountFileAsync(string targetPath, LocalAccount account)
+    {
+        var tempPath = $"{targetPath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await using (var stream = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write,
+                FileShare.None, 4096, useAsync: true))
+            {
+                await MemoryPackSerializer.SerializeAsync(stream, account,
+                    new MemoryPackSerializerOptions { StringEncoding = StringEncoding.Utf8 });
+            }
+            // 序列化及落盘成功后再替换，同账号刷新失败时保留仍可用的旧凭据。
+            File.Move(tempPath, targetPath, true);
+        }
+        finally
+        {
+            try { File.Delete(tempPath); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
         }
     }
 
