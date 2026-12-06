@@ -25,8 +25,8 @@
                 x:Key="HaiyuCardShadow"
                 BlurRadius="12"
                 CornerRadius="8"
-                Offset="0,3,0"
                 Opacity="0.20"
+                Offset="0,3,0"
                 Color="#FF000000" />
         </ResourceDictionary>
 
@@ -41,8 +41,8 @@
                 x:Key="HaiyuCardShadow"
                 BlurRadius="12"
                 CornerRadius="8"
-                Offset="0,3,0"
                 Opacity="0.20"
+                Offset="0,3,0"
                 Color="#FF000000" />
         </ResourceDictionary>
 
@@ -57,8 +57,8 @@
                 x:Key="HaiyuCardShadow"
                 BlurRadius="8"
                 CornerRadius="8"
-                Offset="0,2,0"
                 Opacity="0.06"
+                Offset="0,2,0"
                 Color="#FF000000" />
         </ResourceDictionary>
 
@@ -73,8 +73,8 @@
                 x:Key="HaiyuCardShadow"
                 BlurRadius="0"
                 CornerRadius="8"
-                Offset="0,0,0"
                 Opacity="0"
+                Offset="0,0,0"
                 Color="#00000000" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>
@@ -86,7 +86,7 @@
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="8" />
         <Setter Property="Padding" Value="16,14,16,14" />
-        <Setter Property="MinHeight" Value="64" />
+        <Setter Property="MinHeight" Value="70" />
         <Setter Property="ui:Effects.Shadow" Value="{ThemeResource HaiyuCardShadow}" />
         <Setter Property="local:CardRevealEffect.IsEnabled" Value="True" />
         <Setter Property="local:CardRevealEffect.Radius" Value="150" />

@@ -56,7 +56,7 @@
                     <ItemsControl ItemsSource="{x:Bind ViewModel.Sides, Mode=OneWay}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="wikiModel:HotContentSideWrapper">
-                                <ui:DraggableCardControl
+                                <ui:HeaderTileCard
                                     Width="340"
                                     Margin="0,0,10,4"
                                     ui:CardRevealEffect.IsEnabled="True"
@@ -145,139 +145,7 @@
                                             Maximum="{x:Bind MaxProgress, Mode=OneWay}"
                                             Value="{x:Bind CurrentProgress, Mode=OneWay}" />
                                     </Grid>
-                                </ui:DraggableCardControl>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <StackPanel Orientation="Horizontal" />
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                </ScrollViewer>
-
-                <!--  研发池  -->
-                <TextBlock
-                    Margin="2,10,0,8"
-                    FontFamily="{ThemeResource DefaultFont}"
-                    FontSize="16"
-                    FontWeight="SemiBold"
-                    Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                    Text="{x:Bind helper:LanguageService.GetString('Display_RDPool')}" />
-                <ScrollViewer
-                    Padding="0,0,0,8"
-                    VerticalAlignment="Top"
-                    HorizontalScrollBarVisibility="Auto"
-                    HorizontalScrollMode="Enabled"
-                    VerticalScrollMode="Disabled">
-                    <ItemsControl HorizontalAlignment="Center" ItemsSource="{x:Bind ViewModel.BannerListContentWrapper.Items, Mode=OneWay}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="wikiModel:PunishBannerWrapperItem">
-                                <ui:DraggableCardControl
-                                    Width="410"
-                                    Height="312"
-                                    Margin="0,0,12,4"
-                                    ui:CardRevealEffect.IsEnabled="True"
-                                    ui:CardRevealEffect.Radius="180"
-                                    Background="{ThemeResource HaiyuCardBackgroundBrush}"
-                                    BorderBrush="{ThemeResource HaiyuCardBorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="8">
-                                    <Grid Padding="12,10,12,12" RowSpacing="8">
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="*" />
-                                        </Grid.RowDefinitions>
-
-                                        <TextBlock
-                                            Grid.Row="0"
-                                            HorizontalAlignment="Center"
-                                            FontFamily="{ThemeResource DefaultFont}"
-                                            FontSize="17"
-                                            FontWeight="SemiBold"
-                                            Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                            MaxLines="1"
-                                            Text="{x:Bind Title, Mode=OneWay}"
-                                            TextTrimming="CharacterEllipsis" />
-
-                                        <Border
-                                            Grid.Row="1"
-                                            Background="{ThemeResource HaiyuCardContentBackgroundBrush}"
-                                            BorderBrush="{ThemeResource HaiyuCardBorderBrush}"
-                                            BorderThickness="1"
-                                            CornerRadius="6">
-                                            <Grid Padding="10,6" RowSpacing="5">
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition Height="Auto" />
-                                                    <RowDefinition Height="Auto" />
-                                                </Grid.RowDefinitions>
-                                                <Grid>
-                                                    <TextBlock
-                                                        HorizontalAlignment="Left"
-                                                        VerticalAlignment="Center"
-                                                        FontSize="13"
-                                                        FontWeight="SemiBold"
-                                                        Foreground="{ThemeResource TextFillColorPrimaryBrush}"
-                                                        Text="{x:Bind helper:LanguageService.GetString('Display_InProgress')}" />
-                                                    <TextBlock
-                                                        HorizontalAlignment="Right"
-                                                        VerticalAlignment="Center"
-                                                        FontSize="13"
-                                                        FontWeight="SemiBold"
-                                                        Foreground="{ThemeResource AccentAAFillColorDefaultBrush}"
-                                                        Text="{x:Bind RemianTime}" />
-                                                </Grid>
-                                                <ProgressBar
-                                                    Grid.Row="1"
-                                                    Height="2"
-                                                    MinHeight="2"
-                                                    HorizontalAlignment="Stretch"
-                                                    Background="Transparent"
-                                                    Foreground="{ThemeResource AccentAAFillColorDefaultBrush}"
-                                                    Maximum="{x:Bind MaxProgress}"
-                                                    Value="{x:Bind CurrentProgress}" />
-                                            </Grid>
-                                        </Border>
-
-                                        <ui:ImageEx
-                                            x:Name="SingleImagePanel"
-                                            Grid.Row="2"
-                                            HorizontalAlignment="Stretch"
-                                            VerticalAlignment="Stretch"
-                                            CornerRadius="6"
-                                            Source="{x:Bind ImageUrl, Mode=OneWay}"
-                                            Stretch="UniformToFill"
-                                            Visibility="{x:Bind ImageUrlCount, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter='1', Mode=OneWay}" />
-
-                                        <Grid
-                                            x:Name="TripleImagePanel"
-                                            Grid.Row="2"
-                                            ColumnSpacing="6"
-                                            Visibility="{x:Bind ImageUrlCount, Converter={StaticResource IntToVisibilityConverter}, ConverterParameter='3', Mode=OneWay}">
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <ui:ImageEx
-                                                Grid.Column="0"
-                                                CornerRadius="6"
-                                                Source="{x:Bind ImageUrls[0], Mode=OneWay}"
-                                                Stretch="UniformToFill" />
-                                            <ui:ImageEx
-                                                Grid.Column="1"
-                                                CornerRadius="6"
-                                                Source="{x:Bind ImageUrls[1], Mode=OneWay}"
-                                                Stretch="UniformToFill" />
-                                            <ui:ImageEx
-                                                Grid.Column="2"
-                                                CornerRadius="6"
-                                                Source="{x:Bind ImageUrls[2], Mode=OneWay}"
-                                                Stretch="UniformToFill" />
-                                        </Grid>
-                                    </Grid>
-                                </ui:DraggableCardControl>
+                                </ui:HeaderTileCard>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                         <ItemsControl.ItemsPanel>
@@ -306,7 +174,11 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
+                    <!--
 
+        <Setter Property="local:CardRevealEffect.IsEnabled" Value="True" />
+        <Setter Property="local:CardRevealEffect.Radius" Value="160" />
+                    -->
                     <!--  幻痛囚笼  -->
                     <Border
                         Grid.Row="0"
@@ -316,6 +188,8 @@
                         HorizontalAlignment="Stretch"
                         VerticalAlignment="Stretch"
                         ui1:Effects.Shadow="{ThemeResource HaiyuCardShadow}"
+                        ui:CardRevealEffect.IsEnabled="True"
+                        ui:CardRevealEffect.Radius="160"
                         Background="{ThemeResource HaiyuCardBackgroundBrush}"
                         BorderBrush="{ThemeResource HaiyuCardBorderBrush}"
                         BorderThickness="1"
@@ -443,6 +317,8 @@
                         HorizontalAlignment="Stretch"
                         VerticalAlignment="Stretch"
                         ui1:Effects.Shadow="{ThemeResource HaiyuCardShadow}"
+                        ui:CardRevealEffect.IsEnabled="True"
+                        ui:CardRevealEffect.Radius="160"
                         Background="{ThemeResource HaiyuCardBackgroundBrush}"
                         BorderBrush="{ThemeResource HaiyuCardBorderBrush}"
                         BorderThickness="1"
@@ -521,6 +397,8 @@
                         HorizontalAlignment="Stretch"
                         VerticalAlignment="Stretch"
                         ui1:Effects.Shadow="{ThemeResource HaiyuCardShadow}"
+                        ui:CardRevealEffect.IsEnabled="True"
+                        ui:CardRevealEffect.Radius="160"
                         Background="{ThemeResource HaiyuCardBackgroundBrush}"
                         BorderBrush="{ThemeResource HaiyuCardBorderBrush}"
                         BorderThickness="1"
@@ -615,6 +493,8 @@
                         HorizontalAlignment="Stretch"
                         VerticalAlignment="Stretch"
                         ui1:Effects.Shadow="{ThemeResource HaiyuCardShadow}"
+                        ui:CardRevealEffect.IsEnabled="True"
+                        ui:CardRevealEffect.Radius="160"
                         Background="{ThemeResource HaiyuCardBackgroundBrush}"
                         BorderBrush="{ThemeResource HaiyuCardBorderBrush}"
                         BorderThickness="1"

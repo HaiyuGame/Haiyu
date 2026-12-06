@@ -25,9 +25,10 @@
         HorizontalScrollBarVisibility="Hidden"
         VerticalScrollBarVisibility="Hidden">
         <StackPanel Orientation="Vertical" Spacing="5">
+
             <StackPanel.ChildrenTransitions>
                 <TransitionCollection>
-                    <EntranceThemeTransition FromVerticalOffset="36" IsStaggeringEnabled="True" />
+                    <EntranceThemeTransition FromVerticalOffset="50" IsStaggeringEnabled="True" />
                     <RepositionThemeTransition />
                 </TransitionCollection>
             </StackPanel.ChildrenTransitions>
@@ -57,7 +58,10 @@
                     </StackPanel>
                 </Button>
             </Grid>
-            <cui:SettingsCard Description="{x:Bind helper:LanguageService.GetString('Display_CallProtocol')}" Header="{x:Bind helper:LanguageService.GetString('Display_TokenReader')}">
+            <cui:SettingsCard
+                Description="{x:Bind helper:LanguageService.GetString('Display_CallProtocol')}"
+                Header="{x:Bind helper:LanguageService.GetString('Display_TokenReader')}"
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <cui:SettingsCard.HeaderIcon>
                     <ImageIcon Source="/Assets/kuroRobot.png" />
                 </cui:SettingsCard.HeaderIcon>
@@ -80,6 +84,7 @@
             <cui:SettingsCard
                 Description="{x:Bind helper:LanguageService.GetString('Display_SortingSubtitle')}"
                 Header="{x:Bind helper:LanguageService.GetString('Tool_SortingHeader')}"
+                Style="{ThemeResource HaiyuSettingsCardStyle}"
                 Visibility="{x:Bind ViewModel.SortingGrayKey, Mode=OneWay, Converter={StaticResource GrayUIToVisiblityConverter}}">
                 <cui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF1AD;" />
@@ -100,7 +105,10 @@
                     </StackPanel>
                 </Button>
             </cui:SettingsCard>
-            <cui:SettingsCard Description="{x:Bind helper:LanguageService.GetString('Tool_MoniterDescription')}" Header="{x:Bind helper:LanguageService.GetString('Tool_MoniterHeader')}">
+            <cui:SettingsCard
+                Description="{x:Bind helper:LanguageService.GetString('Tool_MoniterDescription')}"
+                Header="{x:Bind helper:LanguageService.GetString('Tool_MoniterHeader')}"
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <cui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE977;" />
                 </cui:SettingsCard.HeaderIcon>
@@ -139,7 +147,10 @@
                     </StackPanel>
                 </StackPanel>
             </cui:SettingsCard>
-            <cui:SettingsCard Description="{x:Bind helper:LanguageService.GetString('Toolkit_ClearToolDescription')}" Header="{x:Bind helper:LanguageService.GetString('Toolkit_ClearToolHeader')}">
+            <cui:SettingsCard
+                Description="{x:Bind helper:LanguageService.GetString('Toolkit_ClearToolDescription')}"
+                Header="{x:Bind helper:LanguageService.GetString('Toolkit_ClearToolHeader')}"
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <cui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE83D;" />
                 </cui:SettingsCard.HeaderIcon>
@@ -159,7 +170,10 @@
                     </StackPanel>
                 </Button>
             </cui:SettingsCard>
-            <cui:SettingsCard Description="{x:Bind helper:LanguageService.GetString('Toolkit_LogDecryptDescription')}" Header="{x:Bind helper:LanguageService.GetString('Toolkit_LogDecryptHeader')}">
+            <cui:SettingsCard
+                Description="{x:Bind helper:LanguageService.GetString('Toolkit_LogDecryptDescription')}"
+                Header="{x:Bind helper:LanguageService.GetString('Toolkit_LogDecryptHeader')}"
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <cui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEC87;" />
                 </cui:SettingsCard.HeaderIcon>
@@ -179,7 +193,10 @@
                     </StackPanel>
                 </Button>
             </cui:SettingsCard>
-            <cui:SettingsCard Description="{x:Bind helper:LanguageService.GetString('Toolkit_OfficialRecordDescription')}" Header="{x:Bind helper:LanguageService.GetString('Toolkit_OfficialRecordHeader')}">
+            <cui:SettingsCard
+                Description="{x:Bind helper:LanguageService.GetString('Toolkit_OfficialRecordDescription')}"
+                Header="{x:Bind helper:LanguageService.GetString('Toolkit_OfficialRecordHeader')}"
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <cui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8F1;" />
                 </cui:SettingsCard.HeaderIcon>
@@ -215,6 +232,7 @@
             <cui:SettingsCard
                 Description="{x:Bind helper:LanguageService.GetString('ToolPage_RecordSubtitle')}"
                 Header="{x:Bind helper:LanguageService.GetString('ToolPage_RecordHeader')}"
+                Style="{ThemeResource HaiyuSettingsCardStyle}"
                 Visibility="{x:Bind ViewModel.WavesRecordKey, Converter={StaticResource GrayUIToVisiblityConverter}}">
                 <cui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF272;" />
@@ -238,7 +256,8 @@
             <cui:SettingsCard
                 Command="{x:Bind ViewModel.OpenXboxMouseCommand}"
                 Header="Xbox 手柄模拟"
-                IsClickEnabled="True" />
+                IsClickEnabled="True"
+                Style="{ThemeResource HaiyuSettingsCardStyle}" />
             <Grid Margin="0,15,0,0" VerticalAlignment="Center">
                 <TextBlock
                     VerticalAlignment="Center"
@@ -273,7 +292,8 @@
                         <cui:SettingsCard
                             Margin="0,5"
                             Description="{x:Bind Description}"
-                            Header="{x:Bind Header}">
+                            Header="{x:Bind Header}"
+                            Style="{ThemeResource HaiyuSettingsCardStyle}">
                             <cui:SettingsCard.HeaderIcon>
                                 <FontIcon
                                     FontFamily="Segoe Fluent Icons"

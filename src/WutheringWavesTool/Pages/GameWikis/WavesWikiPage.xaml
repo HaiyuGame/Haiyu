@@ -217,6 +217,8 @@
                     <!--  左侧角色列表卡片  -->
                     <Border
                         ui1:Effects.Shadow="{ThemeResource HaiyuCardShadow}"
+                        ui:CardRevealEffect.IsEnabled="True"
+                        ui:CardRevealEffect.Radius="160"
                         Background="{ThemeResource HaiyuCardBackgroundBrush}"
                         BorderBrush="{ThemeResource HaiyuCardBorderBrush}"
                         BorderThickness="1"
@@ -457,6 +459,8 @@
                     <Border
                         Grid.Row="0"
                         ui1:Effects.Shadow="{ThemeResource HaiyuCardShadow}"
+                        ui:CardRevealEffect.IsEnabled="True"
+                        ui:CardRevealEffect.Radius="160"
                         Background="{ThemeResource HaiyuCardBackgroundBrush}"
                         BorderBrush="{ThemeResource HaiyuCardBorderBrush}"
                         BorderThickness="1"
@@ -471,9 +475,7 @@
                                             <RowDefinition Height="*" />
                                         </Grid.RowDefinitions>
                                         <Grid Padding="8,5,8,4">
-                                            <TextBlock
-                                                FontSize="13"
-                                                TextTrimming="CharacterEllipsis">
+                                            <TextBlock FontSize="13" TextTrimming="CharacterEllipsis">
                                                 <Run FontWeight="SemiBold" Text="{x:Bind Title}" />
                                                 <Run Text=" " />
                                                 <Run Foreground="{ThemeResource AccentAAFillColorDefaultBrush}" Text="{x:Bind DisplayTime}" />
@@ -534,6 +536,8 @@
                     <Border
                         Grid.Row="1"
                         ui1:Effects.Shadow="{ThemeResource HaiyuCardShadow}"
+                        ui:CardRevealEffect.IsEnabled="True"
+                        ui:CardRevealEffect.Radius="160"
                         Background="{ThemeResource HaiyuCardBackgroundBrush}"
                         BorderBrush="{ThemeResource HaiyuCardBorderBrush}"
                         BorderThickness="1"
@@ -548,9 +552,7 @@
                                             <RowDefinition Height="*" />
                                         </Grid.RowDefinitions>
                                         <Grid Padding="8,5,8,4">
-                                            <TextBlock
-                                                FontSize="13"
-                                                TextTrimming="CharacterEllipsis">
+                                            <TextBlock FontSize="13" TextTrimming="CharacterEllipsis">
                                                 <Run FontWeight="SemiBold" Text="{x:Bind Title}" />
                                                 <Run Text=" " />
                                                 <Run Foreground="{ThemeResource AccentAAFillColorDefaultBrush}" Text="{x:Bind DisplayTime}" />

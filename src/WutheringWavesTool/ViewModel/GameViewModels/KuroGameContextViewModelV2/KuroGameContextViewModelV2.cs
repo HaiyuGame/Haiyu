@@ -1340,7 +1340,7 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
     [RelayCommand]
     async Task ShowGameSetting()
     {
-        await WindowManager.Shell.DialogManager.ShowGameSettingAsync(this.GameContext.ContextName);
+        await WindowManager.Shell.DialogManager.ShowGameSettingAsync(this.GameContext.ContextName,this.SelectServer.Display);
     }
 
     [RelayCommand]

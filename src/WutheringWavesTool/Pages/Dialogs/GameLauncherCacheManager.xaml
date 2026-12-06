@@ -8,6 +8,7 @@
     xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:local="using:Haiyu.Pages.Dialogs"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:ui="using:Haiyu.Controls"
     xmlns:um="using:Haiyu.Models.Wrapper"
     Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
     CornerRadius="5"
@@ -99,9 +100,10 @@
         </ItemsView>
         <Button
             Grid.Row="2"
+            Padding="5,5"
             HorizontalAlignment="Center"
             Command="{x:Bind ViewModel.SetSelectCommand}"
             Content="{x:Bind helper:LanguageService.GetString('Display_Confirm')}"
-            Style="{ThemeResource AccentButtonStyle}" />
+            Style="{ThemeResource TitleBarWideButtonStyle}" />
     </Grid>
 </ContentDialog>

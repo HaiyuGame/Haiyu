@@ -9,10 +9,26 @@ public sealed partial class KuroGameSettingViewModel : DialogViewModelBase
     public KuroGameSettingViewModel(DialogSession dialogSession)
         : base(dialogSession) { }
 
+    private bool _shouldSave;
 
     public IGameContextV2 GameContext { get; private set; }
 
     public GameType GameType { get; private set; }
+
+    [ObservableProperty]
+    public partial int SelectedSectionIndex { get; set; } = 0;
+
+    partial void OnSelectedSectionIndexChanged(int value)
+    {
+        if (value < 0)
+            SelectedSectionIndex = 0;
+    }
+
+    [ObservableProperty]
+    public partial string GameDisplayName { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial ImageSource? GameIconSource { get; set; }
 
     [ObservableProperty]
     public partial ObservableCollection<string> LuancheExeNames { get; set; }
@@ -77,7 +93,20 @@ public sealed partial class KuroGameSettingViewModel : DialogViewModelBase
     async Task SaveSettings()
     {
         ValidateCustomLauncher();
-        if (HasCustomLaunchError) return;
+        if (HasCustomLaunchError)
+        {
+            SelectedSectionIndex = 2;
+            return;
+        }
+
+        _shouldSave = true;
+        await CloseAsync();
+    }
+
+    [RelayCommand]
+    async Task Cancel()
+    {
+        _shouldSave = false;
         await CloseAsync();
     }
 
@@ -147,6 +176,11 @@ public sealed partial class KuroGameSettingViewModel : DialogViewModelBase
             config.CoreName
         );
         this.GameType = this.GameContext.GameType;
+        GameDisplayName = LanguageService.GetStringByText(config.ServerName);
+        var iconUri = GameType == GameType.Waves
+            ? "ms-appx:///Assets/GameIcons/global.ico"
+            : "ms-appx:///Assets/GameIcons/pgr.ico";
+        GameIconSource = new BitmapImage(new Uri(iconUri));
         if (GameType == GameType.Waves)
         {
             WavesSettingVisibility = Visibility.Visible;
@@ -178,7 +212,16 @@ public sealed partial class KuroGameSettingViewModel : DialogViewModelBase
 
     public override async Task BeforeCloseAsync()
     {
-        await this.GameContext.SetDownloadSpeedAsync((long) DownloadSpeedLimit);
+        if (!_shouldSave)
+        {
+            await base.BeforeCloseAsync();
+            return;
+        }
+
+        var speedLimit = double.IsNaN(DownloadSpeedLimit) || DownloadSpeedLimit < 0
+            ? 0L
+            : (long)DownloadSpeedLimit;
+        await this.GameContext.SetDownloadSpeedAsync(speedLimit);
         if (this.GameType == GameType.Waves)
         {
             await this.GameContext.GameLocalConfig.SaveConfigsAsync(

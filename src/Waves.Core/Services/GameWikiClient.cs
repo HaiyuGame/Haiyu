@@ -1,7 +1,24 @@
+using Waves.Settings.Models;
+
 namespace Waves.Core.Services;
 
 public sealed partial class GameWikiClient : IGameWikiClient
 {
+    public SystemProxySettings SystemProxySettings { get; }
+    public HttpClient HttpClient { get; }
+
+    public GameWikiClient(SystemProxySettings systemProxySettings)
+    {
+        SystemProxySettings = systemProxySettings;
+        HttpClient = new HttpClient(
+            new SettingsProxyHandler(
+                systemProxySettings,
+                ProxyCategory.Default,
+                config => new KuroHttpHandler(config.GetProxy())
+            )
+        );
+    }
+
     public async Task<WikiHomeModel?> GetHomePageAsync(
         WikiType type,
         CancellationToken token = default
@@ -9,20 +26,17 @@ public sealed partial class GameWikiClient : IGameWikiClient
     {
         try
         {
-            using (HttpClient client = new HttpClient())
-            {
-                var request = new HttpRequestMessage();
-                request.RequestUri = new Uri("https://api.kurobbs.com/wiki/core/homepage/getPage");
-                request.Headers.Add("wiki_type", ((int)type).ToString());
-                request.Method = HttpMethod.Post;
-                var response = await client.SendAsync(request, token);
-                var json = await response.Content.ReadAsStringAsync();
-                var model = await response.Content.ReadFromJsonAsync<WikiHomeModel>(
-                    WikiContext.Default.WikiHomeModel,
-                    token
-                );
-                return model;
-            }
+            var request = new HttpRequestMessage();
+            request.RequestUri = new Uri("https://api.kurobbs.com/wiki/core/homepage/getPage");
+            request.Headers.Add("wiki_type", ((int) type).ToString());
+            request.Method = HttpMethod.Post;
+            var response = await HttpClient.SendAsync(request, token);
+            var json = await response.Content.ReadAsStringAsync();
+            var model = await response.Content.ReadFromJsonAsync<WikiHomeModel>(
+                WikiContext.Default.WikiHomeModel,
+                token
+            );
+            return model;
         }
         catch (Exception)
         {
@@ -94,8 +108,9 @@ public sealed partial class GameWikiClient : IGameWikiClient
     {
         if (model == null)
             return null;
-        var dataString = model
-                .Data.ContentJson.SideModules.Where(x => x.Type == "hot-content-side");
+        var dataString = model.Data.ContentJson.SideModules.Where(x =>
+            x.Type == "hot-content-side"
+        );
         if (dataString == null)
             return null;
         if (dataString == null)

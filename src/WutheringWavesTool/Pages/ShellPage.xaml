@@ -65,7 +65,7 @@
                             BorderThickness="0"
                             Command="{x:Bind ViewModel.ClearMemoryCommand}"
                             CornerRadius="0"
-                            Style="{ThemeResource TitleBarButtonStyle}">
+                            Style="{ThemeResource TitleBarWideButtonStyle}">
                             <ui:ImageEx
                                 Width="32"
                                 Height="32"
@@ -421,8 +421,9 @@
                         </NavigationViewItem.InfoBadge>
                         <NavigationViewItem.Icon>
                             <FontIcon
+                                Margin="-2,0,0,0"
                                 FontFamily="Segoe UI Emoji"
-                                FontSize="22"
+                                FontSize="20"
                                 Glyph="&#x1F9F0;" />
                         </NavigationViewItem.Icon>
                     </NavigationViewItem>
