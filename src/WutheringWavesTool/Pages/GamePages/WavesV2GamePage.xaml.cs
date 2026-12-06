@@ -90,7 +90,6 @@ public sealed partial class WavesV2GamePage : Page, IPage
             (float)image.ActualHeight / 2,
             0
         );
-        // Omit From so rapid enter/exit continues from the current scale without jumping.
         AnimationBuilder
             .Create()
             .Scale(

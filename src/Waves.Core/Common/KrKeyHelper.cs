@@ -64,9 +64,9 @@ public static class KrKeyHelper
         data.Length >= 3 && !(data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF);
 
     /// <summary>
-    /// 解密（或加密，XOR 自逆）鸣潮 ELog 日志内容：
+    /// 解密鸣潮 ELog 日志内容（加密时必须按明文字节奇偶使用相反的 key 表）：
     /// 密文偶数字节（含 0x00）对应明文奇数字节，使用 0xEF；密文奇数字节使用 0xA5。
-    /// 对加密输入即解密、对明文输入即加密，与游戏读回日志的转换一致。
+    /// 该转换仅用于解密，与游戏读回日志的转换一致。
     /// </summary>
     /// <remarks>
     /// key 变更后的定位方式：
@@ -90,10 +90,8 @@ public static class KrKeyHelper
     /// <summary>
     /// 校验解密结果是否为有效的明文日志：
     /// 明文日志必须以 UTF-8 BOM 开头，且 BOM 之后的全部内容为合法 UTF-8 文本。
-    /// key 不匹配时解密会翻转约一半字节的奇偶，破坏多字节 UTF-8 序列的连续性，
-    /// 因此"BOM + 严格 UTF-8"双重校验可可靠识别 key 变更：数学上存在 128 对错误
-    /// key 组合能伪造 BOM 三字节（BOM 恰好全走同一 key 分支），但它们从第 4 字节
-    /// 起即产生非法 UTF-8 序列，全部被第二重校验拦截（已对全 key 空间验证）。
+    /// 同时校验客户端固定的 Log file open 头部；仅有 BOM 和合法 UTF-8
+    /// 无法排除错误 key 恰好把纯 ASCII 日志转换成另一段合法 UTF-8 的情况。
     /// </summary>
     /// <param name="decrypted">解密后的完整内容</param>
     /// <returns>true = 有效明文；false = key 不匹配或内容损坏</returns>
@@ -107,10 +105,12 @@ public static class KrKeyHelper
         {
             return false;
         }
+        if (!decrypted[3..].StartsWith("Log file open"u8))
+            return false;
         try
         {
             // 严格模式：任何非法 UTF-8 序列（延续字节缺失/超长编码/孤立续字节）都抛异常
-            _ = StrictUtf8.GetString(decrypted[3..]);
+            _ = StrictUtf8.GetCharCount(decrypted[3..]);
             return true;
         }
         catch (DecoderFallbackException)

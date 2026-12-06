@@ -45,7 +45,8 @@ public sealed class HttpClientLifetimeTests
         public HttpClient GameDownloadClient => HttpClient;
         public ReplaceableService() => HttpClient = Create();
         private HttpClient Create() => new(new Handler(this));
-        public void BuildClient() { HttpClient.Dispose(); HttpClient = Create(); }
+        public HttpClient CreateHttpClient(Waves.Settings.Models.SystemProxyConfig? config) => new();
+        public void BuildClient(Waves.Settings.Models.SystemProxyConfig? config = null) { HttpClient.Dispose(); HttpClient = Create(); }
         public void Dispose() => HttpClient.Dispose();
         private sealed class Handler(ReplaceableService owner) : HttpMessageHandler
         {

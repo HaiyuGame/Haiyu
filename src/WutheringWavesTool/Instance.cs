@@ -121,7 +121,6 @@ public static class InstanceBuilderExtensions
                         }
                     )
                     .AddSingleton<AppSettings>()
-                    .AddSingleton<GithubIpSettings>()
                     .AddSingleton<RpcSettings>()
                     .AddTransient<IAppActivation, AppActivation>()
                     #region XBox
@@ -139,6 +138,8 @@ public static class InstanceBuilderExtensions
                     .AddTransient<WavesRecordManagerViewModel>()
                     #endregion
                     .AddTransient<SettingViewModel>()
+                    .AddTransient<SettingNavigation>()
+                    .AddSingleton<SystemProxySettings>()
                     .AddTransient<GamerSignPage>()
                     .AddTransient<GamerSignViewModel>()
                     .AddTransient<DeviceInfoPage>()
@@ -219,7 +220,7 @@ public static class InstanceBuilderExtensions
                     .AddSingleton<IKuroClient, global::Haiyu.KuroClient.KuroClient>()
                     .AddTransient<IPlayerCardService, PlayerCardService>()
                     .AddSingleton<IScreenCaptureService, ScreenCaptureService>()
-                    .AddTransient<IOfficialLauncherRecordService, OfficialLauncherRecordService>()
+                    .AddTransient<IOfficialLauncherRecordService, Haiyu.Services.OfficialLauncherRecordService>()
                     .AddSingleton<IGameWikiClient, GameWikiClient>()
                     .AddTransient<IViewFactorys, ViewFactorys>()
                     .AddSingleton<IThemeService, ThemeService>()

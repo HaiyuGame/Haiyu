@@ -6,11 +6,10 @@ namespace Waves.Core.GameContext
     {
         Process? _gameProcess = null;
         private bool _isStarting;
-        private int gameId;
-        private string gameFile;
+        private readonly SemaphoreSlim _gameProcessLock = new(1, 1);
+        private string[] _gameExecutablePaths = [];
+        private bool _hasObservedGameProcess;
         private DateTime _playGameTime = DateTime.MinValue;
-        private System.Timers.Timer? gameRunTimer;
-        private uint ppid;
 
         public async Task<bool> StartGameAsync()
         {
@@ -46,8 +45,12 @@ namespace Waves.Core.GameContext
 
         public virtual async Task<bool> StartGameAsync(StartGameOption option)
         {
+            await _gameProcessLock.WaitAsync();
             try
             {
+                await SynchronizeGameProcessCoreAsync(CancellationToken.None);
+                if (_isStarting)
+                    return false;
                 var gameFolder = await GameLocalConfig.GetConfigAsync(
                     GameLocalSettingName.GameLauncherBassFolder
                 );
@@ -106,17 +109,15 @@ namespace Waves.Core.GameContext
                         Verb = "runas",
                         UseShellExecute = true,
                     };
+                _gameExecutablePaths = GameProcessService.GetExecutablePaths(gameFolder, GameType);
+                _hasObservedGameProcess = false;
                 this._gameProcess = ps;
                 _gameProcess.StartInfo = info;
                 _gameProcess.Start();
                 this._isStarting = true;
-                this.gameId = _gameProcess.Id;
-                this.gameFile = info.FileName;
-                this._playGameTime = DateTime.Now;
-                gameRunTimer = new System.Timers.Timer();
-                gameRunTimer.Elapsed += GameRunTimer_Elapsed;
-                gameRunTimer.Interval = 3000;
-                gameRunTimer.Start();
+                this._playGameTime = DateTime.UtcNow;
+                PublishRuntimeState();
+                StartGameRunTimer();
                 Logger.WriteInfo("正在启动游戏……");
                 this.GameEventPublisher.Publish(
                     new GameContextOutputArgs { Type = GameContextActionType.None }
@@ -126,6 +127,7 @@ namespace Waves.Core.GameContext
             catch (Exception ex)
             {
                 this._isStarting = false;
+                PublishRuntimeState();
                 Logger.WriteError($"游戏启动错误{ex.Message}");
                 SystemEventPublisher.Publish(new() { Message = $"游戏启动错误{ex.Message}" });
                 this.GameEventPublisher.Publish(
@@ -133,84 +135,41 @@ namespace Waves.Core.GameContext
                 );
                 return false;
             }
-        }
-
-        private async void GameRunTimer_Elapsed(object? sender, ElapsedEventArgs e)
-        {
-            try
+            finally
             {
-                var result = await Task.Run(() =>
-                {
-                    ProcessScan.CheckGameAliveWithWin32(
-                        Path.GetFileName(gameFile),
-                        (uint) this.gameId,
-                        out bool contained,
-                        out uint ppid,
-                        out var filepath
-                    );
-                    return (contained, ppid);
-                });
-
-                if (!result.contained)
-                {
-                    gameRunTimer?.Elapsed -= GameRunTimer_Elapsed;
-                    gameRunTimer?.Dispose();
-                    gameRunTimer = null;
-                    Logger.WriteInfo("游戏退出");
-                    await OnGameExited();
-                }
-                else
-                {
-                    this.ppid = result.ppid;
-                }
+                _gameProcessLock.Release();
             }
-            catch (Exception ex)
-            {
-                Logger.WriteError($"检查游戏状态失败 {ex.Message}");
-                SystemEventPublisher.Publish(new() { Message = $"检查游戏状态失败 {ex.Message}" });
-            }
-        }
-
-        private async Task OnGameExited()
-        {
-            gameRunTimer?.Dispose();
-            _gameProcess?.Dispose();
-            _gameProcess = null;
-            _isStarting = false;
-            var realRunTime = GetGameTime();
-            Logger.WriteInfo($"游戏已退出，游戏运行时长:{realRunTime:G}");
-            var runGameTime = await GameLocalConfig.GetConfigAsync(GameLocalSettingName.GameRunTotalTime);
-            double runTime = 0.0;
-            if (runGameTime != null)
-                runTime = int.Parse(runGameTime);
-            await this.GameLocalConfig.SaveConfigAsync(
-                GameLocalSettingName.GameRunTotalTime,
-                (runTime += Convert.ToInt32(realRunTime.TotalSeconds)).ToString()
-            );
-            this.GameEventPublisher.Publish(new GameContextOutputArgs { Type = GameContextActionType.GameExit });
         }
 
         public TimeSpan GetGameTime()
         {
-            if (_playGameTime == DateTime.MinValue)
-            {
+            if (!_isStarting || _playGameTime == DateTime.MinValue)
                 return TimeSpan.Zero;
-            }
-            return DateTime.Now - _playGameTime;
+            var elapsed = DateTime.UtcNow - _playGameTime;
+            return elapsed > TimeSpan.Zero ? elapsed : TimeSpan.Zero;
         }
 
-        [Obsolete("该方法已过时，由于非管理员权限设置，无法进行关闭进程")]
-        public async Task StopGameAsync()
+        public async Task<bool> StopGameAsync()
         {
-            if (!this._isStarting && _gameProcess == null)
+            await _gameProcessLock.WaitAsync();
+            try
             {
-                return;
+                // 在结束外部启动的游戏前先接管运行时间，避免漏记本次会话。
+                await SynchronizeGameProcessCoreAsync(CancellationToken.None);
+                if (!_isStarting)
+                    return false;
+                var stopped = await GameProcessService.StopAsync(_gameExecutablePaths);
+                if (stopped)
+                {
+                    Logger.WriteInfo("已强制退出游戏");
+                    await OnGameExited();
+                }
+                return stopped;
             }
-            Process.GetProcessById((int) ppid).Kill();
-            _gameProcess?.Kill(true);
-            Logger.WriteInfo("退出游戏……");
-            this._isStarting = false;
-            this.GameEventPublisher.Publish(new GameContextOutputArgs { Type = GameContextActionType.GameExit });
+            finally
+            {
+                _gameProcessLock.Release();
+            }
         }
 
         /// <summary>
@@ -220,28 +179,7 @@ namespace Waves.Core.GameContext
         /// <param name="gameFolder">游戏根目录</param>
         private async Task CleanGameLogsAsync(string gameFolder)
         {
-            var cleaned = 0;
-            foreach (var relative in StartGameOption.WavesLogFolders)
-            {
-                var target = Path.Combine(gameFolder, relative);
-                if (!Directory.Exists(target))
-                    continue;
-                try
-                {
-                    await Task.Run(() =>
-                    {
-                        foreach (var dir in Directory.EnumerateDirectories(target))
-                            Directory.Delete(dir, true);
-                        foreach (var file in Directory.EnumerateFiles(target))
-                            File.Delete(file);
-                    });
-                    cleaned++;
-                }
-                catch (Exception ex)
-                {
-                    Logger.WriteWarning($"清理游戏日志目录失败：{target}，{ex.Message}");
-                }
-            }
+            var cleaned = await GameLogCleaner.CleanAsync(gameFolder, Logger);
             if (cleaned > 0)
             {
                 Logger.WriteInfo($"已清理 {cleaned} 个游戏日志目录");

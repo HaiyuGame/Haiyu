@@ -38,13 +38,21 @@ public class GameLogService : IGameLogService
 
     public async Task<GameLogLocateResult?> LocateGameLogsAsync(CancellationToken token = default)
     {
-        var contextName = await AppSettings.GetWavesAutoOpenContextAsync(token);
-        if (string.IsNullOrWhiteSpace(contextName))
+        try
         {
-            contextName = nameof(WavesMainGameContextV2);
+            token.ThrowIfCancellationRequested();
+            var contextName = await AppSettings.GetWavesAutoOpenContextAsync(token);
+            if (string.IsNullOrWhiteSpace(contextName))
+                contextName = nameof(WavesMainGameContextV2);
+            var context = ServiceProvider.GetRequiredKeyedService<IGameContextV2>(contextName);
+            return await LocateGameLogsAsync(context, token);
         }
-        var context = ServiceProvider.GetRequiredKeyedService<IGameContextV2>(contextName);
-        return await this.LocateGameLogsAsync(context, token);
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
+        {
+            LoggerService.WriteWarning($"定位游戏日志失败：{ex.Message}");
+            return null;
+        }
     }
 
     public async Task<GameLogDecryptResult> DecryptGameLogsAsync(
@@ -65,7 +73,7 @@ public class GameLogService : IGameLogService
             token.ThrowIfCancellationRequested();
             try
             {
-                var input = await File.ReadAllBytesAsync(logFile, token);
+                var input = await ReadLogBytesAsync(logFile, token);
 
                 // UTF-8 BOM 开头即未加密的明文日志，原样复制；否则按 ELog 双 key 异或解密
                 if (!KrKeyHelper.IsELogEncrypted(input))
@@ -74,7 +82,7 @@ public class GameLogService : IGameLogService
                         outputFolder,
                         Path.GetFileName(logFile) + DecryptedSuffix
                     );
-                    await File.WriteAllBytesAsync(copiedPath, input, token);
+                    await WriteLogBytesAsync(copiedPath, input, token);
                     copiedCount++;
                     continue;
                 }
@@ -95,7 +103,7 @@ public class GameLogService : IGameLogService
                     outputFolder,
                     Path.GetFileName(logFile) + DecryptedSuffix
                 );
-                await File.WriteAllBytesAsync(decryptedPath, decrypted, token);
+                await WriteLogBytesAsync(decryptedPath, decrypted, token);
                 decryptedCount++;
             }
             catch (OperationCanceledException)
@@ -119,7 +127,7 @@ public class GameLogService : IGameLogService
 
     public async Task<string> DecryptGameLogsAsync(string filePath,CancellationToken token = default)
     {
-        var input = await File.ReadAllBytesAsync(filePath, token);
+        var input = await ReadLogBytesAsync(filePath, token);
 
         // UTF-8 BOM 开头即未加密的明文日志，原样复制；否则按 ELog 双 key 异或解密
         if (!KrKeyHelper.IsELogEncrypted(input))
@@ -128,6 +136,8 @@ public class GameLogService : IGameLogService
         }
 
         var decrypted = KrKeyHelper.TransformELog(input);
+        if (!KrKeyHelper.IsValidDecryptedLog(decrypted))
+            throw new InvalidDataException("日志解密校验失败，游戏可能已更换加密密钥或日志已损坏。");
         return Encoding.UTF8.GetString(decrypted);
     }
 
@@ -138,11 +148,7 @@ public class GameLogService : IGameLogService
     {
         try
         {
-            var contextName = await AppSettings.GetWavesAutoOpenContextAsync(token);
-            if (string.IsNullOrWhiteSpace(contextName))
-            {
-                contextName = nameof(WavesMainGameContextV2);
-            }
+            token.ThrowIfCancellationRequested();
             var gameFolder = await contextV2.GameLocalConfig.GetConfigAsync(
                 GameLocalSettingName.GameLauncherBassFolder,
                 token
@@ -160,6 +166,7 @@ public class GameLogService : IGameLogService
 
             var logFiles = new DirectoryInfo(logsFolder)
                 .EnumerateFiles(LogSearchPattern, SearchOption.TopDirectoryOnly)
+                .Where(x => !x.Name.EndsWith(DecryptedSuffix, StringComparison.OrdinalIgnoreCase))
                 .OrderByDescending(x => x.LastWriteTime)
                 .Select(x => x.FullName)
                 .ToList();
@@ -170,10 +177,39 @@ public class GameLogService : IGameLogService
 
             return new GameLogLocateResult { State = GameLogLocateState.Ready, LogFiles = logFiles };
         }
-        catch (Exception)
+        catch (OperationCanceledException) { throw; }
+        catch (Exception ex)
         {
+            LoggerService.WriteWarning($"定位游戏日志失败：{ex.Message}");
             return null;
         }
         
     }
+    private static async Task<byte[]> ReadLogBytesAsync(string path, CancellationToken token)
+    {
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete, 4096, useAsync: true);
+        // 读取打开时的快照，避免游戏持续追加使导出一直追随文件增长。
+        var data = new byte[checked((int)stream.Length)];
+        await stream.ReadExactlyAsync(data, token);
+        return data;
+    }
+
+    private static async Task WriteLogBytesAsync(string path, byte[] content, CancellationToken token)
+    {
+        var tempPath = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            await File.WriteAllBytesAsync(tempPath, content, token);
+            token.ThrowIfCancellationRequested();
+            File.Move(tempPath, path, true);
+        }
+        finally
+        {
+            try { File.Delete(tempPath); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+    }
+
 }

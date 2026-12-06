@@ -1,5 +1,4 @@
 using Haiyu.Models.Settings;
-using Haiyu.Plugin.Common;
 using Haiyu.ViewModel.OOBEViewModels;
 using Waves.Core.Helpers;
 using Windows.ApplicationModel.DataTransfer;
@@ -18,9 +17,10 @@ public sealed partial class SettingViewModel : ViewModelBase
         IScreenCaptureService screenCaptureService,
         IPickersService pickersService,
         IThemeService themeService,
-        GithubIpSettings githubIpSettings,
         LanguageSelectViewModel languageSelectViewModel,
-        RpcSettings rpcSettings
+        RpcSettings rpcSettings,
+        SettingNavigation settingNavigation,
+        SystemProxySettings systemProxySettings
     )
     {
         WindowManager = windowManager;
@@ -31,9 +31,10 @@ public sealed partial class SettingViewModel : ViewModelBase
         ScreenCaptureService = screenCaptureService;
         PickersService = pickersService;
         ThemeService = themeService;
-        GithubIpSettings = githubIpSettings;
         LanguageSelectViewModel = languageSelectViewModel;
         RpcSettings = rpcSettings;
+        SettingNavigation = settingNavigation;
+        SystemProxySettings = systemProxySettings;
         RegisterMessanger();
     }
 
@@ -58,8 +59,9 @@ public sealed partial class SettingViewModel : ViewModelBase
     public IScreenCaptureService ScreenCaptureService { get; }
     public IPickersService PickersService { get; }
     public IThemeService ThemeService { get; }
-    public GithubIpSettings GithubIpSettings { get; }
     public RpcSettings RpcSettings { get; }
+    public SettingNavigation SettingNavigation { get; }
+    public SystemProxySettings SystemProxySettings { get; }
 
     [ObservableProperty]
     public partial bool? StartGameAllowCloseMain { get; set; }
@@ -95,6 +97,7 @@ public sealed partial class SettingViewModel : ViewModelBase
             {
                 ProgressAction = true;
                 var closeWindow = await AppSettings.GetCloseWindowAsync();
+                token.ThrowIfCancellationRequested();
                 switch (closeWindow)
                 {
                     case "True":
@@ -105,6 +108,7 @@ public sealed partial class SettingViewModel : ViewModelBase
                         break;
                 }
                 var wallpaperType = await AppSettings.GetWallpaperTypeAsync();
+                token.ThrowIfCancellationRequested();
                 if (wallpaperType == null)
                 {
                     this.SelectWallpaperName = WallpaperTypes[0];
@@ -137,15 +141,20 @@ public sealed partial class SettingViewModel : ViewModelBase
                         break;
                 }
                 var windowOption = await this.AppSettings.GetMainWindowSettingsAsync();
+                token.ThrowIfCancellationRequested();
                 if (windowOption == null)
                     windowOption = MainWindowSetting.Default;
                 this.HeightRate = windowOption.HeightRate;
                 this.WidthRate = windowOption.WidthRate;
                 this.IsResize = windowOption.IsResize;
                 await this.InitCapture();
+                token.ThrowIfCancellationRequested();
                 await GetAllVersionAsync();
+                token.ThrowIfCancellationRequested();
                 await LoadUpdateAppType();
+                token.ThrowIfCancellationRequested();
                 await LoadLauncheBth();
+                token.ThrowIfCancellationRequested();
                 await ReadVerifySkipFileAsync();
             }
             finally
@@ -160,7 +169,7 @@ public sealed partial class SettingViewModel : ViewModelBase
         this.SkipVerifyFiles = SkipGameVerifyWrapper.FromSettings(
             (await AppSettings.GetskipVerifyFilesAsync())
         );
-        this.AutoSkipVerifyDelete = await AppSettings.GetverifySkilDeleteAsync(this.CTS.Token);
+        this.AutoSkipVerifyDelete = await AppSettings.GetverifySkilDeleteAsync(LifetimeToken);
     }
 
     private async Task LoadLauncheBth()
@@ -234,5 +243,9 @@ public sealed partial class SettingViewModel : ViewModelBase
         }
     }
 
-    public override void Dispose() => base.Dispose();
+    protected override void OnDisposing()
+    {
+        LanguageSelectViewModel.Dispose();
+        base.OnDisposing();
+    }
 }

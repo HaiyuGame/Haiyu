@@ -41,6 +41,7 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
     public bool IsActivityIndicatorActive => ProcessAction || IsTransferPreparing;
 
     public LoggerService Logger { get; }
+
     public GameResourceParameter ResourceParameter { get; set; } = new();
     public IGameContextV2 GameContext { get; private set; }
     public IAppContext<App> AppContext { get; }
@@ -225,6 +226,8 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
             await Task.Delay(200, token);
             this.GameContext = Instance.Host.Services.GetRequiredKeyedService<IGameContextV2>(name);
             GameContext.ProgressState.OnProgressChanged += ProgressState_OnProgressChanged;
+            GameContext.RuntimeStateChanged += GameContext_RuntimeStateChanged;
+            GameContext_RuntimeStateChanged(GameContext, GameContext.RuntimeState);
             CurrentProgressValue = 0;
             ProgressState_OnProgressChanged(GameContext.ProgressState);
             var dx11 = await GameContext.GameLocalConfig.GetConfigAsync(
@@ -268,6 +271,31 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
         if (GameContext is null)
             return;
         GameContext.ProgressState.OnProgressChanged -= ProgressState_OnProgressChanged;
+        GameContext.RuntimeStateChanged -= GameContext_RuntimeStateChanged;
+    }
+
+    private async void GameContext_RuntimeStateChanged(object? sender, GameRuntimeState state)
+    {
+        if (!IsAlive || sender is not IGameContextV2 context)
+            return;
+        await WindowManager.Shell.TryInvokeAsync(async () =>
+        {
+            if (!IsAlive || !ReferenceEquals(GameContext, context)
+                || !ReferenceEquals(state, context.RuntimeState)
+                || ((IsTransferPreparing || context.ProgressState.IsActive) && !context.ProgressState.Prod))
+                return;
+            if (state.IsRunning || _buttonAction == ButtonActionType.InGame)
+            {
+                await ShowGameLauncherBth(_lastGameStatus?.IsUpdate ?? false,
+                    _lastGameStatus?.DisplayVersion ?? DisplayVersion, state.IsRunning);
+                if (state.IsRunning)
+                    WallpaperService.PauseVideo();
+            }
+            else if (_buttonAction == ButtonActionType.StartGame)
+            {
+                ShowGamePlayTime();
+            }
+        });
     }
 
     private async void ProgressState_OnProgressChanged(GameProgressTracker tracker)
@@ -754,11 +782,15 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
             _lastGameStatus = status;
             if ((IsTransferPreparing || context.ProgressState.IsActive) && !context.ProgressState.Prod)
                 return;
-            if (!status.IsGameExists)
+            if (context.RuntimeState.IsRunning)
+            {
+                await ShowGameLauncherBth(status.IsUpdate, status.DisplayVersion, true);
+            }
+            else if (!status.IsGameExists)
             {
                 ShowSelectInstallBth(status);
             }
-            if (status.IsGameExists && !status.IsLauncher)
+            else if (status.IsGameExists && !status.IsLauncher)
             {
                 ShowGameDownloadBth(status);
             }
@@ -934,11 +966,13 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
 
     private async Task ShowGameLauncherBth(bool isUpdate, string version, bool gameing)
     {
+        // 资源查询可能比进程检测慢，渲染时始终使用最新的本地运行快照。
+        gameing = GameContext.RuntimeState.IsRunning;
         GameInputFolderBthVisibility = Visibility.Collapsed;
         GameInstallBthVisibility = Visibility.Collapsed;
         GameDownloadingBthVisibility = Visibility.Collapsed;
         GameLauncherBthVisibility = Visibility.Visible;
-        if (isUpdate)
+        if (isUpdate && !gameing)
         {
             var launcher = await GameContext.GetResourceSummaryAsync(
                 ResourceParameter,
@@ -1017,32 +1051,19 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
                 this.BunleBthEnable = this.GameContext.IsBunle;
                 LauncherIcon = "\uE7FC";
             }
-            var totalTime = await GameContext.GameLocalConfig.GetConfigAsync(
-                GameLocalSettingName.GameRunTotalTime
-            );
-            if (totalTime == null)
-            {
-                this.BunleBthEnable = this.GameContext.IsBunle;
-                BottomBarContent = LanguageService.GetStringByText("游戏准备就绪");
-            }
-            else
-            {
-                if (int.TryParse(totalTime, out var timeResult))
-                {
-                    var tt = TimeSpan.FromSeconds(timeResult);
-                    BottomBarContent =
-                        LanguageService.GetStringByText("已游玩")
-                        + " "
-                        + DisplayTimeFormatter.FormatDuration(tt);
-                    ;
-                }
-                else
-                {
-                    this.BunleBthEnable = this.GameContext.IsBunle;
-                    BottomBarContent = LanguageService.GetStringByText("游戏准备就绪");
-                }
-            }
+            ShowGamePlayTime();
         }
+        // 查询更新资源期间游戏也可能从外部启动，防止旧查询覆盖正在运行状态。
+        if (!gameing && GameContext.RuntimeState.IsRunning)
+            await ShowGameLauncherBth(false, version, true);
+    }
+
+    private void ShowGamePlayTime()
+    {
+        var state = GameContext.RuntimeState;
+        BottomBarContent = state.IsRunning || state.TotalTime > TimeSpan.Zero
+            ? LanguageService.GetStringByText("已游玩") + " " + DisplayTimeFormatter.FormatDuration(state.TotalTime)
+            : LanguageService.GetStringByText("游戏准备就绪");
     }
 
     [RelayCommand]
@@ -1293,6 +1314,10 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
         {
             var filePaths = await this.AppSettings.GetskipVerifyFilesAsync();
             var isDelete = await this.AppSettings.GetverifySkilDeleteAsync();
+            if(this.GameContext.GameResourceProvider is BundleGameResourceProvider p)
+            {
+                this.ResourceParameter = await p.GetLocalGameReosurceParamter();
+            }
             Logger.WriteInfo($"开始尝试修复游戏文件");
             StartBackground(() =>
                 GameContext.RepairGameAsync(!isDelete, filePaths, ResourceParameter)
@@ -1315,7 +1340,7 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
     [RelayCommand]
     async Task ShowGameSetting()
     {
-        await WindowManager.Shell.DialogManager.ShowGameSettingAsync(this.GameContext.ContextName);
+        await WindowManager.Shell.DialogManager.ShowGameSettingAsync(this.GameContext.ContextName,this.SelectServer.Display);
     }
 
     [RelayCommand]
@@ -1361,7 +1386,7 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
     [RelayCommand]
     async Task ClearGameConfig()
     {
-        await this.GameContext.ClearConfigAsync();
+       await this.GameContext.ClearConfigAsync();
     }
 
     public abstract Task LoadAfter();

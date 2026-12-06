@@ -51,168 +51,202 @@
                     Orientation="Horizontal">
                     <Grid>
                         <control:InAppAcrylicVisual />
+                        <Rectangle
+                            Width="1"
+                            HorizontalAlignment="Right"
+                            Fill="{ThemeResource RailNavigationPaneBorderBrush}"
+                            IsHitTestVisible="False" />
                         <Button
-                            Width="65"
-                            Margin="0,0,0,0"
+                            Width="80"
+                            Margin="0"
+                            Padding="0"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch"
                             BorderThickness="0"
                             Command="{x:Bind ViewModel.ClearMemoryCommand}"
-                            Style="{ThemeResource TransparentButtonStyle}">
+                            CornerRadius="0"
+                            Style="{ThemeResource TitleBarWideButtonStyle}">
                             <ui:ImageEx
-                                Width="25"
-                                Height="25"
-                                Margin="0,0,0,0"
+                                Width="32"
+                                Height="32"
                                 VerticalAlignment="Center"
-                                Source="ms-appx:///Assets/appLogo.ico"
+                                CornerRadius="8"
+                                Source="ms-appx:///Assets/applogo.png"
                                 Stretch="UniformToFill" />
                         </Button>
                     </Grid>
 
+                    <!--  用户栏：统一阴影磨砂胶囊 + 0 Margin 透明图标按钮  -->
                     <Grid
-                        Margin="5,5,0,0"
-                        ColumnSpacing="5"
-                        CornerRadius="5">
-                        <Grid.ChildrenTransitions>
-                            <TransitionCollection>
-                                <RepositionThemeTransition />
-                            </TransitionCollection>
-                        </Grid.ChildrenTransitions>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition />
-                            <ColumnDefinition />
-                            <ColumnDefinition />
-                            <ColumnDefinition />
-                        </Grid.ColumnDefinitions>
+                        Height="38"
+                        Margin="8,5,0,0"
+                        VerticalAlignment="Center"
+                        cui:Effects.Shadow="{ThemeResource TitleBarButtonShadow}"
+                        Background="Transparent">
+                        <Grid
+                            Background="{ThemeResource TitleBarButtonBackgroundBrush}"
+                            BorderBrush="{ThemeResource TitleBarButtonBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <Grid.ChildrenTransitions>
+                                <TransitionCollection>
+                                    <RepositionThemeTransition />
+                                </TransitionCollection>
+                            </Grid.ChildrenTransitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
 
-                        <control:InAppAcrylicVisual
-                            Grid.ColumnSpan="4"
-                            HorizontalAlignment="Stretch"
-                            CornerRadius="5" />
-                        <Button
-                            Width="40"
-                            Height="40"
-                            Margin="5,0,0,0"
-                            Padding="5"
-                            HorizontalAlignment="Stretch"
-                            VerticalAlignment="Center"
-                            Command="{x:Bind ViewModel.EncourageDataCommand}"
-                            CornerRadius="48"
-                            Style="{ThemeResource TransparentButtonStyle}">
-                            <ui:ImageEx CornerRadius="40">
-                                <ui:ImageEx.Source>
-                                    <BitmapImage UriSource="{x:Bind ViewModel.HeaderCover, Mode=OneWay}" />
-                                </ui:ImageEx.Source>
-                            </ui:ImageEx>
-                            <Button.Flyout>
-                                <Flyout ShouldConstrainToRootBounds="False">
-                                    <Grid Width="300" Padding="5">
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="auto" />
-                                            <RowDefinition Height="auto" />
-                                            <RowDefinition />
-                                        </Grid.RowDefinitions>
-                                        <TextBlock
-                                            Margin="10,0,0,0"
-                                            VerticalAlignment="Center"
-                                            FontFamily="{ThemeResource DefaultFont}"
-                                            FontSize="15">
-                                            <Run Text="{x:Bind helper:LanguageService.GetString('Display_KuroCoin')}" />
-                                            <Run Text="{x:Bind ViewModel.EncourageTotalGold, Mode=OneWay}" />
-                                        </TextBlock>
-                                        <Button
-                                            Margin="0,0,10,0"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Top"
-                                            Style="{ThemeResource TransparentButtonStyle}">
-                                            <FontIcon
-                                                FontFamily="Segoe Fluent Icons"
-                                                FontSize="15"
-                                                Glyph="&#xE72C;" />
-                                        </Button>
-                                        <NavigationViewItemSeparator Grid.Row="1" />
-                                        <ItemsView
-                                            Grid.Row="2"
-                                            ItemsSource="{x:Bind ViewModel.EncourageDailys, Mode=OneWay}"
-                                            SelectionMode="None">
-                                            <ItemsView.ItemTemplate>
-                                                <DataTemplate x:DataType="am:EncourageDailyTask">
-                                                    <ItemContainer>
-                                                        <Grid Padding="15,10" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
-                                                            <TextBlock FontSize="13" Text="{x:Bind Remark}" />
-                                                            <TextBlock
-                                                                HorizontalAlignment="Right"
-                                                                FontSize="13"
-                                                                Text="{x:Bind Process, Mode=OneWay, Converter={StaticResource KuroBBSCoinCompletedConverter}}" />
-                                                        </Grid>
-                                                    </ItemContainer>
-                                                </DataTemplate>
-                                            </ItemsView.ItemTemplate>
-                                            <ItemsView.Layout>
-                                                <StackLayout Orientation="Vertical" Spacing="5" />
-                                            </ItemsView.Layout>
-                                        </ItemsView>
-                                    </Grid>
-                                </Flyout>
-                            </Button.Flyout>
-                        </Button>
-                        <Button
-                            Grid.Column="1"
-                            Width="40"
-                            VerticalAlignment="Center"
-                            Command="{x:Bind ViewModel.LoginCommand}"
-                            CornerRadius="5"
-                            Style="{ThemeResource TransparentButtonStyle}"
-                            ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Display_AddAccount')}">
-                            <FontIcon
-                                FontFamily="Segoe Fluent Icons"
-                                FontSize="14"
-                                Glyph="&#xE710;" />
-                        </Button>
-                        <Button
-                            Grid.Column="2"
-                            Width="40"
-                            VerticalAlignment="Center"
-                            Command="{x:Bind ViewModel.ShowOpenLocalUserCommand}"
-                            CornerRadius="5"
-                            Style="{ThemeResource TransparentButtonStyle}"
-                            ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Display_Item2')}">
-                            <FontIcon
-                                FontFamily="Segoe Fluent Icons"
-                                FontSize="14"
-                                Glyph="&#xEC7A;" />
-                        </Button>
-                        <Button
-                            Grid.Column="3"
-                            Width="40"
-                            Margin="5"
-                            VerticalAlignment="Center"
-                            CornerRadius="5"
-                            Style="{ThemeResource TransparentButtonStyle}"
-                            ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Shell_NavigationToolkit')}"
-                            Visibility="{x:Bind ViewModel.GamerRoleListsVisibility, Mode=OneWay}">
-                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE712;" />
-                            <Button.Flyout>
-                                <MenuFlyout Placement="Bottom">
-                                    <MenuFlyoutItem Command="{x:Bind ViewModel.OpenScreenCaptureCommand}" Text="{x:Bind helper:LanguageService.GetString('Display_IntoGame')}">
-                                        <MenuFlyoutItem.Icon>
-                                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xED14;" />
-                                        </MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                    <MenuFlyoutItem Command="{x:Bind ViewModel.ShowDeviceInfoCommand}" Text="{x:Bind helper:LanguageService.GetString('Display_AuthorizationManagement')}">
-                                        <MenuFlyoutItem.Icon>
-                                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8CC;" />
-                                        </MenuFlyoutItem.Icon>
-                                    </MenuFlyoutItem>
-                                </MenuFlyout>
-                            </Button.Flyout>
-                        </Button>
+                            <control:InAppAcrylicVisual
+                                Grid.ColumnSpan="4"
+                                HorizontalAlignment="Stretch"
+                                CornerRadius="7" />
+                            <Rectangle
+                                Grid.ColumnSpan="4"
+                                Height="1"
+                                Margin="8,0,8,0"
+                                VerticalAlignment="Top"
+                                Fill="{ThemeResource TitleBarButtonTopHighlightBrush}"
+                                IsHitTestVisible="False" />
+                            <Button
+                                Width="38"
+                                Height="36"
+                                Margin="0"
+                                Padding="4"
+                                HorizontalAlignment="Stretch"
+                                VerticalAlignment="Center"
+                                Command="{x:Bind ViewModel.EncourageDataCommand}"
+                                CornerRadius="7,0,0,7"
+                                Style="{ThemeResource TransparentButtonStyle}">
+                                <ui:ImageEx CornerRadius="40">
+                                    <ui:ImageEx.Source>
+                                        <BitmapImage UriSource="{x:Bind ViewModel.HeaderCover, Mode=OneWay}" />
+                                    </ui:ImageEx.Source>
+                                </ui:ImageEx>
+                                <Button.Flyout>
+                                    <Flyout ShouldConstrainToRootBounds="False">
+                                        <Grid Width="300" Padding="5">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="auto" />
+                                                <RowDefinition Height="auto" />
+                                                <RowDefinition />
+                                            </Grid.RowDefinitions>
+                                            <TextBlock
+                                                Margin="10,0,0,0"
+                                                VerticalAlignment="Center"
+                                                FontFamily="{ThemeResource DefaultFont}"
+                                                FontSize="15">
+                                                <Run Text="{x:Bind helper:LanguageService.GetString('Display_KuroCoin')}" />
+                                                <Run Text="{x:Bind ViewModel.EncourageTotalGold, Mode=OneWay}" />
+                                            </TextBlock>
+                                            <Button
+                                                Margin="0,0,10,0"
+                                                HorizontalAlignment="Right"
+                                                VerticalAlignment="Top"
+                                                Style="{ThemeResource TransparentButtonStyle}">
+                                                <FontIcon
+                                                    FontFamily="Segoe Fluent Icons"
+                                                    FontSize="15"
+                                                    Glyph="&#xE72C;" />
+                                            </Button>
+                                            <NavigationViewItemSeparator Grid.Row="1" />
+                                            <ItemsView
+                                                Grid.Row="2"
+                                                ItemsSource="{x:Bind ViewModel.EncourageDailys, Mode=OneWay}"
+                                                SelectionMode="None">
+                                                <ItemsView.ItemTemplate>
+                                                    <DataTemplate x:DataType="am:EncourageDailyTask">
+                                                        <ItemContainer>
+                                                            <Grid Padding="15,10" Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                                                                <TextBlock FontSize="13" Text="{x:Bind Remark}" />
+                                                                <TextBlock
+                                                                    HorizontalAlignment="Right"
+                                                                    FontSize="13"
+                                                                    Text="{x:Bind Process, Mode=OneWay, Converter={StaticResource KuroBBSCoinCompletedConverter}}" />
+                                                            </Grid>
+                                                        </ItemContainer>
+                                                    </DataTemplate>
+                                                </ItemsView.ItemTemplate>
+                                                <ItemsView.Layout>
+                                                    <StackLayout Orientation="Vertical" Spacing="5" />
+                                                </ItemsView.Layout>
+                                            </ItemsView>
+                                        </Grid>
+                                    </Flyout>
+                                </Button.Flyout>
+                            </Button>
+                            <Button
+                                Grid.Column="1"
+                                Width="36"
+                                Height="36"
+                                Margin="0"
+                                Padding="0"
+                                VerticalAlignment="Center"
+                                Command="{x:Bind ViewModel.LoginCommand}"
+                                CornerRadius="0"
+                                Style="{ThemeResource TransparentButtonStyle}"
+                                ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Display_AddAccount')}">
+                                <FontIcon
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="14"
+                                    Glyph="&#xE710;" />
+                            </Button>
+                            <Button
+                                Grid.Column="2"
+                                Width="36"
+                                Height="36"
+                                Margin="0"
+                                Padding="0"
+                                VerticalAlignment="Center"
+                                Command="{x:Bind ViewModel.ShowOpenLocalUserCommand}"
+                                CornerRadius="0"
+                                Style="{ThemeResource TransparentButtonStyle}"
+                                ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Display_Item2')}">
+                                <FontIcon
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="14"
+                                    Glyph="&#xEC7A;" />
+                            </Button>
+                            <Button
+                                Grid.Column="3"
+                                Width="36"
+                                Height="36"
+                                Margin="0"
+                                Padding="0"
+                                VerticalAlignment="Center"
+                                CornerRadius="0,7,7,0"
+                                Style="{ThemeResource TransparentButtonStyle}"
+                                ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Shell_NavigationToolkit')}"
+                                Visibility="{x:Bind ViewModel.GamerRoleListsVisibility, Mode=OneWay}">
+                                <FontIcon
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="14"
+                                    Glyph="&#xE712;" />
+                                <Button.Flyout>
+                                    <MenuFlyout Placement="Bottom">
+                                        <MenuFlyoutItem Command="{x:Bind ViewModel.OpenScreenCaptureCommand}" Text="{x:Bind helper:LanguageService.GetString('Display_IntoGame')}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xED14;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                        <MenuFlyoutItem Command="{x:Bind ViewModel.ShowDeviceInfoCommand}" Text="{x:Bind helper:LanguageService.GetString('Display_AuthorizationManagement')}">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8CC;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                    </MenuFlyout>
+                                </Button.Flyout>
+                            </Button>
+                        </Grid>
                     </Grid>
                 </StackPanel>
             </ui:TitleBar.Header>
             <ui:TitleBar.Footer>
-                <StackPanel Orientation="Horizontal" Spacing="5">
-                    <Grid Width="76" Height="34">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Grid Width="80" Height="34">
                         <Button
                             Click="OpenMessagePane"
                             Style="{ThemeResource TitleBarWideButtonStyle}"
@@ -224,51 +258,84 @@
                                 </Grid.ColumnDefinitions>
                                 <FontIcon
                                     FontFamily="Segoe Fluent Icons"
-                                    FontSize="14"
+                                    FontSize="13"
                                     Glyph="&#xE8BD;" />
                                 <TextBlock
                                     Grid.Column="1"
                                     Margin="5,0,0,0"
                                     HorizontalAlignment="Right"
                                     VerticalAlignment="Center"
-                                    FontSize="14"
+                                    FontSize="13"
                                     Text="{x:Bind ViewModel.Messages.Count, Mode=OneWay}" />
                             </Grid>
                         </Button>
                     </Grid>
-                    <Button
-                        Width="37"
-                        Command="{x:Bind ViewModel.RefreshCurrentPageCommand}"
-                        Style="{ThemeResource TitleBarButtonStyle}"
-                        ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Display_RefreshCurrentPage')}">
-                        <FontIcon
-                            FontFamily="Segoe Fluent Icons"
-                            FontSize="14"
-                            Glyph="&#xE72C;" />
-                    </Button>
-                    <Button
-                        Width="37"
-                        Command="{x:Bind ViewModel.MinCommand}"
-                        Style="{ThemeResource TitleBarButtonStyle}"
-                        ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Display_Minimize')}"
-                        Visibility="Visible">
-                        <FontIcon
-                            FontFamily="Segoe Fluent Icons"
-                            FontSize="14"
-                            Glyph="&#xE654;" />
-                    </Button>
-                    <Button
-                        Width="37"
-                        Margin="0,0,5,0"
-                        Command="{x:Bind ViewModel.CloseWindowCommand}"
-                        Style="{ThemeResource TitleBarButtonStyle}"
-                        ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Display_Off')}"
-                        Visibility="Visible">
-                        <FontIcon
-                            FontFamily="Segoe Fluent Icons"
-                            FontSize="14"
-                            Glyph="&#xE653;" />
-                    </Button>
+                    <!--  系统操作栏：统一阴影磨砂胶囊 + 0 Margin 透明图标按钮  -->
+                    <Grid
+                        Height="34"
+                        Margin="0,0,6,0"
+                        cui:Effects.Shadow="{ThemeResource TitleBarButtonShadow}"
+                        Background="Transparent">
+                        <Grid
+                            Background="{ThemeResource TitleBarButtonBackgroundBrush}"
+                            BorderBrush="{ThemeResource TitleBarButtonBorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                            <control:InAppAcrylicVisual CornerRadius="7" />
+                            <Rectangle
+                                Height="1"
+                                Margin="8,0,8,0"
+                                VerticalAlignment="Top"
+                                Fill="{ThemeResource TitleBarButtonTopHighlightBrush}"
+                                IsHitTestVisible="False" />
+                            <StackPanel Orientation="Horizontal" Spacing="0">
+                                <Button
+                                    Width="36"
+                                    Height="32"
+                                    Margin="0"
+                                    Padding="0"
+                                    Command="{x:Bind ViewModel.RefreshCurrentPageCommand}"
+                                    CornerRadius="7,0,0,7"
+                                    Style="{ThemeResource TransparentButtonStyle}"
+                                    ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Display_RefreshCurrentPage')}">
+                                    <FontIcon
+                                        FontFamily="Segoe Fluent Icons"
+                                        FontSize="13"
+                                        Glyph="&#xE72C;" />
+                                </Button>
+                                <Button
+                                    Width="36"
+                                    Height="32"
+                                    Margin="0"
+                                    Padding="0"
+                                    Command="{x:Bind ViewModel.MinCommand}"
+                                    CornerRadius="0"
+                                    Style="{ThemeResource TransparentButtonStyle}"
+                                    ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Display_Minimize')}"
+                                    Visibility="Visible">
+                                    <FontIcon
+                                        FontFamily="Segoe Fluent Icons"
+                                        FontSize="13"
+                                        Glyph="&#xE654;" />
+                                </Button>
+                                <Button
+                                    Width="36"
+                                    Height="32"
+                                    Margin="0"
+                                    Padding="0"
+                                    Command="{x:Bind ViewModel.CloseWindowCommand}"
+                                    CornerRadius="0,7,7,0"
+                                    Style="{ThemeResource TransparentCloseButtonStyle}"
+                                    ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Display_Off')}"
+                                    Visibility="Visible">
+                                    <FontIcon
+                                        FontFamily="Segoe Fluent Icons"
+                                        FontSize="13"
+                                        Glyph="&#xE653;" />
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
                 </StackPanel>
             </ui:TitleBar.Footer>
         </ui:TitleBar>
@@ -299,7 +366,7 @@
         <Grid x:Name="panel" Grid.Row="1">
             <NavigationView
                 x:Name="navigationView"
-                OpenPaneLength="65"
+                OpenPaneLength="80"
                 PaneDisplayMode="Left"
                 SelectedItem="{x:Bind ViewModel.SelectItem, Mode=OneWay}"
                 Style="{ThemeResource MainNavigationViewStyle}">
@@ -309,7 +376,10 @@
                         Content="{x:Bind helper:LanguageService.GetString('Shell_NavigationHome')}"
                         ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Shell_NavigationHome')}">
                         <NavigationViewItem.Icon>
-                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEA8A;" />
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="22"
+                                Glyph="&#xEA8A;" />
                         </NavigationViewItem.Icon>
                     </NavigationViewItem>
                     <NavigationViewItem property:NavigationItemClickHelper.NavigationKey="Haiyu.ViewModel.GameViewModels.GameContexts.WavesV2GameContextViewModel" Content="{x:Bind helper:LanguageService.GetString('Shell_NavigationWaves')}">
@@ -350,25 +420,33 @@
                             <InfoBadge Value="2" />
                         </NavigationViewItem.InfoBadge>
                         <NavigationViewItem.Icon>
-                            <FontIcon FontFamily="Segoe UI Emoji" Glyph="&#x1F9F0;" />
+                            <FontIcon
+                                Margin="-2,0,0,0"
+                                FontFamily="Segoe UI Emoji"
+                                FontSize="20"
+                                Glyph="&#x1F9F0;" />
                         </NavigationViewItem.Icon>
                     </NavigationViewItem>
                 </NavigationView.MenuItems>
                 <NavigationView.PaneFooter>
-                    <StackPanel Orientation="Vertical" Spacing="4">
+                    <StackPanel
+                        Margin="0,0,0,4"
+                        Orientation="Vertical"
+                        Spacing="4">
                         <Button
-                            Width="50"
-                            Padding="15"
+                            Width="44"
+                            Height="44"
+                            Padding="0"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             Background="Transparent"
                             Command="{x:Bind ViewModel.OpenSettingCommand}"
                             Control.IsTemplateFocusTarget="True"
-                            CornerRadius="5"
+                            CornerRadius="8"
                             Style="{ThemeResource TransparentButtonStyle}">
                             <FontIcon
                                 FontFamily="Segoe Fluent Icons"
-                                FontSize="14"
+                                FontSize="17"
                                 Glyph="&#xE713;" />
                         </Button>
                     </StackPanel>
@@ -416,7 +494,7 @@
                                 </ItemsControl.ItemContainerTransitions>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="m:SystemMessagerModel">
-                                        <ui:HeaderTileCard Margin="0,5" CornerRadius="5">
+                                        <ui:HeaderTileCard Margin="0,5" CornerRadius="8">
                                             <Grid Margin="8">
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition />
@@ -432,7 +510,7 @@
                                                     TextWrapping="Wrap" />
                                                 <TextBlock
                                                     Grid.Row="1"
-                                                    Foreground="{ThemeResource SystemColorGrayTextBrush}"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                                     Text="{x:Bind TimeString}" />
                                                 <Button
                                                     Grid.RowSpan="2"

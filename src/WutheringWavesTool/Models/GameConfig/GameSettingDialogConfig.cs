@@ -8,9 +8,10 @@ namespace Haiyu.Models.GameConfig;
 public class GameSettingDialogConfig
 {
     public string CoreName { get; set; }
-
-    public GameSettingDialogConfig(string coreName)
+    public string ServerName { get; set;  }
+    public GameSettingDialogConfig(string coreName, string serverName)
     {
         CoreName = coreName;
+        ServerName = serverName;
     }
 }

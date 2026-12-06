@@ -15,6 +15,11 @@ namespace Haiyu.Plugin.Services;
 
 public class MirrorUpdateService : IMirrorUpdateService, IUpdateService
 {
+    public SystemProxySettings SystemProxySettings { get; }
+    public MirrorUpdateService(SystemProxySettings systemProxySettings) => SystemProxySettings = systemProxySettings;
+
+    private HttpClient CreateUpdateClient() => new(new SettingsProxyHandler(SystemProxySettings, ProxyCategory.AppUpdate));
+
     private const int BufferSize = 81920;
     private string? _key;
     Tuple<MirrorReponseModel?, DateTime> _cacheInfo;
@@ -24,7 +29,7 @@ public class MirrorUpdateService : IMirrorUpdateService, IUpdateService
         var resourceUrl = $"https://mirrorchyan.com/api/resources/Haiyu/latest";
         try
         {
-            using (var client = new HttpClient())
+            using (var client = CreateUpdateClient())
             {
                 client.DefaultRequestHeaders.Add(
                     "User-Agent",
@@ -108,7 +113,7 @@ public class MirrorUpdateService : IMirrorUpdateService, IUpdateService
                 Path.GetTempPath(),
                 System.IO.Path.GetFileName(url)+".exe"
             );
-            using (var client = new HttpClient())
+            using (var client = CreateUpdateClient())
             {
                 client.DefaultRequestHeaders.Add(
                     "User-Agent",

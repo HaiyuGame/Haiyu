@@ -9,10 +9,12 @@ namespace Haiyu.ABI.XBox.Commons;
 
 //using https://github.com/okmer/XBoxController/tree/master
 
-public class XBoxController
+public class XBoxController : IDisposable
 {
     private Task fastPollTask;
     private Task slowPollTask;
+    private readonly CancellationTokenSource _pollCancellation = new();
+    private int _disposed;
 
     public const float MinTrigger = 0.0f;
     public const float MaxTrigger = 1.0f;
@@ -121,22 +123,38 @@ public class XBoxController
                 e.Value.RemapF(MinRumble, MaxRumble, ushort.MinValue, ushort.MaxValue);
             controller.SetVibration(vibration);
         };
-        fastPollTask = Task.Run(async () =>
+        var token = _pollCancellation.Token;
+        fastPollTask = Task.Run(() => PollAsync(10, FastPoll, token));
+        slowPollTask = Task.Run(() => PollAsync(1000, SlowPoll, token));
+    }
+
+    private static async Task PollAsync(int interval, Action poll, CancellationToken token)
+    {
+        try
         {
             while (true)
             {
-                await Task.Delay(10);
-                FastPoll();
+                await Task.Delay(interval, token).ConfigureAwait(false);
+                token.ThrowIfCancellationRequested();
+                poll();
             }
-        });
-        slowPollTask = Task.Run(async () =>
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+        _pollCancellation.Cancel();
+        try
         {
-            while (true)
-            {
-                await Task.Delay(1000);
-                SlowPoll();
-            }
-        });
+            Task.WhenAll(fastPollTask, slowPollTask).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            _pollCancellation.Dispose();
+        }
     }
 
     public Gamepad GamePad => controller.GetState().Gamepad;

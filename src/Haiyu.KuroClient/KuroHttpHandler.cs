@@ -2,9 +2,13 @@ namespace Haiyu.KuroClient;
 
 public sealed class KuroHttpHandler : HttpClientHandler
 {
-    public KuroHttpHandler()
+
+    public KuroHttpHandler(IWebProxy? webProxy)
     {
         AutomaticDecompression = DecompressionMethods.All;
-        ServerCertificateCustomValidationCallback = static (_, _, _, _) => true;
+        this.Proxy = webProxy;
+        UseProxy = webProxy is not null;
     }
+
+    public KuroHttpHandler() : this(null) { }
 }

@@ -49,7 +49,7 @@ partial class SettingViewModel
 
     private async Task LoadWebViewRuntimeModeAsync()
     {
-        var mode = await AppSettings.GetWebViewRuntimeModeAsync(CTS.Token) ?? "Evergreen";
+        var mode = await AppSettings.GetWebViewRuntimeModeAsync(LifetimeToken) ?? "Evergreen";
         var evergreen =
             CoreWebView2Environment.GetAvailableBrowserVersionString()
             ?? LanguageService.GetString("WebViewEnv_NotInstalled");

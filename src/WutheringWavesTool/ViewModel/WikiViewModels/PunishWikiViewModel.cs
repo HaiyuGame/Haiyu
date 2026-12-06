@@ -19,8 +19,6 @@ public partial class PunishWikiViewModel : WikiViewModelBase
     [ObservableProperty]
     public partial PunishEveryweekContentWrapper EveryWeekContent { get; set; }
 
-    [ObservableProperty]
-    public partial PunishBannerWrapper BannerListContentWrapper { get; set; }
 
     [ObservableProperty]
     public partial bool Loading { get; set; } = true;
@@ -45,13 +43,9 @@ public partial class PunishWikiViewModel : WikiViewModelBase
                     Sides = GameWikiClient.GetEventData(wikiPage.Result).Format(WikiType.BGR) ?? [];
                     if (EveryWeekContent == null)
                         EveryWeekContent = new();
-                    if (BannerListContentWrapper == null)
-                        BannerListContentWrapper = new();
-
                     var sideModule = wikiPage.Result.Data.ContentJson.SideModules;
                     var mainModule = wikiPage.Result.Data.ContentJson.MainModules;
                     EveryWeekContent.InitWeekContent(sideModule, mainModule);
-                    BannerListContentWrapper.InitBanner(sideModule);
                 }
                 else
                 {
@@ -91,8 +85,6 @@ public partial class PunishWikiViewModel : WikiViewModelBase
     {
         Sides?.Clear();
         EveryWeekContent?.Dispose();
-        BannerListContentWrapper?.Dispose();
         EveryWeekContent = null;
-        BannerListContentWrapper = null;
     }
 }

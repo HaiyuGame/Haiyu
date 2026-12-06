@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -309,6 +309,8 @@ namespace Waves.Api.Models.GameWikiiClient
     public class SideModuleContentJson
     {
 
+        [JsonPropertyName("visible")]
+        public bool Visible { get; set;  }
 
         [JsonPropertyName("tabs")]
         public List<SideModuleContentTab>? Tabs { get; set; }

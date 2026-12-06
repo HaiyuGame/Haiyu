@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -18,6 +18,51 @@ internal static class Program
     private static int _lastJsonMonitorSize;
     private static int _lastMemoryPackMonitorSize;
 
+    private static async Task TestXboxPollingDisposalAsync()
+    {
+        static void Check(bool condition, string message)
+        {
+            if (!condition) throw new InvalidDataException(message);
+        }
+        for (var attempt = 0; attempt < 24; attempt++)
+        {
+            var provider = new ServiceCollection().AddBuiltInServices().BuildServiceProvider(
+                new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+            var service = provider.GetRequiredService<XBoxService>();
+            var tasks = new[] { (object)service, service.Controller }
+                .SelectMany(owner => owner.GetType().GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                    .Where(field => typeof(Task).IsAssignableFrom(field.FieldType))
+                    .Select(field => (Task)field.GetValue(owner)!))
+                .ToArray();
+            Check(tasks.Length == 3, "未捕获服务与控制器的三条轮询任务");
+            await Task.Run(provider.Dispose).WaitAsync(TimeSpan.FromSeconds(2));
+            Check(tasks.All(task => task.IsCompletedSuccessfully), "容器释放后仍有轮询任务运行或发生退出竞态");
+            service.Dispose();
+            service.Controller.Dispose();
+        }
+    }
+
+    private static async Task TestDisabledXboxRejectsStaleButtonsAsync()
+    {
+        using var provider = new ServiceCollection().AddBuiltInServices().BuildServiceProvider();
+        var service = provider.GetRequiredService<XBoxService>();
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+        var update = typeof(XBoxService).GetMethod("UpdateMouseButtonState", flags)!;
+        // 模拟轮询已采样按下、但直到禁用完成后才提交的交错；不得调用真实鼠标输入。
+        await service.SetModelAsync(false);
+        update.Invoke(service, [true, true]);
+        if ((bool)typeof(XBoxService).GetField("_xPressed", flags)!.GetValue(service)!
+            || (bool)typeof(XBoxService).GetField("_bPressed", flags)!.GetValue(service)!)
+            throw new InvalidDataException("关闭模拟后接受了过期的按钮按下状态");
+        service.Dispose();
+        update.Invoke(service, [true, true]);
+        if ((bool)typeof(XBoxService).GetField("_xPressed", flags)!.GetValue(service)!
+            || (bool)typeof(XBoxService).GetField("_bPressed", flags)!.GetValue(service)!)
+            throw new InvalidDataException("服务释放后接受了按钮按下状态");
+        if ((await service.SetModelAsync(true)).code == 0)
+            throw new InvalidDataException("已释放的 Xbox 服务仍允许启用模拟");
+    }
+
     private static async Task<int> Main(string[] args)
     {
         ABIMemoryPack.EnsureFormatters();
@@ -25,6 +70,8 @@ internal static class Program
         {
             ("Xbox 档位、序列化、服务与本机 XInput", TestXboxSessionsAsync),
             ("DI 构造注入、作用域与释放", TestDependencyInjectionAsync),
+            ("Xbox 容器释放停止全部轮询", TestXboxPollingDisposalAsync),
+            ("Xbox 关闭及释放后拒绝过期按钮", TestDisabledXboxRejectsStaleButtonsAsync),
             ("MonitorRecord JSON/MemoryPack AOT 序列化", TestMonitorSerializationAsync),
             ("64 MiB 分帧与双向完整性", TestLargeMessagesAsync),
             ("并发独立请求管道", TestConcurrentPipesAsync),

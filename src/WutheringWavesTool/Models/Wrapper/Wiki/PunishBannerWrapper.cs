@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 using Waves.Api.Models.GameWikiiClient;
@@ -18,9 +18,10 @@ namespace Haiyu.Models.Wrapper.Wiki
             {
                 if (value != null && value.Title != null)
                 {
-
                     if (value.Title.Contains(LanguageService.GetStringByText("池")))
+                    {
                         bannerList.Add(value);
+                    }
                 }
 
             }
@@ -28,15 +29,14 @@ namespace Haiyu.Models.Wrapper.Wiki
             Items.Clear();
             foreach (var x in bannerList)
             {
-
-
                 var item = new PunishBannerWrapperItem();
                 if (x.Title != null) item.Title = x.Title;
 
                 if (x.Content is JsonElement element)
                 {
                     var v = element.Deserialize(WikiContext.Default.SideModuleContentJson);
-
+                    if (v.Visible == false)
+                        continue;
                     var tab = v.Tabs.Where(v => (bool)v.Active).FirstOrDefault();
                     var result = SetDataInternal(tab, item.CurrentProgress, item.MaxProgress, item.RemianTime);
                     item.ImageUrls = new();
@@ -73,30 +73,6 @@ namespace Haiyu.Models.Wrapper.Wiki
             Items.Clear();
         }
 
-        private void SetItems(SideModule module, int level = 0)
-        {
-            if (module == null) return;
-            var item = new PunishBannerWrapperItem();
-            if (module.Title != null)
-                item.Title = module.Title;
-
-            if (module.Content is JsonElement element)
-            {
-                var v = element.Deserialize(WikiContext.Default.SideModuleContentJson);
-                var tab = v.Tabs.Where(v => (bool)v.Active).FirstOrDefault();
-                if (item.RemianTime == null) return;
-                var result = SetDataInternal(tab, item.CurrentProgress, item.MaxProgress, item.RemianTime);
-
-                item.ImageUrl = tab.Imgs[0].Img;
-                item.RemianTime = result.msg;
-                item.MaxProgress = result.maxVal;
-                item.CurrentProgress = result.currVal;
-
-            }
-
-
-            Items.Add(item);
-        }
 
         private (double currVal, double maxVal, string msg) SetDataInternal(SideModuleContentTab item, double currVal, double maxVal, string msg)
         {

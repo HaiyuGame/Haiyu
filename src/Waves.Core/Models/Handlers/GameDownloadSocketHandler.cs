@@ -5,13 +5,18 @@ namespace Waves.Core.Models.Handlers;
 /// </summary>
 public sealed class GameDownloadSocketHandler : DelegatingHandler
 {
-    public GameDownloadSocketHandler()
-        : base(CreateSocketHandler()) { }
+    public GameDownloadSocketHandler(IWebProxy? webProxy)
+        : base(CreateSocketHandler(webProxy))
+    {
+    }
 
-    private static SocketsHttpHandler CreateSocketHandler()
+
+    private static SocketsHttpHandler CreateSocketHandler(IWebProxy? webProxy)
     {
         return new SocketsHttpHandler
         {
+            Proxy = webProxy,
+            UseProxy = webProxy is not null,
             AutomaticDecompression = DecompressionMethods.None,
             AllowAutoRedirect = true,
             MaxAutomaticRedirections = 10,

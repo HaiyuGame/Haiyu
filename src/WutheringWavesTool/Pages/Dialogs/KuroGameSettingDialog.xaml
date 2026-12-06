@@ -3,7 +3,6 @@
     x:Class="Haiyu.Pages.Dialogs.KuroGameSettingDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:ani="using:CommunityToolkit.WinUI.Animations"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:helper="using:Haiyu.Helpers"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
@@ -12,148 +11,299 @@
     Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
     CornerRadius="5"
     mc:Ignorable="d">
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">820</x:Double>
+        <x:Double x:Key="ContentDialogMaxHeight">620</x:Double>
+        <Thickness x:Key="ContentDialogPadding">0</Thickness>
+    </ContentDialog.Resources>
     <i:Interaction.Behaviors>
         <i:EventTriggerBehavior EventName="Loaded">
             <i:InvokeCommandAction Command="{x:Bind ViewModel.LoadedCommand}" />
         </i:EventTriggerBehavior>
     </i:Interaction.Behaviors>
-    <StackPanel Spacing="12">
-        <ScrollViewer MaxHeight="460" VerticalScrollBarVisibility="Auto">
-            <StackPanel
-                Width="450"
-                HorizontalAlignment="Stretch"
-                Orientation="Vertical"
-                Spacing="12">
-                <StackPanel.ChildrenTransitions>
-                    <TransitionCollection>
-                        <RepositionThemeTransition />
-                    </TransitionCollection>
-                </StackPanel.ChildrenTransitions>
+    <Grid Width="740" Height="470">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="200" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
+        <Border
+            Background="{ThemeResource CardBackgroundFillColorSecondaryBrush}"
+            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+            BorderThickness="0,0,1,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
                 <TextBlock
-                    HorizontalAlignment="Center"
+                    Margin="20,24,16,18"
                     FontFamily="{ThemeResource DefaultFont}"
-                    FontSize="18"
+                    FontSize="20"
+                    FontWeight="SemiBold"
                     Text="{x:Bind helper:LanguageService.GetString('Display_GameSettings')}" />
-                <Grid ColumnSpacing="12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
+                <ListView
+                    Grid.Row="1"
+                    Padding="8,0"
+                    SelectedIndex="{x:Bind ViewModel.SelectedSectionIndex, Mode=TwoWay}"
+                    SelectionMode="Single">
+                    <ListViewItem>
+                        <StackPanel
+                            Padding="4,6"
+                            Orientation="Horizontal"
+                            Spacing="10">
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="15"
+                                Glyph="&#xE768;" />
+                            <TextBlock VerticalAlignment="Center" Text="{x:Bind helper:LanguageService.GetString('GameSetting_TabLaunch')}" />
+                        </StackPanel>
+                    </ListViewItem>
+                    <ListViewItem>
+                        <StackPanel
+                            Padding="4,6"
+                            Orientation="Horizontal"
+                            Spacing="10">
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="15"
+                                Glyph="&#xE896;" />
+                            <TextBlock VerticalAlignment="Center" Text="{x:Bind helper:LanguageService.GetString('GameSetting_TabDownload')}" />
+                        </StackPanel>
+                    </ListViewItem>
+                    <ListViewItem>
+                        <StackPanel
+                            Padding="4,6"
+                            Orientation="Horizontal"
+                            Spacing="10">
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="15"
+                                Glyph="&#xE756;" />
+                            <TextBlock VerticalAlignment="Center" Text="{x:Bind helper:LanguageService.GetString('GameSetting_TabCustomLauncher')}" />
+                        </StackPanel>
+                    </ListViewItem>
+                </ListView>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid Padding="28,20,20,16">
+                <StackPanel
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="12">
                     <Border
-                        Padding="16,12"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        CornerRadius="5">
-                        <NumberBox
-                            HorizontalAlignment="Stretch"
-                            Header="{x:Bind helper:LanguageService.GetString('Display_UnlimitedSpeed')}"
-                            Value="{x:Bind ViewModel.DownloadSpeedLimit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        Width="36"
+                        Height="36"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        BorderThickness="1"
+                        CornerRadius="8">
+                        <Image Source="{x:Bind ViewModel.GameIconSource, Mode=OneWay}" Stretch="UniformToFill" />
                     </Border>
-                    <Border
-                        Grid.Column="1"
-                        Padding="16,12"
-                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        CornerRadius="5">
-                        <ComboBox
-                            HorizontalAlignment="Stretch"
-                            Header="{x:Bind helper:LanguageService.GetString('Display_StartupObject')}"
-                            IsEnabled="{x:Bind ViewModel.DefaultLaunchEnabled, Mode=OneWay}"
-                            ItemsSource="{x:Bind ViewModel.LuancheExeNames, Mode=OneWay}"
-                            SelectedItem="{x:Bind ViewModel.LauncheExeName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    </Border>
-                </Grid>
-                <Border
-                    Padding="16,12"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    CornerRadius="5">
-                    <StackPanel Spacing="10">
-                        <CheckBox Content="{x:Bind helper:LanguageService.GetString('GameSetting_CustomHeader')}" IsChecked="{x:Bind ViewModel.UseCustomLauncher, Mode=TwoWay}" />
-                        <Grid ColumnSpacing="8">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <TextBox
-                                VerticalAlignment="Center"
-                                AutomationProperties.Name="{x:Bind helper:LanguageService.GetString('GameSetting_CustomPath')}"
-                                Header="{x:Bind helper:LanguageService.GetString('GameSetting_CustomExePath')}"
-                                Text="{x:Bind ViewModel.CustomLauncherPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
-                                <i:Interaction.Behaviors>
-                                    <i:EventTriggerBehavior EventName="LostFocus">
-                                        <i:InvokeCommandAction Command="{x:Bind ViewModel.ValidateCustomLauncherCommand}" />
-                                    </i:EventTriggerBehavior>
-                                </i:Interaction.Behaviors>
-                            </TextBox>
-                            <Button
-                                Grid.Column="1"
-                                VerticalAlignment="Bottom"
-                                Command="{x:Bind ViewModel.BrowseCustomLauncherCommand}"
-                                Content="{x:Bind helper:LanguageService.GetString('GameSetting_CustomSelectPath')}" />
-                        </Grid>
-                        <TextBox Header="{x:Bind helper:LanguageService.GetString('GameSetting_CustomGameArgent')}" Text="{x:Bind ViewModel.CustomLauncherArguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontFamily="{ThemeResource DefaultFont}"
+                        FontSize="18"
+                        FontWeight="SemiBold"
+                        Text="{x:Bind ViewModel.GameDisplayName, Mode=OneWay}" />
+                </StackPanel>
+                <Button
+                    Width="32"
+                    Height="32"
+                    Padding="0"
+                    HorizontalAlignment="Right"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="{x:Bind helper:LanguageService.GetString('Display_Off')}"
+                    Command="{x:Bind ViewModel.CancelCommand}"
+                    Style="{ThemeResource TransparentButtonStyle}">
+                    <FontIcon
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="14"
+                        Glyph="&#xE894;" />
+                </Button>
+            </Grid>
+
+            <Border
+                Grid.Row="1"
+                Height="1"
+                Margin="28,0"
+                Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+            <ScrollViewer
+                Grid.Row="2"
+                Padding="28,20,28,16"
+                VerticalScrollBarVisibility="Auto">
+                <Grid>
+                    <!--  启动设置  -->
+                    <StackPanel Spacing="18" Visibility="{x:Bind local:KuroGameSettingDialog.SectionVisibility(ViewModel.SelectedSectionIndex, 0), Mode=OneWay}">
+                        <StackPanel Spacing="8">
+                            <TextBlock
+                                FontSize="13"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind helper:LanguageService.GetString('Display_StartupObject')}" />
+                            <Border
+                                Padding="16,14"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                CornerRadius="5">
+                                <Grid ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock VerticalAlignment="Center" Text="{x:Bind helper:LanguageService.GetString('Display_StartupObject')}" />
+                                    <ComboBox
+                                        Grid.Column="1"
+                                        MinWidth="220"
+                                        HorizontalAlignment="Right"
+                                        IsEnabled="{x:Bind ViewModel.DefaultLaunchEnabled, Mode=OneWay}"
+                                        ItemsSource="{x:Bind ViewModel.LuancheExeNames, Mode=OneWay}"
+                                        SelectedItem="{x:Bind ViewModel.LauncheExeName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Spacing="8" Visibility="{x:Bind ViewModel.WavesSettingVisibility, Mode=OneWay}">
+                            <TextBlock
+                                FontSize="13"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind helper:LanguageService.GetString('GameSetting_SectionLaunchOptions')}" />
+                            <Border
+                                Padding="16,14"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                CornerRadius="5">
+                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                    <CheckBox Content="Directx11" IsChecked="{x:Bind ViewModel.Directx11Enable, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <CheckBox Content="{x:Bind helper:LanguageService.GetString('Display_DisableDlss')}" IsChecked="{x:Bind ViewModel.DlssEnable, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    <CheckBox Content="{x:Bind helper:LanguageService.GetString('Display_CleanGameLogsOnStart')}" IsChecked="{x:Bind ViewModel.CleanLogsOnStart, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Spacing="8">
+                            <TextBlock
+                                FontSize="13"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind helper:LanguageService.GetString('Display_OtherStartupParameters')}" />
+                            <Border
+                                Padding="16,14"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                CornerRadius="5">
+                                <TextBox HorizontalAlignment="Stretch" Text="{x:Bind ViewModel.Arguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!--  下载与校验  -->
+                    <StackPanel Spacing="18" Visibility="{x:Bind local:KuroGameSettingDialog.SectionVisibility(ViewModel.SelectedSectionIndex, 1), Mode=OneWay}">
+                        <StackPanel Spacing="8">
+                            <TextBlock
+                                FontSize="13"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind helper:LanguageService.GetString('Display_DownloadSpeedLimit')}" />
+                            <Border
+                                Padding="16,14"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                CornerRadius="5">
+                                <Grid ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        VerticalAlignment="Center"
+                                        Text="{x:Bind helper:LanguageService.GetString('Display_UnlimitedSpeed')}"
+                                        TextWrapping="Wrap" />
+                                    <NumberBox
+                                        Grid.Column="1"
+                                        Width="180"
+                                        HorizontalAlignment="Right"
+                                        Minimum="0"
+                                        Value="{x:Bind ViewModel.DownloadSpeedLimit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Spacing="8">
+                            <TextBlock
+                                FontSize="13"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind helper:LanguageService.GetString('GameSettings_QuickVerify')}" />
+                            <Border
+                                Padding="16,14"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                CornerRadius="5">
+                                <CheckBox Content="{x:Bind helper:LanguageService.GetString('GameSettings_QuickVerify')}" IsChecked="{x:Bind ViewModel.FastVerify, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            </Border>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!--  自定义启动  -->
+                    <StackPanel Spacing="18" Visibility="{x:Bind local:KuroGameSettingDialog.SectionVisibility(ViewModel.SelectedSectionIndex, 2), Mode=OneWay}">
+                        <StackPanel Spacing="8">
+
+                            <Border
+                                Padding="16,14"
+                                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                CornerRadius="5">
+                                <StackPanel Spacing="14">
+                                    <CheckBox Content="{x:Bind helper:LanguageService.GetString('GameSetting_CustomHeader')}" IsChecked="{x:Bind ViewModel.UseCustomLauncher, Mode=TwoWay}" />
+                                    <Border Height="1" Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox
+                                            VerticalAlignment="Center"
+                                            AutomationProperties.Name="{x:Bind helper:LanguageService.GetString('GameSetting_CustomPath')}"
+                                            Header="{x:Bind helper:LanguageService.GetString('GameSetting_CustomExePath')}"
+                                            Text="{x:Bind ViewModel.CustomLauncherPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}">
+                                            <i:Interaction.Behaviors>
+                                                <i:EventTriggerBehavior EventName="LostFocus">
+                                                    <i:InvokeCommandAction Command="{x:Bind ViewModel.ValidateCustomLauncherCommand}" />
+                                                </i:EventTriggerBehavior>
+                                            </i:Interaction.Behaviors>
+                                        </TextBox>
+                                        <Button
+                                            Grid.Column="1"
+                                            VerticalAlignment="Bottom"
+                                            Command="{x:Bind ViewModel.BrowseCustomLauncherCommand}"
+                                            Content="{x:Bind helper:LanguageService.GetString('GameSetting_CustomSelectPath')}" />
+                                    </Grid>
+                                    <TextBox Header="{x:Bind helper:LanguageService.GetString('GameSetting_CustomGameArgent')}" Text="{x:Bind ViewModel.CustomLauncherArguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
                         <InfoBar
                             IsClosable="False"
                             IsOpen="{x:Bind ViewModel.HasCustomLaunchError, Mode=OneWay}"
                             Message="{x:Bind ViewModel.CustomLaunchError, Mode=OneWay}"
                             Severity="Error" />
                     </StackPanel>
-                </Border>
+                </Grid>
+            </ScrollViewer>
+
+            <StackPanel Grid.Row="3">
                 <Border
-                    Padding="16,12"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    CornerRadius="5"
-                    Visibility="{x:Bind ViewModel.WavesSettingVisibility, Mode=OneWay}">
-                    <ani:Implicit.ShowAnimations>
-                        <ani:OpacityAnimation To="1" Duration="0:0:0.5" />
-                    </ani:Implicit.ShowAnimations>
-                    <ani:Implicit.HideAnimations>
-                        <ani:OpacityAnimation To="1" Duration="0:0:0.5" />
-                    </ani:Implicit.HideAnimations>
-                    <Grid ColumnSpacing="24" RowSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="auto" />
-                            <RowDefinition Height="auto" />
-                        </Grid.RowDefinitions>
-                        <CheckBox
-                            VerticalAlignment="Center"
-                            Content="Directx11"
-                            IsChecked="{x:Bind ViewModel.Directx11Enable, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        <CheckBox
-                            Grid.Column="1"
-                            VerticalAlignment="Center"
-                            Content="{x:Bind helper:LanguageService.GetString('Display_DisableDlss')}"
-                            IsChecked="{x:Bind ViewModel.DlssEnable, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        <CheckBox
-                            Grid.Row="1"
-                            VerticalAlignment="Center"
-                            Content="{x:Bind helper:LanguageService.GetString('GameSettings_QuickVerify')}"
-                            IsChecked="{x:Bind ViewModel.FastVerify, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                        <CheckBox
-                            Grid.Row="1"
-                            Grid.Column="1"
-                            VerticalAlignment="Center"
-                            Content="{x:Bind helper:LanguageService.GetString('Display_CleanGameLogsOnStart')}"
-                            IsChecked="{x:Bind ViewModel.CleanLogsOnStart, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    </Grid>
-                </Border>
-                <Border
-                    Padding="16,12"
-                    Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                    CornerRadius="5">
-                    <TextBox
-                        HorizontalAlignment="Stretch"
-                        Header="{x:Bind helper:LanguageService.GetString('Display_OtherStartupParameters')}"
-                        Text="{x:Bind ViewModel.Arguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                </Border>
+                    Height="1"
+                    Margin="28,0"
+                    Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+                <Grid Padding="28,12,28,20">
+                    <Button
+                        MinWidth="88"
+                        HorizontalAlignment="Right"
+                        Command="{x:Bind ViewModel.SaveSettingsCommand}"
+                        Content="{x:Bind helper:LanguageService.GetString('Display_SAVING')}" />
+                </Grid>
             </StackPanel>
-        </ScrollViewer>
-        <Button
-            HorizontalAlignment="Center"
-            Command="{x:Bind ViewModel.SaveSettingsCommand}"
-            Content="{x:Bind helper:LanguageService.GetString('Display_SAVING')}" />
-    </StackPanel>
+        </Grid>
+    </Grid>
 </ContentDialog>

@@ -1,3 +1,4 @@
+using Waves.Settings.Models;
 using GrayExtension;
 using Waves.Core.Services.GameResourceProvider;
 
@@ -6,7 +7,7 @@ namespace Waves.Core.GameContext;
 /// <summary>
 /// 库洛游戏核心上下文基类V2，重构版本，增强结构性
 /// </summary>
-public abstract partial class KuroGameContextBaseV2 : IGameContextV2
+public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposable
 {
     private bool isLimtSpeed;
 
@@ -87,12 +88,13 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2
     public string DisplayName { get; }
     public IIoCircuitBreaker IoCircuitBreaker { get; }
     public GrayOpenService GrayOpenService { get; }
+    public SystemProxySettings SystemProxySettings { get; }
     public IGameResourceProvider GameResourceProvider { get; private set; }
 
     /// <summary>
     /// CDN测速工具
     /// </summary>
-    private CDNSpeedTester _cdnSpeedTester = new();
+
     #endregion
 
     private IAsyncDisposable? _currentRunningAction;
@@ -103,7 +105,8 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2
         string contextName,
         string display,
         IIoCircuitBreaker ioCircuitBreaker,
-        GrayOpenService grayOpenService
+        GrayOpenService grayOpenService,
+        SystemProxySettings? systemProxySettings = null
     )
     {
         Logger = new LoggerService();
@@ -112,6 +115,7 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2
         this.DisplayName = display;
         IoCircuitBreaker = ioCircuitBreaker;
         GrayOpenService = grayOpenService;
+        SystemProxySettings = systemProxySettings ?? new SystemProxySettings();
     }
 
     /// <summary>
@@ -141,7 +145,8 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2
         GameResourceProvider.SetConfig(GameLocalConfig, Config);
         var logPath = GamerConfigPath + "\\logs\\log.log";
         Logger.InitLogger(logPath, Serilog.RollingInterval.Day);
-        CDNSpeedTester = new CDNSpeedTester();
+        CDNSpeedTester ??= new CDNSpeedTester(new SettingsProxyHandler(SystemProxySettings, ProxyCategory.GameDownload,
+            config => new GameDownloadSocketHandler(config.GetProxy())));
         if (this.GameEventPublisher != null)
         {
             await ProgressState.StartTrackingAsync(this.GameEventPublisher);
@@ -163,6 +168,8 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2
         }
 
         await InitSettingAsync();
+        await SynchronizeGameProcessAsync();
+        StartGameRunTimer();
     }
 
     /// <summary>
@@ -410,6 +417,7 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2
         var gameProgramFile = await GameLocalConfig.GetConfigAsync(
             GameLocalSettingName.GameLauncherBassProgram
         );
+        await SynchronizeGameProcessAsync(token);
         var updateing = await GameLocalConfig.GetConfigAsync(
             GameLocalSettingName.LocalGameUpdateing
         );
@@ -693,7 +701,7 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2
         CancellationToken token = default
     )
     {
-        using (HttpClient client = new HttpClient())
+        using (HttpClient client = new(new SettingsProxyHandler(SystemProxySettings, ProxyCategory.Default)))
         {
             int count = 0;
             QueryPlayerInfo? info = null;
@@ -777,7 +785,7 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2
     {
         int count = 0;
         QueryRoleInfo? info = null;
-        using (HttpClient client = new HttpClient())
+        using (HttpClient client = new(new SettingsProxyHandler(SystemProxySettings, ProxyCategory.Default)))
         {
             while (true)
             {
@@ -1091,4 +1099,5 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2
         await GameEventPublisher.PublisAsync(GameContextActionType.None, "ClearGameConfig");
         return true;
     }
+    public void Dispose() => CDNSpeedTester?.Dispose();
 }

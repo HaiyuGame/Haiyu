@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO.Compression;
 using System.Text;
+using ABI.Models;
+using ABIRuntime.Abstractions;
 using Waves.Core.Models.Enums;
 using Waves.Core.Models.Tasks;
 
@@ -35,9 +37,9 @@ public sealed partial class ToolkitViewModel : ViewModelBase
     }
 
     #region GrayId
-    public uint SortingGrayKey => (uint) GrayConfigId.SoringTesing;
+    public uint SortingGrayKey => (uint)GrayConfigId.SoringTesing;
 
-    public uint WavesRecordKey => (uint) GrayConfigId.WavesRecordManager;
+    public uint WavesRecordKey => (uint)GrayConfigId.WavesRecordManager;
     #endregion
 
     public IViewFactorys ViewFactorys { get; }
@@ -189,6 +191,11 @@ public sealed partial class ToolkitViewModel : ViewModelBase
     {
         var locate = await GameLogService.LocateGameLogsAsync(this.CTS.Token);
         var tipShow = this.AppContext.WindowManager.Shell.TipShow;
+        if (locate is null)
+        {
+            await tipShow.ShowMessageAsync(LanguageService.GetStringByText("操作失败"), Symbol.Clear);
+            return;
+        }
         switch (locate.State)
         {
             case GameLogLocateState.GameFolderMissing:
@@ -340,6 +347,7 @@ public sealed partial class ToolkitViewModel : ViewModelBase
         );
         if (indexResult.HasFailed)
         {
+            // 资源清单只是修复辅助信息；失败不撤销已成功写入的启动器安装记录。
             await tipShow.ShowMessageAsync(
                 string.Format(
                     LanguageService.GetString("OfficialRecord_IndexWriteFailed"),
@@ -431,12 +439,27 @@ public sealed partial class ToolkitViewModel : ViewModelBase
         );
     }
 
-    
-
     [RelayCommand]
     async Task OpenWavesRecord()
     {
         ViewFactorys.ShowWavesRecordManagerWindow();
+    }
+
+    [RelayCommand]
+    async Task OpenXboxMouse()
+    {
+        var result1 = await this.AppContext.ABIRuntimeService.Initialize(
+            AppSettings.ABIRuntimeSavePath
+        );
+        var result = await this.AppContext.ABIRuntimeService.Runtime!.InvokeAsync<
+            XboxExtOpenRequest,
+            XboxReportProcess,
+            RunResult
+        >(
+            ABIRuntime.Contract.XboxOpenControllerContract,
+            new XboxExtOpenRequest(""),
+            new Progress<IPrivilegedProgress<XboxReportProcess>>(x => { })
+        );
     }
 
     private void SendTaskMethod(object recipient, SendTaskMessager message)

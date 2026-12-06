@@ -197,8 +197,8 @@ public sealed class DialogManager : IDialogManager
         return result;
     }
 
-    public async Task ShowGameSettingAsync(string contextName) =>
-        await ShowDialogAsync<KuroGameSettingDialog>(new GameSettingDialogConfig(contextName));
+    public async Task ShowGameSettingAsync(string contextName,string selectServer) =>
+        await ShowDialogAsync<KuroGameSettingDialog>(new GameSettingDialogConfig(contextName,selectServer));
 
     public async Task ShowWebGameDialogAsync() => await ShowDialogAsync<WebGameLogin>();
 

@@ -1,17 +1,15 @@
 using System;
 using System.Buffers;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Haiyu.Plugin.Common;
 using Haiyu.Plugin.Contracts;
 using Haiyu.Plugin.Models;
-using ProxyExtensions.Common;
 using Waves.Settings;
 
 namespace Haiyu.Plugin.Services;
@@ -21,26 +19,22 @@ namespace Haiyu.Plugin.Services;
 /// </summary>
 public class GithubUpdateService : IUpdateService
 {
-    public GithubUpdateService(GithubIpSettings githubIpSettings)
-    {
-        GithubIpSettings = githubIpSettings;
-    }
+    private HttpClient CreateUpdateClient() => new(new SettingsProxyHandler(SystemProxySettings, ProxyCategory.AppUpdate));
 
     private const int BufferSize = 81920;
     private const string Owner = "HaiyuGame";
     private const string Repo = "Haiyu";
     private Tuple<GithubResponseModel?, DateTime>? _cacheInfo;
 
-    private readonly Dictionary<string, IPAddress[]> _ips = new();
-    public GithubIpSettings GithubIpSettings { get; }
+    public SystemProxySettings SystemProxySettings { get; }
+    public GithubUpdateService(SystemProxySettings systemProxySettings) => SystemProxySettings = systemProxySettings;
 
     private async Task<GithubResponseModel?> GetInfoAsync(CancellationToken token = default)
     {
-        await RefreshGithubIpsAsync(token);
         var resourceUrl = $"https://api.github.com/repos/{Owner}/{Repo}/releases";
         try
         {
-            using (var client = CreateGithubClient())
+            using (var client = CreateUpdateClient())
             {
                 client.DefaultRequestHeaders.Add(
                     "User-Agent",
@@ -69,26 +63,6 @@ public class GithubUpdateService : IUpdateService
         {
             return null;
         }
-    }
-
-    private async Task RefreshGithubIpsAsync(CancellationToken token = default)
-    {
-        _ips.Clear();
-        if (!await GithubIpSettings.GetgithubFrontingEnabledAsync(token))
-        {
-            return;
-        }
-
-        var local = await this.GithubIpSettings.GetMergedGithubIpsAsync();
-        foreach (var item in local)
-        {
-            this._ips.Add(item.Host, item.Ips.Select(x => IPAddress.Parse(x)).ToArray());
-        }
-    }
-
-    private HttpClient CreateGithubClient()
-    {
-        return SocketHttpFactory.CreateGithubClient(null, _ips);
     }
 
     public async Task<bool> CheckProgramUpdateAsync(
@@ -136,7 +110,6 @@ public class GithubUpdateService : IUpdateService
     {
         try
         {
-            await RefreshGithubIpsAsync(token);
             if (_cacheInfo == null || DateTime.Now - _cacheInfo.Item2 > TimeSpan.FromMinutes(5))
             {
                 await RefreshDownloadInfo(token);
@@ -161,19 +134,8 @@ public class GithubUpdateService : IUpdateService
                 return null;
             }
             var url = asset.BrowserDownloadUrl;
-            if (await GithubIpSettings.GetgithubCdnEnabledAsync(token))
-            {
-                var githubCdn = await GithubIpSettings.GetgithubCdnAsync(token);
-                if (
-                    !string.IsNullOrWhiteSpace(githubCdn)
-                    && githubCdn.Contains("{downloadUrl}", StringComparison.Ordinal)
-                )
-                {
-                    url = githubCdn.Replace("{downloadUrl}", url, StringComparison.Ordinal);
-                }
-            }
             var downloadPath = Path.Combine(Path.GetTempPath(), asset.Name + ".exe");
-            using (var client = new HttpClient())
+            using (var client = CreateUpdateClient())
             {
                 client.DefaultRequestHeaders.Add(
                     "User-Agent",

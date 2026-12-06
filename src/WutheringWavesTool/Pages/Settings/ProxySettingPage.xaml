@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Page
+    x:Class="Haiyu.Pages.Settings.ProxySettingPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:models="using:Haiyu.Models.Settings"
+    xmlns:ui="using:CommunityToolkit.WinUI.Controls">
+    <ScrollView Padding="25,0" HorizontalScrollBarVisibility="Hidden">
+        <StackPanel Spacing="12">
+            <StackPanel.ChildrenTransitions>
+                <TransitionCollection>
+                    <EntranceThemeTransition FromVerticalOffset="36" IsStaggeringEnabled="True" />
+                    <RepositionThemeTransition />
+                </TransitionCollection>
+            </StackPanel.ChildrenTransitions>
+            <ItemsControl IsEnabled="{x:Bind ViewModel.CanEditProxySettings, Mode=OneWay}" ItemsSource="{x:Bind ViewModel.ProxyItems}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="models:ProxySettingItem">
+                        <ui:SettingsExpander
+                            Margin="0,0,0,8"
+                            Header="{x:Bind Title}"
+                            Style="{ThemeResource HaiyuSettingsExpanderStyle}">
+                            <ToggleSwitch
+                                AutomationProperties.AutomationId="{x:Bind Key}"
+                                AutomationProperties.Name="{x:Bind Title}"
+                                IsOn="{x:Bind Enabled, Mode=TwoWay}" />
+                            <ui:SettingsExpander.Items>
+                                <ui:SettingsCard Header="代理类型">
+                                    <ComboBox
+                                        AutomationProperties.AutomationId="ProxyType"
+                                        AutomationProperties.Name="代理类型"
+                                        IsEnabled="{x:Bind Enabled, Mode=OneWay}"
+                                        SelectedIndex="{x:Bind TypeIndex, Mode=TwoWay}">
+                                        <ComboBoxItem Content="不使用代理" />
+                                        <ComboBoxItem Content="系统代理" />
+                                        <ComboBoxItem Content="SOCKS5" />
+                                        <ComboBoxItem Content="HTTPS" />
+                                    </ComboBox>
+                                </ui:SettingsCard>
+                                <ui:SettingsCard Header="SOCKS5 主机" Visibility="{x:Bind IsSocks5, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBox
+                                        Width="240"
+                                        AutomationProperties.AutomationId="Socks5Host"
+                                        AutomationProperties.Name="Socks5 Host"
+                                        Text="{x:Bind Socks5.Host, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </ui:SettingsCard>
+                                <ui:SettingsCard Header="SOCKS5 端口" Visibility="{x:Bind IsSocks5, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <NumberBox
+                                        Width="240"
+                                        AutomationProperties.AutomationId="Socks5Port"
+                                        AutomationProperties.Name="Socks5 Port"
+                                        Maximum="65535"
+                                        Minimum="1"
+                                        SmallChange="1"
+                                        SpinButtonPlacementMode="Compact"
+                                        Value="{x:Bind Socks5.Port, Mode=TwoWay}" />
+                                </ui:SettingsCard>
+                                <ui:SettingsCard Header="SOCKS5 用户名" Visibility="{x:Bind IsSocks5, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBox
+                                        Width="240"
+                                        AutomationProperties.AutomationId="Socks5UserName"
+                                        AutomationProperties.Name="Socks5 UserName"
+                                        Text="{x:Bind Socks5.UserName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </ui:SettingsCard>
+                                <ui:SettingsCard Header="SOCKS5 密码" Visibility="{x:Bind IsSocks5, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <PasswordBox
+                                        Width="240"
+                                        AutomationProperties.AutomationId="Socks5Password"
+                                        AutomationProperties.Name="Socks5 Password"
+                                        Password="{x:Bind Socks5.Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                        PasswordRevealMode="Peek" />
+                                </ui:SettingsCard>
+                                <ui:SettingsCard Header="HTTPS 主机" Visibility="{x:Bind IsHttps, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBox
+                                        Width="240"
+                                        AutomationProperties.AutomationId="HttpsHost"
+                                        AutomationProperties.Name="Https Host"
+                                        Text="{x:Bind Https.Host, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </ui:SettingsCard>
+                                <ui:SettingsCard Header="HTTPS 端口" Visibility="{x:Bind IsHttps, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <NumberBox
+                                        Width="240"
+                                        AutomationProperties.AutomationId="HttpsPort"
+                                        AutomationProperties.Name="Https Port"
+                                        Maximum="65535"
+                                        Minimum="1"
+                                        SmallChange="1"
+                                        SpinButtonPlacementMode="Compact"
+                                        Value="{x:Bind Https.Port, Mode=TwoWay}" />
+                                </ui:SettingsCard>
+                                <ui:SettingsCard Header="HTTPS 用户名" Visibility="{x:Bind IsHttps, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <TextBox
+                                        Width="240"
+                                        AutomationProperties.AutomationId="HttpsUserName"
+                                        AutomationProperties.Name="Https UserName"
+                                        Text="{x:Bind Https.UserName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                </ui:SettingsCard>
+                                <ui:SettingsCard Header="HTTPS 密码" Visibility="{x:Bind IsHttps, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <PasswordBox
+                                        Width="240"
+                                        AutomationProperties.AutomationId="HttpsPassword"
+                                        AutomationProperties.Name="Https Password"
+                                        Password="{x:Bind Https.Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                        PasswordRevealMode="Peek" />
+                                </ui:SettingsCard>
+                            </ui:SettingsExpander.Items>
+                        </ui:SettingsExpander>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel
+                HorizontalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button
+                    AutomationProperties.AutomationId="SaveProxySettings"
+                    Command="{x:Bind ViewModel.SaveProxySettingsCommand}"
+                    Content="保存并重启" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollView>
+</Page>

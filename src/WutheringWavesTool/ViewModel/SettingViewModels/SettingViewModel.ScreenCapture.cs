@@ -50,6 +50,7 @@ partial class SettingViewModel
             var isCapture = await AppSettings.GetIsCaptureAsync();
             var captureModifierKey = await AppSettings.GetCaptureModifierKeyAsync();
             var captureKey = await AppSettings.GetCaptureKeyAsync();
+            if (!IsAlive) return;
             this.IsOn = isCapture == null ? true : Boolean.Parse(isCapture);
             if (string.IsNullOrWhiteSpace(captureModifierKey) || string.IsNullOrWhiteSpace(captureKey))
             {
@@ -64,6 +65,7 @@ partial class SettingViewModel
         }
         catch (Exception ex)
         {
+            if (!IsAlive) return;
             WindowManager.Shell.TipShow.ShowMessage(LanguageService.FormatByText(LanguageService.GetStringByText("注册失败{0}"), ex.Message), Symbol.Clear);
         }
     }

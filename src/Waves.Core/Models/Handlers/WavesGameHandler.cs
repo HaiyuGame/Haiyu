@@ -2,12 +2,10 @@ namespace Waves.Core.Models.Handlers;
 
 public class WavesGameHandler : HttpClientHandler
 {
-    public WavesGameHandler()
+    public WavesGameHandler(IWebProxy? webProxy)
     {
         AutomaticDecompression = DecompressionMethods.All;
-        ServerCertificateCustomValidationCallback = (sender, cert, chain, sslPolicyErrors) =>
-        {
-            return true;
-        };
+        this.Proxy = webProxy;
+        UseProxy = webProxy is not null;
     }
 }

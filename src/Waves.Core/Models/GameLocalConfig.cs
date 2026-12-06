@@ -77,6 +77,8 @@ public class GameLocalSettingName
 
     public const string GameRunTotalTime = nameof(GameRunTotalTime);
 
+    public const string GameRunRecordedUntilUtc = nameof(GameRunRecordedUntilUtc);
+
     /// <summary>
     /// 预下载完成
     /// </summary>

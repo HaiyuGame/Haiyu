@@ -44,7 +44,7 @@ public interface IDialogManager
 
     Task ShowWebViewCabManangerAsync();
     Task<ContentDialogResult> ShowOKDialogAsync(string header, string content);
-    Task ShowGameSettingAsync(string contextName);
+    Task ShowGameSettingAsync(string contextName,string selectServer);
 
     Task ShowGameLocalTokenAsync(string contextName);
 
