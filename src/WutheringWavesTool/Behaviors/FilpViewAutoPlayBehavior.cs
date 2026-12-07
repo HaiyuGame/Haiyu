@@ -61,15 +61,30 @@ public sealed class FilpViewAutoPlayBehavior : Behavior<FlipView>
     protected override void OnAttached()
     {
         base.OnAttached();
+        if (AssociatedObject is not null)
+        {
+            AssociatedObject.Unloaded -= OnAssociatedObjectUnloaded;
+            AssociatedObject.Unloaded += OnAssociatedObjectUnloaded;
+        }
         SubscribeCollectionChanged();
         Update();
     }
 
     protected override void OnDetaching()
     {
+        if (AssociatedObject is not null)
+        {
+            AssociatedObject.Unloaded -= OnAssociatedObjectUnloaded;
+        }
         UnsubscribeCollectionChanged();
         StopTimer();
         base.OnDetaching();
+    }
+
+    private void OnAssociatedObjectUnloaded(object sender, RoutedEventArgs e)
+    {
+        UnsubscribeCollectionChanged();
+        StopTimer();
     }
 
     private void Update()

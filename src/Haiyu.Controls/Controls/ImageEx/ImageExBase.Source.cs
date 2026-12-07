@@ -83,6 +83,36 @@ public partial class ImageExBase
         }
     }
 
+    private void CancelAndDisposeTokenSource()
+    {
+        var previous = Interlocked.Exchange(ref _tokenSource, null);
+        if (previous is not null)
+        {
+            try
+            {
+                previous.Cancel();
+            }
+            catch (ObjectDisposedException) { }
+            previous.Dispose();
+        }
+    }
+
+    private void ConfigureDecodeSize(BitmapImage bitmap)
+    {
+        if (DecodePixelWidth > 0)
+        {
+            bitmap.DecodePixelWidth = DecodePixelWidth;
+        }
+        if (DecodePixelHeight > 0)
+        {
+            bitmap.DecodePixelHeight = DecodePixelHeight;
+        }
+        if (DecodePixelWidth > 0 || DecodePixelHeight > 0)
+        {
+            bitmap.DecodePixelType = DecodePixelType;
+        }
+    }
+
     private async void SetSource(object source)
     {
         if (!IsInitialized)
@@ -90,7 +120,7 @@ public partial class ImageExBase
             return;
         }
 
-        _tokenSource?.Cancel();
+        CancelAndDisposeTokenSource();
 
         _tokenSource = new CancellationTokenSource();
 
@@ -154,7 +184,7 @@ public partial class ImageExBase
             {
                 var img = await ProvideCachedResourceAsync(imageUri, token);
 
-                if (!_tokenSource.IsCancellationRequested)
+                if (!token.IsCancellationRequested)
                 {
                     // Only attach our image if we still have a valid request.
                     AttachSource(img);
@@ -171,9 +201,14 @@ public partial class ImageExBase
                         source.Substring(index + base64Head.Length)
                     );
                     var bitmap = new BitmapImage();
-                    await bitmap.SetSourceAsync(new MemoryStream(bytes).AsRandomAccessStream());
+                    ConfigureDecodeSize(bitmap);
+                    using (var memoryStream = new MemoryStream(bytes))
+                    using (var randomAccessStream = memoryStream.AsRandomAccessStream())
+                    {
+                        await bitmap.SetSourceAsync(randomAccessStream);
+                    }
 
-                    if (!_tokenSource.IsCancellationRequested)
+                    if (!token.IsCancellationRequested)
                     {
                         AttachSource(bitmap);
                     }
@@ -181,12 +216,12 @@ public partial class ImageExBase
             }
             else
             {
-                AttachSource(
-                    new BitmapImage(imageUri)
-                    {
-                        CreateOptions = BitmapCreateOptions.IgnoreImageCache,
-                    }
-                );
+                var bitmap = new BitmapImage(imageUri)
+                {
+                    CreateOptions = BitmapCreateOptions.IgnoreImageCache,
+                };
+                ConfigureDecodeSize(bitmap);
+                AttachSource(bitmap);
             }
         }
     }
@@ -232,6 +267,8 @@ public partial class ImageExBase
     )
     {
         // By default we just use the built-in UWP image cache provided within the Image control.
-        return Task.FromResult((ImageSource)new BitmapImage(imageUri));
+        var bitmap = new BitmapImage(imageUri);
+        ConfigureDecodeSize(bitmap);
+        return Task.FromResult((ImageSource)bitmap);
     }
 }

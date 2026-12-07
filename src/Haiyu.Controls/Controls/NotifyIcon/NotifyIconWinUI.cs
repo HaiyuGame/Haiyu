@@ -2,8 +2,9 @@ using WinUIEx.Messaging;
 
 namespace Haiyu.Controls;
 
-public partial class NotifyIconWinUI : Control
+public partial class NotifyIconWinUI : Control, IDisposable
 {
+    private bool _disposed;
 
     #region Evemt
     public delegate void LeftClickDelegate(object sender, EventArgs args);
@@ -142,6 +143,12 @@ public partial class NotifyIconWinUI : Control
     [DllImport("user32.dll")]
     public static extern bool PostMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool DestroyMenu(IntPtr hMenu);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool DestroyIcon(IntPtr hIcon);
+
     public void CreateTrayIcon(string ico, string tipMessage)
     {
         _iconHandle = LoadImage(
@@ -222,44 +229,56 @@ public partial class NotifyIconWinUI : Control
         if (ContextMenu == null)
             return;
         IntPtr hMenu = CreatePopupMenu();
-        for (int i = 0; i < ContextMenu.Items.Count; i++)
-        {
-            AppendMenu(hMenu, 0, (uint)i + 1, ContextMenu.Items[i].Header);
-        }
-
-        var cursorPos = WindowExtension.GetCursorPos(out var PoInt);
-        IntPtr hWnd = WindowNative.GetWindowHandle(
-            this.Window
-        );
-
-        if (hWnd == IntPtr.Zero)
-        {
+        if (hMenu == IntPtr.Zero)
             return;
-        }
 
-
-        uint cmd = TrackPopupMenuEx(
-            hMenu,
-            TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | TPM_RETURNCMD,
-            PoInt.X,
-            PoInt.Y,
-            hWnd,
-            IntPtr.Zero
-        );
-
-        if (cmd != 0)
+        try
         {
-            if (ContextMenu.Items[(int)cmd - 1].Command != null)
+            for (int i = 0; i < ContextMenu.Items.Count; i++)
             {
-                ContextMenu.Items[(int)cmd - 1].Command.Execute(null);
+                AppendMenu(hMenu, 0, (uint)i + 1, ContextMenu.Items[i].Header);
             }
-        }
 
-        PostMessage(hWnd, (uint)0x0000, IntPtr.Zero, IntPtr.Zero);
+            var cursorPos = WindowExtension.GetCursorPos(out var PoInt);
+            IntPtr hWnd = WindowNative.GetWindowHandle(
+                this.Window
+            );
+
+            if (hWnd == IntPtr.Zero)
+            {
+                return;
+            }
+
+            uint cmd = TrackPopupMenuEx(
+                hMenu,
+                TPM_LEFTALIGN | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN | TPM_RETURNCMD,
+                PoInt.X,
+                PoInt.Y,
+                hWnd,
+                IntPtr.Zero
+            );
+
+            if (cmd != 0)
+            {
+                if (ContextMenu.Items[(int)cmd - 1].Command != null)
+                {
+                    ContextMenu.Items[(int)cmd - 1].Command.Execute(null);
+                }
+            }
+
+            PostMessage(hWnd, (uint)0x0000, IntPtr.Zero, IntPtr.Zero);
+        }
+        finally
+        {
+            DestroyMenu(hMenu);
+        }
     }
 
     private void SingleClickAction(object state)
     {
+        var timer = Interlocked.Exchange(ref clickTimer, null);
+        timer?.Dispose();
+
         this.DispatcherQueue.TryEnqueue(() =>
         {
             if (!doubleClickTriggered)
@@ -267,7 +286,43 @@ public partial class NotifyIconWinUI : Control
                 this.leftClickDelegate?.Invoke(this, new());
             }
             doubleClickTriggered = false;
-            clickTimer = null;
         });
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+            return;
+        _disposed = true;
+
+        Interlocked.Exchange(ref clickTimer, null)?.Dispose();
+
+        if (monitor is not null)
+        {
+            monitor.WindowMessageReceived -= OnWindowMessageReceived;
+            if (monitor is IDisposable disposableMonitor)
+            {
+                disposableMonitor.Dispose();
+            }
+            monitor = null;
+        }
+
+        if (_iconHandle != IntPtr.Zero)
+        {
+            if (Window is not null)
+            {
+                var hWnd = (nint)Window.AppWindow.Id.Value;
+                var nid = new NOTIFYICONDATA
+                {
+                    cbSize = (uint)Marshal.SizeOf<NOTIFYICONDATA>(),
+                    hWnd = hWnd,
+                    uID = 1,
+                };
+                Shell_NotifyIcon(Shell_NotifyIconType.Delete, ref nid);
+            }
+
+            DestroyIcon(_iconHandle);
+            _iconHandle = IntPtr.Zero;
+        }
     }
 }

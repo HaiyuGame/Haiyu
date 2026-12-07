@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Cacheing.Contracts;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Primitives;
 
 namespace Cacheing.Services;
 
@@ -8,6 +9,7 @@ public sealed class HaiyuMemoryCacheService : IHaiyuMemoryCacheService
 {
     private static readonly object NullValue = new();
     private readonly ConcurrentDictionary<string, long> _targetVersions = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, CancellationTokenSource> _targetTokens = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<CacheKey, Lazy<Task<object>>> _inflight = new();
 
     public HaiyuMemoryCacheService(IMemoryCache memoryCache)
@@ -81,7 +83,11 @@ public sealed class HaiyuMemoryCacheService : IHaiyuMemoryCacheService
     )
     {
         ValidateArguments(targetName, key, instanceKey, expiration);
-        MemoryCache.Set(CreateKey(targetName, key, instanceKey), Wrap(value), expiration);
+        MemoryCache.Set(
+            CreateKey(targetName, key, instanceKey),
+            Wrap(value),
+            CreateEntryOptions(targetName, expiration)
+        );
     }
 
     public bool Remove(string targetName, string key, string instanceKey)
@@ -103,6 +109,18 @@ public sealed class HaiyuMemoryCacheService : IHaiyuMemoryCacheService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(targetName);
         _targetVersions.AddOrUpdate(targetName, 1, static (_, version) => checked(version + 1));
+        if (_targetTokens.TryRemove(targetName, out var oldCts))
+        {
+            oldCts.Cancel();
+        }
+    }
+
+    private MemoryCacheEntryOptions CreateEntryOptions(string targetName, TimeSpan expiration)
+    {
+        var cts = _targetTokens.GetOrAdd(targetName, static _ => new CancellationTokenSource());
+        return new MemoryCacheEntryOptions()
+            .SetAbsoluteExpiration(expiration)
+            .AddExpirationToken(new CancellationChangeToken(cts.Token));
     }
 
     private async Task<object> LoadAsync<T>(
@@ -114,7 +132,7 @@ public sealed class HaiyuMemoryCacheService : IHaiyuMemoryCacheService
     {
         var value = await factory(cancellationToken).ConfigureAwait(false);
         var wrapped = Wrap(value);
-        MemoryCache.Set(cacheKey, wrapped, expiration);
+        MemoryCache.Set(cacheKey, wrapped, CreateEntryOptions(cacheKey.TargetName, expiration));
         return wrapped;
     }
 

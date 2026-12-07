@@ -57,8 +57,8 @@ namespace Haiyu.Helpers
         private async Task<List<Color>> ExtractColorsFromImageAsync(IRandomAccessStream imageFile)
         {
             var colors = new List<Color>();
-            CanvasDevice device = new CanvasDevice();
-            CanvasBitmap bitmap = await CanvasBitmap.LoadAsync(device, imageFile);
+            using CanvasDevice device = new CanvasDevice();
+            using CanvasBitmap bitmap = await CanvasBitmap.LoadAsync(device, imageFile);
             //int step = CalculateSamplingStep(
             //    (int)bitmap.SizeInPixels.Width,
             //    (int)bitmap.SizeInPixels.Height

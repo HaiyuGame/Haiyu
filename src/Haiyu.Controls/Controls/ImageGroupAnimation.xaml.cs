@@ -39,6 +39,13 @@ public sealed partial class ImageGroupAnimation : UserControl
     private void ImageGroupAnimation_Unloaded(object sender, RoutedEventArgs e)
     {
         StopTimer();
+        Lastbitmap?.Dispose();
+        Lastbitmap = null;
+        if (canvasControl is not null)
+        {
+            canvasControl.Draw -= canvasControl_Draw;
+            canvasControl.RemoveFromVisualTree();
+        }
     }
 
     private void StartTimer()
@@ -85,10 +92,6 @@ public sealed partial class ImageGroupAnimation : UserControl
             );
         }
         catch (Exception) { }
-        finally
-        {
-            GC.Collect();
-        }
     }
 
     private void LoadGroupImages()

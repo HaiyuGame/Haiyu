@@ -67,7 +67,7 @@ public class KuroCloudGameContext : IKuroCloudGameContext
         uint payType
     )
     {
-        var http = CloudGameDataHelper.CreateWebCloudClient(session);
+        using var http = CloudGameDataHelper.CreateWebCloudClient(session);
         var bizData = CloudGameDataHelper.CreateCloudBizData(
             nodes.Select(x => new BizCloudNode()
             {
@@ -110,7 +110,11 @@ public class KuroCloudGameContext : IKuroCloudGameContext
             var option = launchOption.Clone();
             this.CloudGameEventPublisher.Publish(new(CloudCoreType.QueueUp));
             if (queqeCTS != null)
+            {
                 await queqeCTS.CancelAsync();
+                queqeCTS.Dispose();
+                queqeCTS = null;
+            }
             option.IsComplete = true;
             option.StreamOptions = new CloudGameStreamSession()
             {
@@ -136,7 +140,10 @@ public class KuroCloudGameContext : IKuroCloudGameContext
         {
             this.CloudGameEventPublisher.Publish(new(CloudCoreType.QueueUp));
             if (queqeCTS != null)
+            {
                 await queqeCTS.CancelAsync();
+                queqeCTS.Dispose();
+            }
             if (_queqeTimer != null)
                 _queqeTimer.Dispose();
             queqeCTS = new();
@@ -194,12 +201,12 @@ public class KuroCloudGameContext : IKuroCloudGameContext
         }
         try
         {
+            using var http = CloudGameDataHelper.CreateWebCloudClient(session);
             int errCount = 0;
             while (true)
             {
                 if (queqeCTS == null || queqeCTS.IsCancellationRequested)
                 {
-                    await ClearActiveAsync().ConfigureAwait(false);
                     return;
                 }
                 await _queqeTimer.WaitForNextTickAsync(queqeCTS.Token).ConfigureAwait(false);
@@ -216,7 +223,6 @@ public class KuroCloudGameContext : IKuroCloudGameContext
                     this.CloudGameEventPublisher.Publish(new(CloudCoreType.None));
                     return;
                 }
-                var http = CloudGameDataHelper.CreateWebCloudClient(session);
                 var queueResult = await this.WavesCloudGameService.CommonQueueInfoAsync(
                     http,
                     session
@@ -292,6 +298,10 @@ public class KuroCloudGameContext : IKuroCloudGameContext
         catch (OperationCanceledException)
         { //不捕获取消异常 }
         }
+        finally
+        {
+            await ClearActiveAsync().ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -300,10 +310,17 @@ public class KuroCloudGameContext : IKuroCloudGameContext
     /// <returns></returns>
     public async Task ClearActiveAsync()
     {
-        _queqeTimer?.Dispose();
-        if (queqeCTS != null)
-            await queqeCTS.CancelAsync();
-        queqeCTS = null;
+        Interlocked.Exchange(ref _queqeTimer, null)?.Dispose();
+        var cts = Interlocked.Exchange(ref queqeCTS, null);
+        if (cts != null)
+        {
+            try
+            {
+                await cts.CancelAsync().ConfigureAwait(false);
+            }
+            catch (ObjectDisposedException) { }
+            cts.Dispose();
+        }
         this.CloudGameEventPublisher.Publish(new(CloudCoreType.None));
     }
 

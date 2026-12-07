@@ -4,10 +4,12 @@ namespace Haiyu.Pages;
 
 public sealed partial class ToolkitPage : Page, IPage
 {
+    private IServiceScope? _vmScope;
+
     public ToolkitPage()
     {
         InitializeComponent();
-        this.ViewModel = Instance.GetService<ToolkitViewModel>()!;
+        (_vmScope, this.ViewModel) = Instance.CreateScopedService<ToolkitViewModel>();
     }
 
     public Type PageType => typeof(ToolkitPage);
@@ -24,6 +26,8 @@ public sealed partial class ToolkitPage : Page, IPage
         finally
         {
             this.ViewModel = null;
+            _vmScope?.Dispose();
+            _vmScope = null;
             base.OnNavigatedFrom(e);
         }
     }

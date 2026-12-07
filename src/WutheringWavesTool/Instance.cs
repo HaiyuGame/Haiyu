@@ -81,6 +81,24 @@ public static class Instance
         }
         return v;
     }
+
+    public static (IServiceScope Scope, T Service) CreateScopedService<T>()
+        where T : notnull
+    {
+        var windowManager = Host.Services.GetService<IWindowManager>();
+        var shellContext = windowManager?.GetWindowContext(IWindowManager.ShellKey);
+        var rootProvider = shellContext?.Service.ServiceProvider ?? Host.Services;
+        var scope = rootProvider.CreateScope();
+        try
+        {
+            return (scope, scope.ServiceProvider.GetRequiredService<T>());
+        }
+        catch
+        {
+            scope.Dispose();
+            throw;
+        }
+    }
 }
 
 public static class InstanceBuilderExtensions

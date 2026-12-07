@@ -2,6 +2,8 @@ namespace Haiyu.Controls;
 
 partial class TitleBar
 {
+    private FrameworkElement? _themeRoot;
+
     public void UpDate()
     {
         if (this.Window == null)
@@ -27,12 +29,31 @@ partial class TitleBar
         if (Window.Content is FrameworkElement rootElement)
         {
             UpdateTitleBarCaption(rootElement);
-            rootElement.ActualThemeChanged += (s, e) =>
+            if (!ReferenceEquals(_themeRoot, rootElement))
             {
-                UpdateTitleBarCaption(rootElement);
-            };
+                DetachThemeRoot();
+                _themeRoot = rootElement;
+                _themeRoot.ActualThemeChanged += OnRootActualThemeChanged;
+            }
         }
         MakeDragLength();
+    }
+
+    private void OnRootActualThemeChanged(FrameworkElement sender, object args)
+    {
+        if (Window is not null)
+        {
+            UpdateTitleBarCaption(sender);
+        }
+    }
+
+    private void DetachThemeRoot()
+    {
+        if (_themeRoot is not null)
+        {
+            _themeRoot.ActualThemeChanged -= OnRootActualThemeChanged;
+            _themeRoot = null;
+        }
     }
 
     private void UpdateTitleBarCaption(FrameworkElement rootElement)
@@ -55,6 +76,10 @@ partial class TitleBar
     {
         if (d is TitleBar title)
         {
+            if (e.NewValue is null)
+            {
+                title.DetachThemeRoot();
+            }
             title.SetTitleBar();
         }
     }

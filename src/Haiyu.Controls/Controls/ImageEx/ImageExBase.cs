@@ -52,7 +52,27 @@ public abstract partial class ImageExBase : Control
     /// <summary>
     /// Initializes a new instance of the <see cref="ImageExBase"/> class.
     /// </summary>
-    public ImageExBase() { }
+    public ImageExBase()
+    {
+        Loaded += ImageExBase_Loaded;
+        Unloaded += ImageExBase_Unloaded;
+    }
+
+    private void ImageExBase_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (EnableLazyLoading)
+        {
+            LayoutUpdated -= ImageExBase_LayoutUpdated;
+            LayoutUpdated += ImageExBase_LayoutUpdated;
+            InvalidateLazyLoading();
+        }
+    }
+
+    private void ImageExBase_Unloaded(object sender, RoutedEventArgs e)
+    {
+        LayoutUpdated -= ImageExBase_LayoutUpdated;
+        CancelAndDisposeTokenSource();
+    }
 
     /// <summary>
     /// Attach image opened event handler

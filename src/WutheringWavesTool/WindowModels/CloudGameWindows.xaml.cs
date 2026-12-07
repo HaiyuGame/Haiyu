@@ -8,6 +8,7 @@ namespace Haiyu.WindowModels;
 public sealed partial class CloudGameWindows : Window
 {
     private bool _isClosing;
+    private IServiceScope? _serviceScope;
     public CloudGameingViewModel ViewModel { get; private set; }
     public CloudGameSettingViewModel CloudSettingModel { get; }
 
@@ -16,8 +17,9 @@ public sealed partial class CloudGameWindows : Window
         InitializeComponent();
         this.ExtendsContentIntoTitleBar = true;
         this.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
-        this.ViewModel = Instance.Host.Services.GetRequiredService<CloudGameingViewModel>();
-        this.CloudSettingModel = Instance.Host.Services.GetRequiredService<CloudGameSettingViewModel>();
+        _serviceScope = Instance.Host.Services.CreateScope();
+        this.ViewModel = _serviceScope.ServiceProvider.GetRequiredService<CloudGameingViewModel>();
+        this.CloudSettingModel = _serviceScope.ServiceProvider.GetRequiredService<CloudGameSettingViewModel>();
         ViewModel.SetWebView(this._browser, this, option);
         this.AppWindow.Closing += CloudGameWindows_Closing;
         this.grid.RequestedTheme = Instance.Host.Services.GetRequiredService<IThemeService>().CurrentTheme;
@@ -47,6 +49,8 @@ public sealed partial class CloudGameWindows : Window
         {
             this.ViewModel = null;
             this.Content = null;
+            _serviceScope?.Dispose();
+            _serviceScope = null;
         }
     }
 

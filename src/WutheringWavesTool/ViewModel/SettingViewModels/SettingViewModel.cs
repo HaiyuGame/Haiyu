@@ -29,7 +29,7 @@ public sealed partial class SettingViewModel : ViewModelBase
         AppContext = appContext;
         ViewFactorys = viewFactorys;
         ScreenCaptureService = screenCaptureService;
-        PickersService = pickersService;
+        PickersService = windowManager.Shell?.PickersService ?? pickersService;
         ThemeService = themeService;
         LanguageSelectViewModel = languageSelectViewModel;
         RpcSettings = rpcSettings;

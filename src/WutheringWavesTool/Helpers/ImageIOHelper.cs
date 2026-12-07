@@ -9,9 +9,9 @@ public static class ImageIOHelper
     {
         using (HttpClient httpClient = new HttpClient())
         {
-            var stream = await httpClient.GetStreamAsync(url);
+            using var stream = await httpClient.GetStreamAsync(url);
 
-            InMemoryRandomAccessStream randomAccessStream = new InMemoryRandomAccessStream();
+            using InMemoryRandomAccessStream randomAccessStream = new InMemoryRandomAccessStream();
 
             using (var originalStream = stream.AsInputStream())
             {
@@ -41,7 +41,7 @@ public static class ImageIOHelper
         string filePath
     )
     {
-        System.Security.Cryptography.MD5 md5 = System.Security.Cryptography.MD5.Create();
+        using System.Security.Cryptography.MD5 md5 = System.Security.Cryptography.MD5.Create();
         if (!Directory.Exists(sourceFolder))
             return (null, LanguageService.GetStringByText("源文件夹不存在！"), "");
         var dir = new DirectoryInfo(sourceFolder);
@@ -68,7 +68,6 @@ public static class ImageIOHelper
             var guid = Guid.NewGuid().ToString("N");
             var file = $"{sourceFolder}\\{guid}.png";
             File.Move(filePath, file);
-            md5.Dispose();
             return new(new(new(file)), file, fileMd5);
         }
         using (

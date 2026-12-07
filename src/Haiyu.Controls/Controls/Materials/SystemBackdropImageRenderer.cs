@@ -34,7 +34,7 @@ internal sealed class SystemBackdropImageRenderer : IDisposable
         var renderer = new SystemBackdropImageRenderer(host);
         try
         {
-            renderer.device = new CanvasDevice();
+            renderer.device = CanvasDevice.GetSharedDevice();
             renderer.bitmap = Uri.TryCreate(path, UriKind.Absolute, out var uri) && !uri.IsFile
                 ? await CanvasBitmap.LoadAsync(renderer.device, uri)
                 : await CanvasBitmap.LoadAsync(renderer.device, uri?.LocalPath ?? path);
@@ -53,10 +53,15 @@ internal sealed class SystemBackdropImageRenderer : IDisposable
         compositor = new WC.Compositor();
         graphics = CreateGraphics(compositor, device!);
         var size = bitmap!.SizeInPixels;
-        surface = graphics.CreateDrawingSurface(new Windows.Foundation.Size(size.Width, size.Height),
+        const uint MaxSurfaceWidth = 1920;
+        const uint MaxSurfaceHeight = 1080;
+        double scale = Math.Min(1.0, Math.Min((double)MaxSurfaceWidth / size.Width, (double)MaxSurfaceHeight / size.Height));
+        uint targetW = Math.Max(1u, (uint)Math.Round(size.Width * scale));
+        uint targetH = Math.Max(1u, (uint)Math.Round(size.Height * scale));
+        surface = graphics.CreateDrawingSurface(new Windows.Foundation.Size(targetW, targetH),
             Windows.Graphics.DirectX.DirectXPixelFormat.B8G8R8A8UIntNormalized,
             Windows.Graphics.DirectX.DirectXAlphaMode.Premultiplied);
-        Draw(surface, bitmap, size.Width, size.Height);
+        Draw(surface, bitmap, targetW, targetH);
         bitmap.Dispose();
         bitmap = null;
         brush = compositor.CreateSurfaceBrush(surface);
@@ -213,7 +218,8 @@ internal sealed class SystemBackdropImageRenderer : IDisposable
         graphics?.Dispose(); graphics = null;
         compositor?.Dispose(); compositor = null;
         bitmap?.Dispose(); bitmap = null;
-        device?.Dispose(); device = null;
+        // Shared CanvasDevice must not be disposed by individual renderers.
+        device = null;
     }
     [DllImport("combase.dll",CharSet=CharSet.Unicode)] private static extern int WindowsCreateString(string value,int length,out nint result);
     [DllImport("combase.dll")] private static extern int WindowsDeleteString(nint value);
