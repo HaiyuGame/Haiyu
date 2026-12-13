@@ -21,12 +21,14 @@ namespace Haiyu.Pages.GamePages;
 
 public sealed partial class PunishV2GamePage : Page,IPage
 {
+    private IServiceScope? _vmScope;
+
     public Type PageType => typeof(PunishV2GamePage);
 
     public PunishV2GamePage()
     {
         InitializeComponent();
-        ViewModel = Instance.GetService<PunishV2GameContextViewModel>()!;
+        (_vmScope, ViewModel) = Instance.CreateScopedService<PunishV2GameContextViewModel>();
     }
 
 
@@ -195,14 +197,19 @@ public sealed partial class PunishV2GamePage : Page,IPage
     {
         try
         {
+            filpViewAutoPlay.IsPlay = false;
             _serverSelectorAnimation?.Stop();
             _serverPreviewLifetime.Cancel();
+            _serverPreviewLifetime.Dispose();
+            ServerPreviews.Clear();
             this.Bindings.StopTracking();
             this.ViewModel?.Dispose();
         }
         finally
         {
             this.ViewModel = null;
+            _vmScope?.Dispose();
+            _vmScope = null;
             base.OnNavigatedFrom(e);
         }
     }

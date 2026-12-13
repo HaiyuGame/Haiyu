@@ -19,10 +19,12 @@ namespace Haiyu.Pages.OOBE
 {
     public sealed partial class LanguageSelectPage : Page, IPage
     {
+        private IServiceScope? _vmScope;
+
         public LanguageSelectPage()
         {
             InitializeComponent();
-            this.ViewModel = Instance.GetService<LanguageSelectViewModel>()!;
+            (_vmScope, this.ViewModel) = Instance.CreateScopedService<LanguageSelectViewModel>();
         }
 
         public Type PageType => typeof(Page);
@@ -39,6 +41,8 @@ namespace Haiyu.Pages.OOBE
             finally
             {
                 this.ViewModel = null;
+                _vmScope?.Dispose();
+                _vmScope = null;
                 base.OnNavigatedFrom(e);
             }
         }

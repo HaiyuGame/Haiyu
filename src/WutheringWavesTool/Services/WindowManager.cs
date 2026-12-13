@@ -12,6 +12,16 @@ public sealed class WindowManager : IWindowManager
     }
 
     private readonly Dictionary<string, WindowContext> _windowContext = new();
+    private WindowEx? _shellLifecycleWindow;
+    private Microsoft.UI.Dispatching.DispatcherQueueTimer? _shellDeactivateTimer;
+    private CancellationTokenSource? _shellMemoryTrimCts;
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool SetProcessWorkingSetSize(
+        nint hProcess,
+        nint dwMinimumWorkingSetSize,
+        nint dwMaximumWorkingSetSize
+    );
 
     public ShellWindowContext Shell
     {
@@ -43,6 +53,7 @@ public sealed class WindowManager : IWindowManager
             IWindowManager.ShellKey
         );
         shell.SetWindow(winEx);
+        AttachShellBackgroundLifecycle(winEx);
         this._windowContext.Add(shell.Key, shell);
         #region Config
         var mainSizeConfig = await this.AppSettings.GetMainWindowSettingsAsync();
@@ -99,6 +110,7 @@ public sealed class WindowManager : IWindowManager
 
         try
         {
+            DetachShellBackgroundLifecycle();
             // Tear down the managed/XAML graph while the Window and its dispatcher
             // are still valid. Disposing the scope from Closed runs too late for
             // controls that detach XAML events or compiled bindings in Dispose().
@@ -120,6 +132,190 @@ public sealed class WindowManager : IWindowManager
         }
 
         return Task.CompletedTask;
+    }
+
+    private void AttachShellBackgroundLifecycle(WindowEx winEx)
+    {
+        DetachShellBackgroundLifecycle();
+
+        _shellLifecycleWindow = winEx;
+        _shellDeactivateTimer = winEx.DispatcherQueue.CreateTimer();
+        _shellDeactivateTimer.Interval = TimeSpan.FromSeconds(5);
+        _shellDeactivateTimer.IsRepeating = false;
+        _shellDeactivateTimer.Tick += OnShellDeactivateTimerTick;
+
+        winEx.AppWindow.Changed += OnShellAppWindowChanged;
+        winEx.Activated += OnShellWindowActivated;
+    }
+
+    private void DetachShellBackgroundLifecycle()
+    {
+        CancelBackgroundMemoryTrim();
+
+        if (_shellDeactivateTimer is not null)
+        {
+            _shellDeactivateTimer.Stop();
+            _shellDeactivateTimer.Tick -= OnShellDeactivateTimerTick;
+            _shellDeactivateTimer = null;
+        }
+
+        if (_shellLifecycleWindow is not null)
+        {
+            _shellLifecycleWindow.Activated -= OnShellWindowActivated;
+            try
+            {
+                _shellLifecycleWindow.AppWindow.Changed -= OnShellAppWindowChanged;
+            }
+            catch { }
+            _shellLifecycleWindow = null;
+        }
+    }
+
+    private static bool IsShellHiddenOrMinimized(WindowEx window)
+    {
+        return !window.AppWindow.IsVisible
+            || (window.AppWindow.Presenter is OverlappedPresenter p
+                && p.State == OverlappedPresenterState.Minimized);
+    }
+
+    private void OnShellAppWindowChanged(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if ((!args.DidVisibilityChange && !args.DidPresenterChange) || _shellLifecycleWindow is null)
+        {
+            return;
+        }
+
+        var wallpaperService = Instance.Host.Services.GetService<IWallpaperService>();
+        if (IsShellHiddenOrMinimized(_shellLifecycleWindow))
+        {
+            _shellDeactivateTimer?.Stop();
+            wallpaperService?.SuspendForBackground(releaseStaticSurface: true);
+            ScheduleBackgroundMemoryTrim();
+        }
+        else
+        {
+            CancelBackgroundMemoryTrim();
+            _shellDeactivateTimer?.Stop();
+            wallpaperService?.ResumeFromBackground();
+        }
+    }
+
+    private void OnShellWindowActivated(object sender, WindowActivatedEventArgs args)
+    {
+        if (_shellLifecycleWindow is null)
+        {
+            return;
+        }
+
+        if (args.WindowActivationState == WindowActivationState.Deactivated)
+        {
+            if (!IsShellHiddenOrMinimized(_shellLifecycleWindow))
+            {
+                _shellDeactivateTimer?.Start();
+            }
+        }
+        else
+        {
+            CancelBackgroundMemoryTrim();
+            _shellDeactivateTimer?.Stop();
+            if (!IsShellHiddenOrMinimized(_shellLifecycleWindow))
+            {
+                Instance.Host.Services.GetService<IWallpaperService>()?.ResumeFromBackground();
+            }
+        }
+    }
+
+    private void OnShellDeactivateTimerTick(
+        Microsoft.UI.Dispatching.DispatcherQueueTimer sender,
+        object args
+    )
+    {
+        if (_shellLifecycleWindow is not null && !IsShellHiddenOrMinimized(_shellLifecycleWindow))
+        {
+            Instance.Host.Services.GetService<IWallpaperService>()?.SuspendForBackground(
+                releaseStaticSurface: false
+            );
+        }
+    }
+
+    private void CancelBackgroundMemoryTrim()
+    {
+        var previous = Interlocked.Exchange(ref _shellMemoryTrimCts, null);
+        if (previous is not null)
+        {
+            try
+            {
+                previous.Cancel();
+            }
+            catch (ObjectDisposedException) { }
+            previous.Dispose();
+        }
+    }
+
+    private void ScheduleBackgroundMemoryTrim()
+    {
+        CancelBackgroundMemoryTrim();
+
+        var cts = new CancellationTokenSource();
+        _shellMemoryTrimCts = cts;
+        var token = cts.Token;
+
+        _ = Task.Run(
+            async () =>
+            {
+                try
+                {
+                    await Task.Delay(1500, token).ConfigureAwait(false);
+                    if (token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    var window = _shellLifecycleWindow;
+                    var dispatcher = window?.DispatcherQueue;
+                    if (window is null || dispatcher is null)
+                    {
+                        return;
+                    }
+
+                    var tcs = new TaskCompletionSource<bool>(
+                        TaskCreationOptions.RunContinuationsAsynchronously
+                    );
+                    if (
+                        !dispatcher.TryEnqueue(() =>
+                        {
+                            tcs.TrySetResult(
+                                _shellLifecycleWindow is not null
+                                && IsShellHiddenOrMinimized(_shellLifecycleWindow)
+                            );
+                        })
+                    )
+                    {
+                        return;
+                    }
+
+                    if (!await tcs.Task.ConfigureAwait(false) || token.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    GC.Collect(2, GCCollectionMode.Aggressive, false, true);
+                    GC.WaitForPendingFinalizers();
+                    GC.Collect(2, GCCollectionMode.Aggressive, false, true);
+                    SetProcessWorkingSetSize(
+                        Process.GetCurrentProcess().Handle,
+                        (nint)(-1),
+                        (nint)(-1)
+                    );
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[WindowManager] Background memory trim failed: {ex.Message}");
+                }
+            },
+            CancellationToken.None
+        );
     }
 
     public void CreateWindow<T>(WindowManagerOption managerOption)
@@ -189,10 +385,16 @@ public sealed class WindowManager : IWindowManager
             {
                 try
                 {
-                    if (window is IWindowInitializable initializable)
+                    if (page is IWindowInitializable initializable)
                     {
                         initializable.Dispose();
                     }
+                    else if (page is IDisposable disposable)
+                    {
+                        disposable.Dispose();
+                    }
+
+                    window.Content = null;
                 }
                 finally
                 {
@@ -395,11 +597,21 @@ public sealed class WindowManager : IWindowManager
             {
                 try
                 {
-                    window.Closed -= Window_Closed;
-                    session.Detach();
+                    if (page is IWindowInitializable initializable)
+                    {
+                        initializable.Dispose();
+                    }
+                    else if (page is IDisposable disposable)
+                    {
+                        disposable.Dispose();
+                    }
+
+                    window.Content = null;
                 }
                 finally
                 {
+                    window.Closed -= Window_Closed;
+                    session.Detach();
                     _windowContext.Remove(context.Key);
                     context.Dispose();
                 }
@@ -494,6 +706,12 @@ public sealed class WindowManager : IWindowManager
                     {
                         initializable.Dispose();
                     }
+                    else if (window is IDisposable disposable)
+                    {
+                        disposable.Dispose();
+                    }
+
+                    window.Content = null;
                 }
                 finally
                 {

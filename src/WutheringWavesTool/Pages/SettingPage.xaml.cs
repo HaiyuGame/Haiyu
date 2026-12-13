@@ -5,9 +5,11 @@ namespace Haiyu.Pages;
 
 public sealed partial class SettingPage : Page, IPage
 {
+    private IServiceScope? _vmScope;
+
     public SettingPage()
     {
-        ViewModel = Instance.GetService<SettingViewModel>()!;
+        (_vmScope, ViewModel) = Instance.CreateScopedService<SettingViewModel>();
         InitializeComponent();
     }
 
@@ -69,6 +71,8 @@ public sealed partial class SettingPage : Page, IPage
         finally
         {
             ViewModel = null;
+            _vmScope?.Dispose();
+            _vmScope = null;
             base.OnNavigatedFrom(e);
         }
     }

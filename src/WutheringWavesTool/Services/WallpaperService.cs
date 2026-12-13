@@ -95,8 +95,9 @@ public class WallpaperService : IWallpaperService
                         .ToString(hashBytes)
                         .Replace("-", "")
                         .ToLowerInvariant();
+                    using var randomStream = await stream.ConvertStreamToRandomAccessStream();
                     var softImage = await ImageIOHelper.ConvertBitmapImageAsync(
-                        await stream.ConvertStreamToRandomAccessStream(),
+                        randomStream,
                         400
                     );
                     if (softImage == null)
@@ -166,5 +167,15 @@ public class WallpaperService : IWallpaperService
     public void RestartVideo()
     {
         this.Media?.Play();
+    }
+
+    public void SuspendForBackground(bool releaseStaticSurface)
+    {
+        this.Media?.SuspendForBackground(releaseStaticSurface);
+    }
+
+    public void ResumeFromBackground()
+    {
+        this.Media?.ResumeFromBackground();
     }
 }

@@ -4,12 +4,14 @@ using Haiyu.ViewModel.WikiViewModels;
 
 namespace Haiyu.Pages.GameWikis;
 
-public sealed partial class PunishWikiPage : Page, IPage,IDisposable
+public sealed partial class PunishWikiPage : Page, IPage, IDisposable
 {
+    private IServiceScope? _vmScope;
+
     public PunishWikiPage()
     {
         InitializeComponent();
-        this.ViewModel = Instance.GetService<PunishWikiViewModel>()!;
+        (_vmScope, this.ViewModel) = Instance.CreateScopedService<PunishWikiViewModel>();
     }
     public PunishWikiViewModel? ViewModel { get; private set; }
     public Type PageType => typeof(PunishWikiPage);
@@ -18,11 +20,14 @@ public sealed partial class PunishWikiPage : Page, IPage,IDisposable
     {
         try
         {
+            this.Bindings.StopTracking();
             this.ViewModel?.Dispose();
         }
         finally
         {
             this.ViewModel = null;
+            _vmScope?.Dispose();
+            _vmScope = null;
         }
     }
 
@@ -36,6 +41,8 @@ public sealed partial class PunishWikiPage : Page, IPage,IDisposable
         finally
         {
             this.ViewModel = null;
+            _vmScope?.Dispose();
+            _vmScope = null;
             base.OnNavigatedFrom(e);
         }
     }

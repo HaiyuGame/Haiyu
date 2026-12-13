@@ -4,10 +4,12 @@ namespace Haiyu.Pages
 {
     public sealed partial class HomePage : Page, IPage
     {
+        private IServiceScope? _vmScope;
+
         public HomePage()
         {
             InitializeComponent();
-            this.ViewModel = Instance.GetService<HomeViewModel>();
+            (_vmScope, this.ViewModel) = Instance.CreateScopedService<HomeViewModel>();
 
         }
 
@@ -30,6 +32,8 @@ namespace Haiyu.Pages
             finally
             {
                 this.ViewModel = null;
+                _vmScope?.Dispose();
+                _vmScope = null;
                 base.OnNavigatedFrom(e);
             }
         }

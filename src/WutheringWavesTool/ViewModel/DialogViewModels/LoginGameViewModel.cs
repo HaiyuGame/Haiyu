@@ -118,6 +118,17 @@ public sealed partial class LoginGameViewModel : DialogViewModelBase
         _timer.Start();
     }
 
+    protected override void OnDisposing()
+    {
+        if (_timer is not null)
+        {
+            _timer.Stop();
+            _timer.Tick -= _timer_Tick;
+            _timer = null!;
+        }
+        base.OnDisposing();
+    }
+
     private void _timer_Tick(object? sender, object e)
     {
         SendCodeEnable = false;

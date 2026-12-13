@@ -26,7 +26,7 @@ public partial class QrLoginViewModel : DialogViewModelBase
         _windowManager = windowManager;
     }
 
-    private CanvasDevice _canvasDevice;
+    private CanvasDevice? _canvasDevice;
     private Direct3D11CaptureFramePool? _framePool;
     private GraphicsCaptureSession? _session;
     private readonly IWindowManager _windowManager;
@@ -89,20 +89,25 @@ public partial class QrLoginViewModel : DialogViewModelBase
 
     private async void _framePool_FrameArrived(Direct3D11CaptureFramePool sender, object args)
     {
-        using (var frame = _framePool.TryGetNextFrame())
+        var framePool = _framePool;
+        var device = _canvasDevice;
+        if (framePool is null || device is null)
+            return;
+
+        using (var frame = framePool.TryGetNextFrame())
         {
             try
             {
                 if (frame == null)
                     return;
-                CanvasBitmap canvasBitmap = CanvasBitmap.CreateFromDirect3D11Surface(
-                    _canvasDevice,
+                using var canvasBitmap = CanvasBitmap.CreateFromDirect3D11Surface(
+                    device,
                     frame.Surface
                 );
                 await FillSurfaceWithBitmap(canvasBitmap);
                 Logger.WriteInfo("开始读取屏幕帧");
             }
-            catch (Exception e) when (_canvasDevice.IsDeviceLost(e.HResult)) { }
+            catch (Exception e) when (device.IsDeviceLost(e.HResult)) { }
         }
     }
 
@@ -135,22 +140,14 @@ public partial class QrLoginViewModel : DialogViewModelBase
                 {
                     TipMessage = LanguageService.GetStringByText("获取登陆信息成功");
                     this.ScreenMessage = LanguageService.GetStringByText("重新选择显示器扫码");
-                    _framePool?.FrameArrived -= _framePool_FrameArrived;
-                    _session?.Dispose();
-                    _framePool?.Dispose();
-                    _framePool = null;
-                    _session = null;
+                    StopCapture();
                     this.Datums = result.Data.ToObservableCollection();
                     this.SelectDatum = Datums[0];
                     ShowRoleState();
                 }
                 else
                 {
-                    _framePool?.FrameArrived -= _framePool_FrameArrived;
-                    _session?.Dispose();
-                    _framePool?.Dispose();
-                    _framePool = null;
-                    _session = null;
+                    StopCapture();
                     TipMessage = result.Msg;
                 }
             }
@@ -193,12 +190,7 @@ public partial class QrLoginViewModel : DialogViewModelBase
         if (item != null)
         {
             ShowScanState();
-            if (_framePool != null)
-            {
-                _framePool?.FrameArrived -= _framePool_FrameArrived;
-                _session?.Dispose();
-                _framePool?.Dispose();
-            }
+            StopCapture();
             _canvasDevice = new CanvasDevice();
             _framePool = Direct3D11CaptureFramePool.Create(
                 _canvasDevice,
@@ -212,16 +204,29 @@ public partial class QrLoginViewModel : DialogViewModelBase
         }
     }
 
+    private void StopCapture()
+    {
+        var framePool = Interlocked.Exchange(ref _framePool, null);
+        if (framePool is not null)
+        {
+            framePool.FrameArrived -= _framePool_FrameArrived;
+            framePool.Dispose();
+        }
+
+        Interlocked.Exchange(ref _session, null)?.Dispose();
+        Interlocked.Exchange(ref _canvasDevice, null)?.Dispose();
+    }
+
     public override void AfterClose()
     {
-        if (_framePool != null)
-        {
-            _framePool?.FrameArrived -= _framePool_FrameArrived;
-
-            _session?.Dispose();
-            _framePool?.Dispose();
-        }
+        StopCapture();
         base.AfterClose();
+    }
+
+    protected override void OnDisposing()
+    {
+        StopCapture();
+        base.OnDisposing();
     }
 
     [RelayCommand]

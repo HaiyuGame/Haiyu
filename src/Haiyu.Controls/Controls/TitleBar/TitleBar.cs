@@ -15,6 +15,7 @@ public partial class TitleBar : ContentControl
     public TitleBar()
     {
         this.DefaultStyleKey = typeof(TitleBar);
+        this.Unloaded += TitleBar_Unloaded;
     }
 
     private ColumnDefinition LeftDropColumn;
@@ -45,6 +46,11 @@ public partial class TitleBar : ContentControl
     private void TitleBar_Loaded(object sender, RoutedEventArgs e)
     {
         this.UpDate();
+    }
+
+    private void TitleBar_Unloaded(object sender, RoutedEventArgs e)
+    {
+        DetachThemeRoot();
     }
 
     /// <summary>

@@ -16,10 +16,12 @@ public sealed partial class WavesRecordManagerPage : Page, IWindowInitializable
 
     public WavesRecordManagerViewModel ViewModel { get; private set; }
 
-    public void Dispose() 
+    public void Dispose()
     {
+        this.Bindings.StopTracking();
         this.ViewModel.WinSession.Context.DialogManager.UnRegisterRoot();
         this.ViewModel.WinSession.Context.TipShow.Owner = null;
+        this.ViewModel.Dispose();
     }
 
     public void Initialize() { }

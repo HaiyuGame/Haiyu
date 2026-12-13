@@ -45,6 +45,7 @@ public sealed partial class AmbientParticleOverlay : Grid
     private double lastTimestamp;
     private bool renderingSubscribed;
     private bool particlesInitialized;
+    private bool isSuspendedForBackground;
 
     public bool IsParticlesEnabled
     {
@@ -116,6 +117,7 @@ public sealed partial class AmbientParticleOverlay : Grid
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
+        if (isSuspendedForBackground) return;
         EnsureCanvas();
         SyncRenderState();
     }
@@ -124,6 +126,24 @@ public sealed partial class AmbientParticleOverlay : Grid
     {
         StopRenderingLoop();
         ReleaseCanvas();
+    }
+
+    internal void SuspendResources()
+    {
+        isSuspendedForBackground = true;
+        StopRenderingLoop();
+        ReleaseCanvas();
+    }
+
+    internal void ResumeResources()
+    {
+        if (!isSuspendedForBackground) return;
+        isSuspendedForBackground = false;
+        if (IsLoaded)
+        {
+            EnsureCanvas();
+            SyncRenderState();
+        }
     }
 
     private void EnsureCanvas()
@@ -163,7 +183,7 @@ public sealed partial class AmbientParticleOverlay : Grid
 
     private void SyncRenderState()
     {
-        bool active = IsParticlesEnabled && !IsPaused && ParticleOpacity > 0.01;
+        bool active = !isSuspendedForBackground && IsParticlesEnabled && !IsPaused && ParticleOpacity > 0.01;
         if (canvas is not null)
         {
             canvas.Visibility = IsParticlesEnabled ? Visibility.Visible : Visibility.Collapsed;

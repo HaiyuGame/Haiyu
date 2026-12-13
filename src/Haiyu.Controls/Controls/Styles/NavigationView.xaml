@@ -25,30 +25,36 @@
             <!--  pressed  -->
             <StaticResource x:Key="RailNavigationViewItemForegroundPressed" ResourceKey="TextFillColorSecondaryBrush" />
             <SolidColorBrush x:Key="RailNavigationViewItemBackgroundPressed" Color="#0CFFFFFF" />
-            <!--  selected (Web emerald glass pill)  -->
+            <!--  selected (SystemAccent glass pill)  -->
             <SolidColorBrush x:Key="RailNavigationViewItemForegroundSelected" Color="#FFFFFFFF" />
-            <LinearGradientBrush x:Key="RailNavigationViewItemBackgroundSelected" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Offset="0" Color="#2E22E58A" />
-                <GradientStop Offset="1" Color="#1422E58A" />
-            </LinearGradientBrush>
-            <SolidColorBrush x:Key="RailNavigationViewItemSelectedBorderBrush" Color="#B822E58A" />
+            <SolidColorBrush
+                x:Key="RailNavigationViewItemBackgroundSelected"
+                Opacity="0.18"
+                Color="{ThemeResource SystemAccentColorLight1}" />
+            <SolidColorBrush
+                x:Key="RailNavigationViewItemSelectedBorderBrush"
+                Opacity="0.72"
+                Color="{ThemeResource SystemAccentColorLight1}" />
             <SolidColorBrush x:Key="RailNavigationViewItemSelectedHighlightBrush" Color="#2EFFFFFF" />
             <media:AttachedCardShadow
                 x:Key="RailNavigationViewItemSelectedGlow"
                 BlurRadius="18"
                 CornerRadius="8"
+                Opacity="0.38"
                 Offset="0,0,0"
-                Opacity="0.42"
-                Color="#FF22E58A" />
+                Color="{ThemeResource SystemAccentColor}" />
             <!--  selected hover  -->
             <SolidColorBrush x:Key="RailNavigationViewItemForegroundSelectedPointerOver" Color="#FFFFFFFF" />
-            <LinearGradientBrush x:Key="RailNavigationViewItemBackgroundSelectedPointerOver" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Offset="0" Color="#3A22E58A" />
-                <GradientStop Offset="1" Color="#1C22E58A" />
-            </LinearGradientBrush>
+            <SolidColorBrush
+                x:Key="RailNavigationViewItemBackgroundSelectedPointerOver"
+                Opacity="0.25"
+                Color="{ThemeResource SystemAccentColorLight1}" />
             <!--  selected pressed  -->
             <SolidColorBrush x:Key="RailNavigationViewItemForegroundSelectedPressed" Color="#E6FFFFFF" />
-            <SolidColorBrush x:Key="RailNavigationViewItemBackgroundSelectedPressed" Color="#1A22E58A" />
+            <SolidColorBrush
+                x:Key="RailNavigationViewItemBackgroundSelectedPressed"
+                Opacity="0.14"
+                Color="{ThemeResource SystemAccentColor}" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Dark">
@@ -67,30 +73,36 @@
             <!--  pressed  -->
             <StaticResource x:Key="RailNavigationViewItemForegroundPressed" ResourceKey="TextFillColorSecondaryBrush" />
             <SolidColorBrush x:Key="RailNavigationViewItemBackgroundPressed" Color="#0CFFFFFF" />
-            <!--  selected (Web emerald glass pill)  -->
+            <!--  selected (SystemAccent glass pill)  -->
             <SolidColorBrush x:Key="RailNavigationViewItemForegroundSelected" Color="#FFFFFFFF" />
-            <LinearGradientBrush x:Key="RailNavigationViewItemBackgroundSelected" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Offset="0" Color="#2E22E58A" />
-                <GradientStop Offset="1" Color="#1422E58A" />
-            </LinearGradientBrush>
-            <SolidColorBrush x:Key="RailNavigationViewItemSelectedBorderBrush" Color="#B822E58A" />
+            <SolidColorBrush
+                x:Key="RailNavigationViewItemBackgroundSelected"
+                Opacity="0.18"
+                Color="{ThemeResource SystemAccentColorLight1}" />
+            <SolidColorBrush
+                x:Key="RailNavigationViewItemSelectedBorderBrush"
+                Opacity="0.72"
+                Color="{ThemeResource SystemAccentColorLight1}" />
             <SolidColorBrush x:Key="RailNavigationViewItemSelectedHighlightBrush" Color="#2EFFFFFF" />
             <media:AttachedCardShadow
                 x:Key="RailNavigationViewItemSelectedGlow"
                 BlurRadius="18"
                 CornerRadius="8"
+                Opacity="0.38"
                 Offset="0,0,0"
-                Opacity="0.42"
-                Color="#FF22E58A" />
+                Color="{ThemeResource SystemAccentColor}" />
             <!--  selected hover  -->
             <SolidColorBrush x:Key="RailNavigationViewItemForegroundSelectedPointerOver" Color="#FFFFFFFF" />
-            <LinearGradientBrush x:Key="RailNavigationViewItemBackgroundSelectedPointerOver" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Offset="0" Color="#3A22E58A" />
-                <GradientStop Offset="1" Color="#1C22E58A" />
-            </LinearGradientBrush>
+            <SolidColorBrush
+                x:Key="RailNavigationViewItemBackgroundSelectedPointerOver"
+                Opacity="0.25"
+                Color="{ThemeResource SystemAccentColorLight1}" />
             <!--  selected pressed  -->
             <SolidColorBrush x:Key="RailNavigationViewItemForegroundSelectedPressed" Color="#E6FFFFFF" />
-            <SolidColorBrush x:Key="RailNavigationViewItemBackgroundSelectedPressed" Color="#1A22E58A" />
+            <SolidColorBrush
+                x:Key="RailNavigationViewItemBackgroundSelectedPressed"
+                Opacity="0.14"
+                Color="{ThemeResource SystemAccentColor}" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Light">
@@ -109,30 +121,36 @@
             <!--  pressed  -->
             <StaticResource x:Key="RailNavigationViewItemForegroundPressed" ResourceKey="TextFillColorSecondaryBrush" />
             <SolidColorBrush x:Key="RailNavigationViewItemBackgroundPressed" Color="#1C000000" />
-            <!--  selected (frosted mint-white glass pill)  -->
-            <SolidColorBrush x:Key="RailNavigationViewItemForegroundSelected" Color="#FF065F46" />
-            <LinearGradientBrush x:Key="RailNavigationViewItemBackgroundSelected" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Offset="0" Color="#E6FFFFFF" />
-                <GradientStop Offset="1" Color="#D9ECFDF5" />
-            </LinearGradientBrush>
-            <SolidColorBrush x:Key="RailNavigationViewItemSelectedBorderBrush" Color="#9910B981" />
+            <!--  selected (SystemAccent glass pill)  -->
+            <SolidColorBrush x:Key="RailNavigationViewItemForegroundSelected" Color="{ThemeResource SystemAccentColorDark1}" />
+            <SolidColorBrush
+                x:Key="RailNavigationViewItemBackgroundSelected"
+                Opacity="0.12"
+                Color="{ThemeResource SystemAccentColor}" />
+            <SolidColorBrush
+                x:Key="RailNavigationViewItemSelectedBorderBrush"
+                Opacity="0.65"
+                Color="{ThemeResource SystemAccentColor}" />
             <SolidColorBrush x:Key="RailNavigationViewItemSelectedHighlightBrush" Color="#80FFFFFF" />
             <media:AttachedCardShadow
                 x:Key="RailNavigationViewItemSelectedGlow"
                 BlurRadius="14"
                 CornerRadius="8"
+                Opacity="0.20"
                 Offset="0,2,0"
-                Opacity="0.22"
-                Color="#FF10B981" />
+                Color="{ThemeResource SystemAccentColor}" />
             <!--  selected hover  -->
-            <SolidColorBrush x:Key="RailNavigationViewItemForegroundSelectedPointerOver" Color="#FF064E3B" />
-            <LinearGradientBrush x:Key="RailNavigationViewItemBackgroundSelectedPointerOver" StartPoint="0,0" EndPoint="0,1">
-                <GradientStop Offset="0" Color="#F2FFFFFF" />
-                <GradientStop Offset="1" Color="#E6D1FAE5" />
-            </LinearGradientBrush>
+            <SolidColorBrush x:Key="RailNavigationViewItemForegroundSelectedPointerOver" Color="{ThemeResource SystemAccentColorDark2}" />
+            <SolidColorBrush
+                x:Key="RailNavigationViewItemBackgroundSelectedPointerOver"
+                Opacity="0.18"
+                Color="{ThemeResource SystemAccentColor}" />
             <!--  selected pressed  -->
-            <SolidColorBrush x:Key="RailNavigationViewItemForegroundSelectedPressed" Color="#FF065F46" />
-            <SolidColorBrush x:Key="RailNavigationViewItemBackgroundSelectedPressed" Color="#CCD1FAE5" />
+            <SolidColorBrush x:Key="RailNavigationViewItemForegroundSelectedPressed" Color="{ThemeResource SystemAccentColorDark1}" />
+            <SolidColorBrush
+                x:Key="RailNavigationViewItemBackgroundSelectedPressed"
+                Opacity="0.10"
+                Color="{ThemeResource SystemAccentColor}" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="HighContrast">
@@ -160,8 +178,8 @@
                 x:Key="RailNavigationViewItemSelectedGlow"
                 BlurRadius="0"
                 CornerRadius="8"
-                Offset="0,0,0"
                 Opacity="0"
+                Offset="0,0,0"
                 Color="#00000000" />
             <!--  selected hover  -->
             <StaticResource x:Key="RailNavigationViewItemForegroundSelectedPointerOver" ResourceKey="SystemControlHighlightAltBaseHighBrush" />
@@ -816,7 +834,7 @@
                             <Border
                                 x:Name="SelectGlow"
                                 ui:Effects.Shadow="{ThemeResource RailNavigationViewItemSelectedGlow}"
-                                Background="#0122E58A"
+                                Background="#01FFFFFF"
                                 CornerRadius="{TemplateBinding CornerRadius}"
                                 IsHitTestVisible="False" />
                         </Grid>

@@ -144,6 +144,7 @@ namespace Haiyu.Controls.AnimatedTextBlock
             this.DefaultStyleKey = typeof(AnimatedTextBlock);
 
             this.Loaded += OnLoaded;
+            this.Unloaded += OnUnloaded;
             this.RegisterPropertyChangedCallback(AnimatedTextBlock.ForegroundProperty, ForegroundChangedCallback);
             this.RegisterPropertyChangedCallback(AnimatedTextBlock.FontFamilyProperty, FontFamilyChangedCallback);
             this.RegisterPropertyChangedCallback(AnimatedTextBlock.FontSizeProperty, FontSizeChangedCallback);
@@ -155,10 +156,17 @@ namespace Haiyu.Controls.AnimatedTextBlock
         }
         protected override void OnApplyTemplate()
         {
+            DetachAnimatedCanvas();
             base.OnApplyTemplate();
 
             _animatedCanvas = GetTemplateChild("AnimatedCanvas") as CanvasAnimatedControl;
+            this.SizeChanged -= OnSizeChanged;
             this.SizeChanged += OnSizeChanged;
+
+            if (_textFormat == null)
+            {
+                _textFormat = new CanvasTextFormat { TrimmingSign = CanvasTrimmingSign.Ellipsis };
+            }
 
             ApplyTextFormat();
             ApplyTextForeground();
@@ -176,6 +184,43 @@ namespace Haiyu.Controls.AnimatedTextBlock
             _newText = Text ?? string.Empty;
 
             SetRedrawState(AnimatedTextBlockRedrawState.TextChanged, false);
+        }
+
+        private void OnUnloaded(object sender, RoutedEventArgs e)
+        {
+            this.SizeChanged -= OnSizeChanged;
+            DetachAnimatedCanvas();
+            DisposeTextResources();
+        }
+
+        private void DetachAnimatedCanvas()
+        {
+            if (_animatedCanvas != null)
+            {
+                _animatedCanvas.CreateResources -= AnimatedCanvas_CreateResources;
+                _animatedCanvas.Update -= AnimatedCanvas_Update;
+                _animatedCanvas.Draw -= AnimatedCanvas_Draw;
+                _animatedCanvas.RemoveFromVisualTree();
+                _animatedCanvas = null;
+            }
+        }
+
+        private void DisposeTextResources()
+        {
+            _textBrush?.Dispose();
+            _textBrush = null;
+
+            if (!ReferenceEquals(_oldTextLayout, _newTextLayout))
+            {
+                _oldTextLayout?.Dispose();
+            }
+            _oldTextLayout = null;
+
+            _newTextLayout?.Dispose();
+            _newTextLayout = null;
+
+            _textFormat?.Dispose();
+            _textFormat = null;
         }
 
         private void OnSizeChanged(object sender, SizeChangedEventArgs e)
@@ -228,6 +273,7 @@ namespace Haiyu.Controls.AnimatedTextBlock
                     stops[i].Position = (float)gradientStop.Offset;
                 }
 
+                _textBrush?.Dispose();
                 _textBrush = new CanvasLinearGradientBrush(_animatedCanvas, stops);
             }
         }
@@ -250,8 +296,13 @@ namespace Haiyu.Controls.AnimatedTextBlock
                 }
                 else
                 {
+                    if (!ReferenceEquals(_oldTextLayout, _newTextLayout))
+                    {
+                        _oldTextLayout?.Dispose();
+                    }
                     _oldText = _newText;
                     _oldTextLayout = _newTextLayout;
+                    _newTextLayout = null;
 
                     GenerateNewTextLayout(sender);
 
@@ -299,7 +350,7 @@ namespace Haiyu.Controls.AnimatedTextBlock
 
             if (_textEffect == null)
             {
-                CanvasTextLayout ctl = new CanvasTextLayout(sender,
+                using CanvasTextLayout ctl = new CanvasTextLayout(sender,
                     _newText,
                     _textFormat,
                     (float)sender.Size.Width,
@@ -345,6 +396,7 @@ namespace Haiyu.Controls.AnimatedTextBlock
             if (Foreground is SolidColorBrush colorBrush)
             {
                 _textColor = colorBrush.Color;
+                _textBrush?.Dispose();
                 _textBrush = null;
             }
             else if (Foreground is LinearGradientBrush linearGradientBrush)
@@ -353,15 +405,17 @@ namespace Haiyu.Controls.AnimatedTextBlock
                 {
                     var stops = new CanvasGradientStop[linearGradientBrush.GradientStops.Count];
 
-                    foreach (var gradientStop in linearGradientBrush.GradientStops)
+                    for (int i = 0; i < linearGradientBrush.GradientStops.Count; i++)
                     {
-                        var stop = new CanvasGradientStop()
+                        var gradientStop = linearGradientBrush.GradientStops[i];
+                        stops[i] = new CanvasGradientStop()
                         {
                             Color = gradientStop.Color,
                             Position = (float)gradientStop.Offset
                         };
                     }
 
+                    _textBrush?.Dispose();
                     _textBrush = new CanvasLinearGradientBrush(_animatedCanvas, stops);
                 }
             }
@@ -370,6 +424,7 @@ namespace Haiyu.Controls.AnimatedTextBlock
                 if (Application.Current.Resources["TextFillColorPrimaryBrush"] is SolidColorBrush defaultForegroundBrush)
                 {
                     _textColor = defaultForegroundBrush.Color;
+                    _textBrush?.Dispose();
                     _textBrush = null;
                 }
             }
@@ -377,6 +432,10 @@ namespace Haiyu.Controls.AnimatedTextBlock
 
         private void GenerateOldTextLayout(ICanvasAnimatedControl resourceCreator)
         {
+            if (!ReferenceEquals(_oldTextLayout, _newTextLayout))
+            {
+                _oldTextLayout?.Dispose();
+            }
             _oldTextLayout = new CanvasTextLayout(resourceCreator, _oldText, _textFormat,
                 (float)(resourceCreator.Size.Width),
                 (float)(resourceCreator.Size.Height));
@@ -386,6 +445,10 @@ namespace Haiyu.Controls.AnimatedTextBlock
 
         private void GenerateNewTextLayout(ICanvasAnimatedControl resourceCreator)
         {
+            if (!ReferenceEquals(_newTextLayout, _oldTextLayout))
+            {
+                _newTextLayout?.Dispose();
+            }
             _newTextLayout = new CanvasTextLayout(resourceCreator, _newText, _textFormat,
                 (float)(resourceCreator.Size.Width),
                 (float)(resourceCreator.Size.Height));

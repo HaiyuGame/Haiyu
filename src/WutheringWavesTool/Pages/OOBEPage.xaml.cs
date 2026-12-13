@@ -3,11 +3,12 @@ namespace Haiyu.Pages;
 public sealed partial class OOBEPage : Page, IDisposable
 {
     private bool _disposed;
+    private IServiceScope? _vmScope;
 
     public OOBEPage()
     {
         InitializeComponent();
-        this.ViewModel = Instance.GetService<OOBEViewModel>()!;
+        (_vmScope, this.ViewModel) = Instance.CreateScopedService<OOBEViewModel>();
         this.ViewModel.NavigationService.RegisterView(this.frame);
     }
 
@@ -23,5 +24,8 @@ public sealed partial class OOBEPage : Page, IDisposable
         _disposed = true;
         ViewModel.NavigationService.UnRegisterView();
         Bindings.StopTracking();
+        ViewModel.Dispose();
+        _vmScope?.Dispose();
+        _vmScope = null;
     }
 }

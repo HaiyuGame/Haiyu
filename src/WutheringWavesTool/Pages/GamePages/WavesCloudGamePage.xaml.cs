@@ -3,16 +3,17 @@ using Haiyu.ViewModel.GameViewModels;
 
 namespace Haiyu.Pages.GamePages;
 
-public sealed partial class WavesCloudGamePage : Page,IPage
+public sealed partial class WavesCloudGamePage : Page, IPage
 {
+    private IServiceScope? _vmScope;
+
     public WavesCloudGamePage()
     {
         InitializeComponent();
-        this.ViewModel = Instance.GetService<WavesCloudGameViewModel>()!;
+        (_vmScope, this.ViewModel) = Instance.CreateScopedService<WavesCloudGameViewModel>();
     }
 
     public Type PageType => typeof(WavesCloudGamePage);
-
 
     protected override void OnNavigatedFrom(NavigationEventArgs e)
     {
@@ -24,6 +25,8 @@ public sealed partial class WavesCloudGamePage : Page,IPage
         finally
         {
             this.ViewModel = null;
+            _vmScope?.Dispose();
+            _vmScope = null;
             base.OnNavigatedFrom(e);
         }
     }

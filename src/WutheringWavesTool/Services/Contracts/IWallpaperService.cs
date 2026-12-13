@@ -22,4 +22,8 @@ public interface IWallpaperService
     void PauseVideo();
 
     void RestartVideo();
+
+    void SuspendForBackground(bool releaseStaticSurface);
+
+    void ResumeFromBackground();
 }

@@ -6,10 +6,12 @@ namespace Haiyu.Pages.GamePages;
 
 public sealed partial class WavesV2GamePage : Page, IPage
 {
+    private IServiceScope? _vmScope;
+
     public WavesV2GamePage()
     {
         InitializeComponent();
-        ViewModel = Instance.GetService<WavesV2GameContextViewModel>()!;
+        (_vmScope, ViewModel) = Instance.CreateScopedService<WavesV2GameContextViewModel>();
     }
 
     public WavesV2GameContextViewModel? ViewModel { get; set; }
@@ -210,14 +212,19 @@ public sealed partial class WavesV2GamePage : Page, IPage
     {
         try
         {
+            filpViewAutoPlay.IsPlay = false;
             _serverSelectorAnimation?.Stop();
             _serverPreviewLifetime.Cancel();
+            _serverPreviewLifetime.Dispose();
+            ServerPreviews.Clear();
             this.Bindings.StopTracking();
             this.ViewModel?.Dispose();
         }
         finally
         {
             this.ViewModel = null;
+            _vmScope?.Dispose();
+            _vmScope = null;
             base.OnNavigatedFrom(e);
         }
     }
