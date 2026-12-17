@@ -448,14 +448,14 @@ public sealed partial class ResourceExecutionTests
 
     private class Context : KuroGameContextBaseV2
     {
-        public Context() : base(new KuroGameApiConfig { ConfigUrl = "https://fixture.example/config", GameExeName = "game.bin" }, "fixture", "fixture", new Breaker(), new GrayExtension.GrayOpenService()) { }
-        public override bool IsBunle { get; internal set; }
-        public override bool SupportsPackageType { get; internal set; }
+        public Context(bool bundle = false, bool packages = false) : base(new KuroGameApiConfig { ConfigUrl = "https://fixture.example/config", GameExeName = "game.bin" }, "fixture", "fixture", new Breaker(), new GrayExtension.GrayOpenService()) { IsBunle = bundle; SupportsPackageType = packages; }
+        public override bool IsBunle { get; }
+        public override bool SupportsPackageType { get; }
         public override string GameContextNameKey => "fixture";
         public override GameType GameType => GameType.Punish;
         public override Type ContextType => GetType();
     }
-    private sealed class BundleContext : Context { public override bool IsBunle { get; internal set; } = true; }
+    private sealed class BundleContext() : Context(bundle: true);
     private sealed class Breaker : IIoCircuitBreaker { public bool TryAcquire() => true; public void Release() { } }
     private sealed class Service(HttpClient client) : IHttpClientService
     {
@@ -550,9 +550,9 @@ public sealed partial class ResourceExecutionTests
         private static HttpResponseMessage Json(string json) => new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
     }
 
-    private sealed class Fixture : IAsyncDisposable
+    private sealed class Fixture(bool packages) : IAsyncDisposable
     {
-        public Context Context { get; } = new();
+        public Context Context { get; } = new(bundle: packages, packages: packages);
         public Handler Handler { get; } = new();
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "haiyu-execution-" + Guid.NewGuid().ToString("N"));
         public string Game => Path.Combine(Root, "game");
@@ -560,13 +560,11 @@ public sealed partial class ResourceExecutionTests
         private HttpClient Client = null!;
         public static async Task<Fixture> Create(bool packages = false)
         {
-            var fixture = new Fixture();
+            var fixture = new Fixture(packages);
             if (packages)
             {
-                fixture.Context.IsBunle = true;
                 fixture.Context.Config.BunleConfigUrl = "https://fixture.example/config";
                 fixture.Context.Config.BunleDefaultBundleName = "HD";
-                fixture.Context.SupportsPackageType = true;
                 fixture.Context.Config.PackageStatePath = "bridge/state.json";
                 fixture.Handler.PackageProtocol = true;
             }

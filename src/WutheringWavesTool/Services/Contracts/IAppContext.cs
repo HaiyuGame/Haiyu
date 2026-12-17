@@ -21,6 +21,8 @@ public interface IAppContext<T>
     /// <returns></returns>
     public Task LauncherAsync(T app);
 
+    void Shutdown();
+
 
     Task UpdateAppAsync(bool isApply = false, CancellationToken token = default);
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using MiniExcelLib.Core.Attributes;
 using MiniExcelLibs;
 using MiniExcelLibs.Attributes;
 using MiniExcelLibs.OpenXml;

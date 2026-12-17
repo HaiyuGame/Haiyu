@@ -86,6 +86,6 @@ public sealed partial class UpdateAppViewModel : DialogViewModelBase
         info.Verb = "runas";
         info.UseShellExecute = true;
         Process.Start(info);
-        Environment.Exit(0);
+        Instance.Host.Services.GetRequiredService<WinUiApplicationHost>().RequestShutdown();
     }
 }

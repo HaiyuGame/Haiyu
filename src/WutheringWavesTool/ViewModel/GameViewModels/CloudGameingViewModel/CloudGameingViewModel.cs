@@ -316,8 +316,6 @@ public sealed partial class CloudGameingViewModel:ViewModelBase
                 EnableClipBoard = true,
                 MouseShortcut = (string?)null,
                 LockPoint = true,
-                // WebView2 needs the gameplay input layer; without it keyboard/mouse
-                // events never reach the remote stream after pointer lock / resize.
                 EnvType = "pc",
                 FillVideo = false,
                 EnableInitSpeed = true,
@@ -333,8 +331,6 @@ public sealed partial class CloudGameingViewModel:ViewModelBase
                 TargetHeight = Option.Quality.Height,
                 CodecType = Option.Quality.CodecType,
                 StreamStrategy = Option.Quality.StreamStrategy,
-                // Super-resolution / enhance path has crashed WebView2 browser process
-                // (D3D11VideoDecoder + msedge.dll 0x80000003). Keep it off in host bridge.
                 EnableImageEnhancement = false,
                 Dpi = Option.StreamDpi,
             }, CloudGameContext.Default.BridgeConfig

@@ -257,7 +257,8 @@
                 Command="{x:Bind ViewModel.OpenXboxMouseCommand}"
                 Header="Xbox 手柄模拟"
                 IsClickEnabled="True"
-                Style="{ThemeResource HaiyuSettingsCardStyle}" />
+                Style="{ThemeResource HaiyuSettingsCardStyle}"
+                Visibility="Collapsed" />
             <Grid Margin="0,15,0,0" VerticalAlignment="Center">
                 <TextBlock
                     VerticalAlignment="Center"

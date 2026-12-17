@@ -22,13 +22,17 @@ public partial class App : ClientApplication
 
     private const int PROCESS_PER_MONITOR_DPI_AWARE = 2;
     private AppInstance mainInstance;
+    private readonly WinUiApplicationHost _applicationHost;
+    private IScreenCaptureService? _screenCaptureService;
+    private bool _launchStarted;
 
     public static string AppVersion => "1.5.1";
 
     public AppSettings AppSettings { get; private set; }
 
-    public App()
+    public App(WinUiApplicationHost applicationHost)
     {
+        _applicationHost = applicationHost;
         this.InitializeComponent();
         this.DispatcherShutdownMode = DispatcherShutdownMode.OnExplicitShutdown;
         mainInstance = Microsoft.Windows.AppLifecycle.AppInstance.FindOrRegisterForKey(
@@ -98,21 +102,27 @@ public partial class App : ClientApplication
         }
     }
 
-    protected override async void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
+    protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
-        var mainInstance = Microsoft.Windows.AppLifecycle.AppInstance.FindOrRegisterForKey(
-            "Haiyu_Main"
-        );
+        _applicationHost.Initialize(LaunchAsync);
+    }
+
+    internal async Task<bool> RedirectToMainInstanceAsync()
+    {
         if (!mainInstance.IsCurrent)
         {
             var activatedEventArgs = Microsoft
                 .Windows.AppLifecycle.AppInstance.GetCurrent()
                 .GetActivatedEventArgs();
             await mainInstance.RedirectActivationToAsync(activatedEventArgs);
-            Process.GetCurrentProcess().Kill();
-            return;
+            return true;
         }
-        await Instance.InitServiceAsync();
+        return false;
+    }
+
+    private async Task LaunchAsync()
+    {
+        _launchStarted = true;
         this.AppSettings = Instance.Host.Services.GetRequiredService<AppSettings>();
         this.UnhandledException += App_UnhandledException;
         CreateFolder();
@@ -127,7 +137,34 @@ public partial class App : ClientApplication
         await LanguageService.InitAsync();
         await Instance.Host.Services.GetRequiredService<IAppContext<App>>().LauncherAsync(this);
         await SetTheme();
-        Instance.Host.Services.GetService<IScreenCaptureService>()!.Register();
+        _screenCaptureService = Instance.Host.Services.GetRequiredService<IScreenCaptureService>();
+        _screenCaptureService.Register();
+    }
+
+    internal async Task ShutdownAsync()
+    {
+        mainInstance.Activated -= MainInstance_Activated;
+        this.UnhandledException -= App_UnhandledException;
+        if (!_launchStarted)
+            return;
+        try
+        {
+            if (_screenCaptureService is IDisposable disposable)
+                disposable.Dispose();
+            else
+                _screenCaptureService?.Unregister();
+        }
+        finally
+        {
+            try
+            {
+                await Instance.Host.Services.GetRequiredService<IWindowManager>().CloseAllWindowsAsync();
+            }
+            finally
+            {
+                Instance.Host.Services.GetRequiredService<IAppContext<App>>().Shutdown();
+            }
+        }
     }
 
     private async Task SetTheme()

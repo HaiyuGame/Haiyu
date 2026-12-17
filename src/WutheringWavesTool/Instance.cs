@@ -41,15 +41,15 @@ public static class Instance
 {
     public static IHost Host { get; private set; }
 
-    public static async Task InitServiceAsync()
+    public static IHost CreateHost(string[] args)
     {
         EnsureMemoryPackFormatters();
         Host = Microsoft
-            .Extensions.Hosting.Host.CreateDefaultBuilder()
+            .Extensions.Hosting.Host.CreateDefaultBuilder(args)
             .RegisterCache()
             .AppBuilder()
             .Build();
-        _ = Task.Run(async () => await Host.StartAsync());
+        return Host;
     }
 
     static void EnsureMemoryPackFormatters()
@@ -113,6 +113,9 @@ public static class InstanceBuilderExtensions
         builder.ConfigureServices(
             (Service) =>
             {
+                Service.AddSingleton<WinUiApplicationHost>();
+                // Resolve App only inside Application.Start on the STA thread.
+                Service.AddSingleton<App>();
                 #region View and ViewModel
                 Service
                     .AddSingleton<SortingWorkspace>()

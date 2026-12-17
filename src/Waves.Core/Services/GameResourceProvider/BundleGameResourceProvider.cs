@@ -467,31 +467,27 @@ public sealed partial class BundleGameResourceProvider : IGameResourceProvider
     public async Task<ObservableCollection<BunleResourceSize>> GetBunlesAsync()
     {
         var result = new ObservableCollection<BunleResourceSize>();
-        Dictionary<string, Tuple<BundleResourcePack, GameLauncherBundle>> dictValue = [];
-        var c = await ReadConfigAsync();
-        var packs = c.ResourcePacks;
-        var common = c.ResourcePacks["common"];
-        foreach (var item in c.Bundles)
+        var source = await ReadConfigAsync();
+        foreach (var (name, _) in source.Bundles)
         {
-            if (packs.TryGetValue(item.Key.ToLower(), out var resource))
-            {
-                dictValue.Add(item.Key, new(resource, item.Value));
-            }
-        }
-        foreach (var item in dictValue)
-        {
-            var install = await this.LocalConfig.GetConfigAsync(
-                $"BunlePackVersion_{item.Key.ToUpper()}"
-            );
+            var bundle = SelectBundle(source.Bundles, source.ResourcePacks, name);
+            var packNames = bundle.ResourcePacks.Distinct(StringComparer.Ordinal).ToArray();
+            // 战双只有 default 包，不保证存在 common 或第二个资源包。
+            var displayPack = packNames.FirstOrDefault(pack =>
+                string.Equals(pack, name, StringComparison.OrdinalIgnoreCase)) ?? packNames[^1];
+            var installedVersion = packNames.Length == 1 && !SupportsPackageType
+                ? (await ReadVersionsAsync(packNames))[displayPack]
+                : await LocalConfig.GetConfigAsync(
+                    GameLocalSettingName.GetBunlePackVersionKey(displayPack)
+                );
             result.Add(
-                new BunleResourceSize(item.Value.Item1.Size + common.Size)
+                new BunleResourceSize(packNames.Sum(pack => source.ResourcePacks[pack].Size))
                 {
-                    BunleName = item.Key,
-                    GPUS = [.. item.Value.Item2.Config.RecommendGpu],
-                    ResourceCommand =
-                        item.Value.Item2.ResourcePacks[1] ?? item.Value.Item2.ResourcePacks[0],
-                    Version = item.Value.Item1.Version,
-                    Install = !string.IsNullOrWhiteSpace(install),
+                    BunleName = name,
+                    GPUS = [.. bundle.Config.RecommendGpu],
+                    ResourceCommand = displayPack,
+                    Version = source.ResourcePacks[displayPack].Version,
+                    Install = !string.IsNullOrWhiteSpace(installedVersion),
                 }
             );
         }

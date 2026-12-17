@@ -5,9 +5,11 @@ using WinUIEx.Messaging;
 
 namespace Haiyu.Services;
 
-public class ScreenCaptureService : IScreenCaptureService
+public class ScreenCaptureService : IScreenCaptureService, IDisposable
 {
     private WinUIEx.Messaging.WindowMessageMonitor? _monitor;
+    private readonly nint _windowHandle;
+    private bool _hotKeyRegistered;
 
     private const int HOTKEY_ID = 141;
     public IAppContext<App> AppContext { get; }
@@ -17,6 +19,7 @@ public class ScreenCaptureService : IScreenCaptureService
     {
         AppContext = appContext;
         AppSettings = appSettings;
+        _windowHandle = AppContext.WindowManager.Shell.GetWindow().GetWindowHandle();
         _monitor = new WinUIEx.Messaging.WindowMessageMonitor(
             AppContext.WindowManager.Shell.GetWindow()
         );
@@ -49,11 +52,12 @@ public class ScreenCaptureService : IScreenCaptureService
             return (false, LanguageService.GetStringByText("热键失效！"));
         }
         bool success = Haiyu.Plugin.Extensions.NativeMethods.RegisterHotKey(
-            AppContext.WindowManager.Shell.GetWindow().GetWindowHandle(),
+            _windowHandle,
             HOTKEY_ID,
             modifier.Value,
             key.Value
         );
+        _hotKeyRegistered = success;
         return (
             false,
             LanguageService.FormatByText(LanguageService.GetStringByText("快捷键注册"))
@@ -97,9 +101,23 @@ public class ScreenCaptureService : IScreenCaptureService
 
     public void Unregister()
     {
+        if (!_hotKeyRegistered)
+            return;
         Haiyu.Plugin.Extensions.NativeMethods.UnregisterHotKey(
-            AppContext.WindowManager.Shell.GetWindow().GetWindowHandle(),
+            _windowHandle,
             HOTKEY_ID
         );
+        _hotKeyRegistered = false;
+    }
+
+    public void Dispose()
+    {
+        Unregister();
+        if (_monitor is not null)
+        {
+            _monitor.WindowMessageReceived -= Monitor_WindowMessageReceived;
+            _monitor.Dispose();
+            _monitor = null;
+        }
     }
 }

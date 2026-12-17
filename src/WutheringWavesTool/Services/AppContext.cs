@@ -146,8 +146,27 @@ public class AppContext<T> : IAppContext<T>
     IRelayCommand ExitWindowCommand =>
         new RelayCommand(() =>
         {
-            Process.GetCurrentProcess().Kill();
+            Instance.Host.Services.GetRequiredService<WinUiApplicationHost>().RequestShutdown();
         });
+
+    public void Shutdown()
+    {
+        if (NotifyIcon is null)
+            return;
+
+        var trayWindow = NotifyIcon.Window;
+        try
+        {
+            NotifyIcon.ContextMenu = null;
+            NotifyIcon.Dispose();
+        }
+        finally
+        {
+            NotifyIcon = null!;
+            trayWindow?.Close();
+            App = null!;
+        }
+    }
 
     private async Task InitGameCoreAsync()
     {

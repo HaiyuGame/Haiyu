@@ -219,7 +219,7 @@ public sealed partial class ShellViewModel : ViewModelBase
         var close = await AppSettings.GetCloseWindowAsync();
         if (close == "True")
         {
-            Environment.Exit(0);
+            Instance.Host.Services.GetRequiredService<WinUiApplicationHost>().RequestShutdown();
         }
         else if (close == "False")
         {
@@ -230,7 +230,7 @@ public sealed partial class ShellViewModel : ViewModelBase
             var result = await AppContext.WindowManager.Shell.DialogManager.ShowCloseWindowResult();
             if (result.IsExit)
             {
-                Environment.Exit(0);
+                Instance.Host.Services.GetRequiredService<WinUiApplicationHost>().RequestShutdown();
             }
             else
             {
@@ -248,7 +248,7 @@ public sealed partial class ShellViewModel : ViewModelBase
     [RelayCommand]
     void ExitWindow()
     {
-        Environment.Exit(0);
+        Instance.Host.Services.GetRequiredService<WinUiApplicationHost>().RequestShutdown();
     }
 
     [RelayCommand]
