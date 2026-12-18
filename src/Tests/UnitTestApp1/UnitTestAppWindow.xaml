@@ -6,7 +6,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:local="using:UnitTestApp1"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-    xmlns:ui="using:Haiyu.Controls.Controls"
+    xmlns:ui="using:Haiyu.Controls"
     Title="UnitTestApp1"
     mc:Ignorable="d">
 

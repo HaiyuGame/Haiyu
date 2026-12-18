@@ -39,18 +39,18 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="DevWinUI" Version="10.9.1" />
-    <PackageReference Include="Microsoft.Build.Tasks.Git" Version="10.0.403">
+    <PackageReference Include="DevWinUI" Version="11.2.0" />
+    <PackageReference Include="Microsoft.Build.Tasks.Git" Version="11.0.101">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.2957" />
-	  <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.6.5" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+	  <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.2" />
 	  <PackageReference Include="Microsoft.Xaml.Behaviors.WinUI.Managed" Version="3.0.1" />
     <PackageReference Include="NPOI" Version="2.8.1" />
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="3.53.3" />
-    <PackageReference Include="Syncfusion.Grid.WinUI" Version="35.1.43" />
-    <PackageReference Include="System.Security.Cryptography.Xml" Version="11.0.0" />
+    <PackageReference Include="Syncfusion.Grid.WinUI" Version="35.2.17" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="11.0.1" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\LanguageEditer.Model\LanguageEditer.Model.csproj" />

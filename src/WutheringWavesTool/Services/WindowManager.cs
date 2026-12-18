@@ -108,9 +108,12 @@ public sealed class WindowManager : IWindowManager
 
         var window = context.GetWindow();
 
+        List<Exception> errors = new();
+        try { DetachShellBackgroundLifecycle(); }
+        catch (Exception ex) { errors.Add(ex); }
+
         try
         {
-            DetachShellBackgroundLifecycle();
             // Tear down the managed/XAML graph while the Window and its dispatcher
             // are still valid. Disposing the scope from Closed runs too late for
             // controls that detach XAML events or compiled bindings in Dispose().
@@ -119,19 +122,57 @@ public sealed class WindowManager : IWindowManager
                 disposableContent.Dispose();
             }
 
-            window.Content = null;
-            context.Dispose();
-            _windowContext.Remove(IWindowManager.ShellKey);
-            window.Close();
         }
-        catch
+        catch (Exception ex) { errors.Add(ex); }
+        try { window.Content = null; }
+        catch (Exception ex) { errors.Add(ex); }
+        try { context.Dispose(); }
+        catch (Exception ex) { errors.Add(ex); }
+        finally
         {
             _windowContext.Remove(IWindowManager.ShellKey);
-            context.Dispose();
-            throw;
         }
+        try { window.Close(); }
+        catch (Exception ex) { errors.Add(ex); }
+
+        if (errors.Count > 0)
+            throw new AggregateException("Shell shutdown failed.", errors);
 
         return Task.CompletedTask;
+    }
+
+    public async Task CloseAllWindowsAsync()
+    {
+        List<Exception> errors = new();
+        // Closed handlers remove entries and dispose their scopes. Enumerate a snapshot.
+        foreach (var context in _windowContext.Values.ToArray())
+        {
+            if (context.Key == IWindowManager.ShellKey)
+                continue;
+
+            try
+            {
+                context.Close();
+            }
+            catch (Exception ex)
+            {
+                errors.Add(ex);
+            }
+            finally
+            {
+                if (_windowContext.Remove(context.Key))
+                {
+                    try { context.Dispose(); }
+                    catch (Exception ex) { errors.Add(ex); }
+                }
+            }
+        }
+
+        try { await RemoveShellWindowAsync(); }
+        catch (Exception ex) { errors.Add(ex); }
+
+        if (errors.Count > 0)
+            throw new AggregateException("Window shutdown failed.", errors);
     }
 
     private void AttachShellBackgroundLifecycle(WindowEx winEx)

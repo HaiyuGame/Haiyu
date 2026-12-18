@@ -24,6 +24,8 @@ public interface IWindowManager
 
     public Task RemoveShellWindowAsync();
 
+    Task CloseAllWindowsAsync();
+
     public bool IsWindowShow(string key);
 
     /// <summary>

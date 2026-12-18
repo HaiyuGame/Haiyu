@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text;
 
@@ -348,15 +348,15 @@ partial class CloudGameingViewModel
         }
         if(this.Window.AppWindow.Presenter.Kind == AppWindowPresenterKind.Overlapped)
         {
-            this.Window.SetWindowPresenter(AppWindowPresenterKind.FullScreen);
             this.Window.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Collapsed;
             this.TitleBarVisiblity = Visibility.Collapsed;
+            this.Window.SetWindowPresenter(AppWindowPresenterKind.FullScreen);
         }
         else
         {
-            this.Window.SetWindowPresenter(AppWindowPresenterKind.Overlapped);
             this.Window.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
             this.TitleBarVisiblity = Visibility.Visible;
+            this.Window.SetWindowPresenter(AppWindowPresenterKind.Overlapped);
         }
         await SyncBridgeResolutionAsync();
     }

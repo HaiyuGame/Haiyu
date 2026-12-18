@@ -135,80 +135,132 @@ namespace Waves.Core.Models.CoreApi
         /// 战双官服
         /// </summary>
         public static KuroGameApiConfig MainBGRConfig =>
-            new KuroGameApiConfig()
-            {
-                AppId = "10012",
-                GameID = "G148",
-                AppKey = "RnIUKs3r59Csliu3N0rl5uRWWBOFDaJL",
-                GameIdentity = "Haru",
-                GameExeName = "PGR.exe",
-                PKGId= "A1393",
-                ConfigUrl =
-                    "https://prod-cn-alicdn-gamestarter.kurogame.com/launcher/game/G148/10012_RnIUKs3r59Csliu3N0rl5uRWWBOFDaJL/index.json",
-                LauncherConfigUrl =
-                    "https://prod-volcdn-gamestarter.kurogame.xyz/launcher/launcher/10012_RnIUKs3r59Csliu3N0rl5uRWWBOFDaJL/G148/index.json",
-                Language = "zh-Hans",
-            };
+            WithPunishBundle(
+                new KuroGameApiConfig()
+                {
+                    AppId = "10012",
+                    GameID = "G148",
+                    AppKey = "RnIUKs3r59Csliu3N0rl5uRWWBOFDaJL",
+                    GameIdentity = "Haru",
+                    GameExeName = "PGR.exe",
+                    PKGId= "A1393",
+                    ConfigUrl =
+                        "https://prod-cn-alicdn-gamestarter.kurogame.com/launcher/game/G148/10012_RnIUKs3r59Csliu3N0rl5uRWWBOFDaJL/index.json",
+                    LauncherConfigUrl =
+                        "https://prod-volcdn-gamestarter.kurogame.xyz/launcher/launcher/10012_RnIUKs3r59Csliu3N0rl5uRWWBOFDaJL/G148/index.json",
+                    Language = "zh-Hans",
+                },
+                "10003",
+                "oLNgHF1CESo51DGHN2odtp40e3oI1HfZ",
+                "official",
+                "prod-cn-alicdn-gamestarter.kurogame.com",
+                "prod-volcdn-gamestarter.kurogame.xyz"
+            );
 
         /// <summary>
         /// 战双B服
         /// </summary>
         public static KuroGameApiConfig BiliBiliBGRConfig =>
-            new KuroGameApiConfig()
-            {
-                AppId = "10011",
-                GameID = "G148",
-                AppKey = "qYQv6TyyyhCKD3ox3gssyolNPwMoCPZt",
-                GameIdentity = "Haru",
-                GameExeName = "PGR.exe",
-                PKGId= "A1508",
-                ConfigUrl =
-                    "https://prod-cn-alicdn-gamestarter.kurogame.com/launcher/game/G148/10011_qYQv6TyyyhCKD3ox3gssyolNPwMoCPZt/index.json",
-                LauncherConfigUrl =
-                    "https://prod-cn-alicdn-gamestarter.kurogame.com/launcher/launcher/10011_qYQv6TyyyhCKD3ox3gssyolNPwMoCPZt/G148/index.json",
-                Language = "zh-Hans",
-            };
+            WithPunishBundle(
+                new KuroGameApiConfig()
+                {
+                    AppId = "10011",
+                    GameID = "G148",
+                    AppKey = "qYQv6TyyyhCKD3ox3gssyolNPwMoCPZt",
+                    GameIdentity = "Haru",
+                    GameExeName = "PGR.exe",
+                    PKGId= "A1508",
+                    ConfigUrl =
+                        "https://prod-cn-alicdn-gamestarter.kurogame.com/launcher/game/G148/10011_qYQv6TyyyhCKD3ox3gssyolNPwMoCPZt/index.json",
+                    LauncherConfigUrl =
+                        "https://prod-cn-alicdn-gamestarter.kurogame.com/launcher/launcher/10011_qYQv6TyyyhCKD3ox3gssyolNPwMoCPZt/G148/index.json",
+                    Language = "zh-Hans",
+                },
+                "10011",
+                "q7Lm2Xv9Pz4RaK8tNy5BcH3WsF6EjD0G",
+                "bilibili",
+                "prod-cn-alicdn-gamestarter.kurogame.com",
+                "prod-volcdn-gamestarter.kurogame.xyz"
+            );
 
         /// <summary>
         /// 战双国际服
         /// </summary>
         public static KuroGameApiConfig GlobalBGRConfig =>
-            new KuroGameApiConfig()
-            {
-                AppId = "50015",
-                GameID = "G143",
-                AppKey = "LWdk9D2Ep9mpJmqBZZkcPBU2YNraEWBQ",
-                GameIdentity = "Haru",
-                GameExeName = "PGR.exe",
-                PKGId= "A1728",
-                ConfigUrl =
-                    "https://prod-alicdn-gamestarter.kurogame.com/launcher/game/G143/50015_LWdk9D2Ep9mpJmqBZZkcPBU2YNraEWBQ/index.json",
-                LauncherConfigUrl =
-                    "https://prod-alicdn-gamestarter.kurogame.com/launcher/launcher/50015_LWdk9D2Ep9mpJmqBZZkcPBU2YNraEWBQ/G143/index.json",
-                Language = "en",
-            };
+            WithPunishBundle(
+                new KuroGameApiConfig()
+                {
+                    AppId = "50015",
+                    GameID = "G143",
+                    AppKey = "LWdk9D2Ep9mpJmqBZZkcPBU2YNraEWBQ",
+                    GameIdentity = "Haru",
+                    GameExeName = "PGR.exe",
+                    PKGId= "A1728",
+                    ConfigUrl =
+                        "https://prod-alicdn-gamestarter.kurogame.com/launcher/game/G143/50015_LWdk9D2Ep9mpJmqBZZkcPBU2YNraEWBQ/index.json",
+                    LauncherConfigUrl =
+                        "https://prod-alicdn-gamestarter.kurogame.com/launcher/launcher/50015_LWdk9D2Ep9mpJmqBZZkcPBU2YNraEWBQ/G143/index.json",
+                    Language = "en",
+                },
+                "50004",
+                "P7xcUZnEr1AXIGON25E6KjpOgTlVrg6e",
+                "en",
+                "prod-alicdn-gamestarter.kurogame.com",
+                "prod-volcdn-gamestarter.kurogame.net"
+            );
 
         /// <summary>
         /// 战双台服
         /// </summary>
         public static KuroGameApiConfig TWBGRConfig
-            => new KuroGameApiConfig()
-            {
-                AppId = "50016",
-                GameID = "G279",
-                AppKey = "i2n5NLmdCAmOGP3J1tJOlWKNSMQuyWL7",
-                GameIdentity = "Haru",
-                GameExeName = "PGR.exe",
-                PKGId= "A1760",
-                ConfigUrl =
-                    "https://prod-alicdn-gamestarter.kurogame.com/launcher/game/G279/50016_i2n5NLmdCAmOGP3J1tJOlWKNSMQuyWL7/index.json",
-                LauncherConfigUrl =
-                    "https://prod-alicdn-gamestarter.kurogame.com/launcher/launcher/50016_i2n5NLmdCAmOGP3J1tJOlWKNSMQuyWL7/G279/index.json",
-                Language = "zh-Hant",
-            };
+            => WithPunishBundle(
+                new KuroGameApiConfig()
+                {
+                    AppId = "50016",
+                    GameID = "G279",
+                    AppKey = "i2n5NLmdCAmOGP3J1tJOlWKNSMQuyWL7",
+                    GameIdentity = "Haru",
+                    GameExeName = "PGR.exe",
+                    PKGId= "A1760",
+                    ConfigUrl =
+                        "https://prod-alicdn-gamestarter.kurogame.com/launcher/game/G279/50016_i2n5NLmdCAmOGP3J1tJOlWKNSMQuyWL7/index.json",
+                    LauncherConfigUrl =
+                        "https://prod-alicdn-gamestarter.kurogame.com/launcher/launcher/50016_i2n5NLmdCAmOGP3J1tJOlWKNSMQuyWL7/G279/index.json",
+                    Language = "zh-Hant",
+                },
+                "50004",
+                "P7xcUZnEr1AXIGON25E6KjpOgTlVrg6e",
+                "tw",
+                "prod-alicdn-gamestarter.kurogame.com",
+                "prod-volcdn-gamestarter.kurogame.net"
+            );
 
         #endregion
 
+
+        private static KuroGameApiConfig WithPunishBundle(
+            KuroGameApiConfig config,
+            string launcherAppId,
+            string appKey,
+            string serverCode,
+            string primaryHost,
+            string backupHost
+        )
+        {
+            var app = $"{launcherAppId}_{appKey}";
+            var manifest = $"/launcher/game/{app}/{config.GameID}/{serverCode}/index.json";
+            var launcher = $"/launcher/app/{app}/index.json";
+            config.BunleAppKey = appKey;
+            config.BunleServerCode = serverCode;
+            config.BunleDefaultBundleName = "default";
+            config.BunleConfigUrl = $"https://{primaryHost}{manifest}";
+            config.BunleBackUpConfigUrl = $"https://{backupHost}{manifest}";
+            config.BunleLauncherAppId = launcherAppId;
+            config.BunleLauncherAppKey = appKey;
+            config.BunleLauncherConfigUrl = $"https://{primaryHost}{launcher}";
+            config.BunleLauncherBackUpConfigUrl = $"https://{backupHost}{launcher}";
+            return config;
+        }
 
         public CoreType ApiType => CoreType.Kuro;
     }

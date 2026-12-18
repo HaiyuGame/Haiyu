@@ -16,6 +16,6 @@ public class PunishMainGameContextV2 : KuroGameContextBaseV2
 
     public override Type ContextType => typeof(PunishMainGameContextV2);
     public override GameType GameType => GameType.Punish;
-    public override bool IsBunle => false;
+    public override bool IsBunle => true;
     public override bool SupportsPackageType => false;
 }

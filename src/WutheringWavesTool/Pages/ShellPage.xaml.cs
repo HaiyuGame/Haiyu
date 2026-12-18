@@ -39,12 +39,13 @@ public sealed partial class ShellPage : Page, IDisposable
         {
             To0.Start();
             this.titlebar.UpDate();
+            mediaControl.SetNavigationPaused(false);
         }
         else
         {
             To8.Start();
             this.titlebar.UpDate();
-            this.ViewModel.WallpaperService.PauseVideo();
+            mediaControl.SetNavigationPaused(true);
         }
         ViewModel.SetSelectItem(e.SourcePageType);
         this.ViewModel.WindowManager.Shell.NavigationService.ClearHistory();

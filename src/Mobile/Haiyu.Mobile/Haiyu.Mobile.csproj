@@ -95,20 +95,20 @@
 	
 	<ItemGroup>
 
-		<PackageReference Include="CommunityToolkit.Maui" Version="15.0.0" />
+		<PackageReference Include="CommunityToolkit.Maui" Version="18.0.0" />
 
 		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
 
-		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.0" />
+		<PackageReference Include="Microsoft.Maui.Controls" Version="11.0.20" />
 
 
-		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />
+		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
 
 
-		<PackageReference Include="Plugin.Maui.BottomSheet" Version="10.0.7" />
+		<PackageReference Include="Plugin.Maui.BottomSheet" Version="11.0.0" />
 
 
-		<PackageReference Include="ZXing.Net.Maui.Controls" Version="0.10.3" />
+		<PackageReference Include="ZXing.Net.Maui.Controls" Version="0.10.4" />
 
 	</ItemGroup>
 

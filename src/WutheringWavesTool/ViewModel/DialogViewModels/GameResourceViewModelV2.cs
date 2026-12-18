@@ -1,4 +1,3 @@
-
 using Haiyu.Common.Contracts;
 
 namespace Haiyu.ViewModel.DialogViewModels;
@@ -71,15 +70,16 @@ public sealed partial class GameResourceViewModelV2 : DialogViewModelBase
             }
             foreach (var item in files)
             {
-                gameSize += new FileInfo(item).Length;
+                if (File.Exists(item))
+                    gameSize += new FileInfo(item).Length;
             }
-
             if (Directory.Exists(prodFolder))
             {
                 var files = Directory.GetFiles(prodFolder, "*.*", SearchOption.AllDirectories);
                 foreach (var item in files)
                 {
-                    prodSize += new FileInfo(item).Length;
+                    if (File.Exists(item))
+                        prodSize += new FileInfo(item).Length;
                 }
             }
         });

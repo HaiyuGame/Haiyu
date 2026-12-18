@@ -53,10 +53,14 @@
                             Margin="0,10,0,0"
                             Description="{x:Bind AuthDeviceNo}"
                             Header="{x:Bind DeviceName}"
-                            ItemsSource="{x:Bind DeviceRoles}">
+                            ItemsSource="{x:Bind DeviceRoles}"
+                            Style="{ThemeResource HaiyuSettingsExpanderStyle}">
                             <wui:SettingsExpander.ItemTemplate>
                                 <DataTemplate x:DataType="qrModel:DeviceRole">
-                                    <wui:SettingsCard Header="{x:Bind Puid}" IsClickEnabled="False">
+                                    <wui:SettingsCard
+                                        Header="{x:Bind Puid}"
+                                        IsClickEnabled="False"
+                                        Style="{ThemeResource HaiyuSettingsCardStyle}">
                                         <wui:SettingsCard.Description>
                                             <TextBlock>
                                                 <Run Text="{x:Bind helper:LanguageService.GetString('Display_AutoLogin')}" />

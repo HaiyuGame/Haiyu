@@ -9,7 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="ZstdNet" Version="1.5.7" />
+    <PackageReference Include="ZstdNet" Version="1.6.0" />
   </ItemGroup>
 
   <ItemGroup>
