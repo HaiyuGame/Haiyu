@@ -29,6 +29,8 @@ public partial class ApplicationBackgroundControl : Control, IPointerTrackingLis
     private MediaSource? activeMediaSource;
     private bool isLoaded;
     private bool isPaused;
+    private bool isNavigationPaused;
+    private bool IsPlaybackPaused => isPaused || isNavigationPaused || isSuspendedForBackground;
     private bool isSuspendedForBackground;
     private bool isStaticSurfaceReleased;
     private bool suppressSourceUpdate;
@@ -74,6 +76,11 @@ public partial class ApplicationBackgroundControl : Control, IPointerTrackingLis
         rootGrid = GetTemplateChild("RootGrid") as Grid;
         parallaxStage = GetTemplateChild("ParallaxStage") as Grid;
         particleOverlay = GetTemplateChild("ParticleOverlay") as AmbientParticleOverlay;
+        SyncParticlePause();
+        if (isSuspendedForBackground && isStaticSurfaceReleased)
+        {
+            particleOverlay?.SuspendResources();
+        }
         ImageControl = GetTemplateChild("ImageControl") as ImageEx;
         MediaControl = GetTemplateChild("MediaControl") as MediaPlayerPresenter;
 
@@ -316,7 +323,7 @@ public partial class ApplicationBackgroundControl : Control, IPointerTrackingLis
                 return;
             }
 
-            if (isSuspendedForBackground)
+            if (IsPlaybackPaused)
             {
                 ReleaseMediaPlayer();
                 if (!isStaticSurfaceReleased && !string.IsNullOrWhiteSpace(ImageSource))
@@ -368,7 +375,7 @@ public partial class ApplicationBackgroundControl : Control, IPointerTrackingLis
     {
         if (activeMediaSource is not null && MediaBackground == sourcePath)
         {
-            if (!isPaused && !isSuspendedForBackground && mediaPlayer!.PlaybackSession.PlaybackState != MediaPlaybackState.Playing)
+            if (!IsPlaybackPaused && mediaPlayer!.PlaybackSession.PlaybackState != MediaPlaybackState.Playing)
             {
                 mediaPlayer.Play();
             }
@@ -382,7 +389,7 @@ public partial class ApplicationBackgroundControl : Control, IPointerTrackingLis
         mediaPlayer!.Source = newSource;
         previousSource?.Dispose();
 
-        if (isPaused || isSuspendedForBackground)
+        if (IsPlaybackPaused)
         {
             mediaPlayer.Pause();
         }
@@ -397,7 +404,7 @@ public partial class ApplicationBackgroundControl : Control, IPointerTrackingLis
                 return;
             }
 
-            if (isPaused || isSuspendedForBackground)
+            if (IsPlaybackPaused)
             {
                 ReleaseMediaPlayer();
                 if (!isStaticSurfaceReleased)
@@ -535,26 +542,46 @@ public partial class ApplicationBackgroundControl : Control, IPointerTrackingLis
         // A paused MediaPlayer keeps its decoder and frame surfaces alive. Background
         // playback can remain paused for the entire lifetime of a game, so release it.
         ReleaseMediaPlayer();
-        if (particleOverlay is not null)
-        {
-            particleOverlay.IsPaused = true;
-        }
+        SyncParticlePause();
     }
 
     public void Play()
     {
         isPaused = false;
-        if (isSuspendedForBackground)
+        ResumePlaybackIfAllowed();
+    }
+
+    public void SetNavigationPaused(bool paused)
+    {
+        if (isNavigationPaused == paused)
         {
             return;
         }
 
+        isNavigationPaused = paused;
+        if (paused)
+        {
+            ReleaseMediaPlayer();
+            SyncParticlePause();
+        }
+        else
+        {
+            ResumePlaybackIfAllowed();
+        }
+    }
+
+    private void SyncParticlePause()
+    {
         if (particleOverlay is not null)
         {
-            particleOverlay.IsPaused = false;
+            particleOverlay.IsPaused = IsPlaybackPaused;
         }
+    }
 
-        if (!isLoaded || ShowType != WallpaperShowType.Video)
+    private void ResumePlaybackIfAllowed()
+    {
+        SyncParticlePause();
+        if (IsPlaybackPaused || !isLoaded || ShowType != WallpaperShowType.Video)
         {
             return;
         }
@@ -573,13 +600,10 @@ public partial class ApplicationBackgroundControl : Control, IPointerTrackingLis
     {
         isSuspendedForBackground = true;
         ReleaseMediaPlayer();
-        if (particleOverlay is not null)
+        SyncParticlePause();
+        if (releaseStaticSurface)
         {
-            particleOverlay.IsPaused = true;
-            if (releaseStaticSurface)
-            {
-                particleOverlay.SuspendResources();
-            }
+            particleOverlay?.SuspendResources();
         }
 
         if (releaseStaticSurface)
@@ -605,11 +629,8 @@ public partial class ApplicationBackgroundControl : Control, IPointerTrackingLis
         }
 
         isSuspendedForBackground = false;
-        if (particleOverlay is not null)
-        {
-            particleOverlay.ResumeResources();
-            particleOverlay.IsPaused = isPaused;
-        }
+        SyncParticlePause();
+        particleOverlay?.ResumeResources();
 
         if (!isLoaded)
         {
@@ -625,7 +646,7 @@ public partial class ApplicationBackgroundControl : Control, IPointerTrackingLis
             }
         }
 
-        if (!isPaused)
+        if (!IsPlaybackPaused)
         {
             UpdateMedia();
         }

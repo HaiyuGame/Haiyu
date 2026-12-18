@@ -205,6 +205,7 @@ public sealed partial class WavesCloudGameViewModel : ViewModelBase
                     WallpaperShowType.Image,
                     "https://aki-gm-resources-back.aki-game.com/pv/cg/login.webp"
                 );
+                WallpaperService.RestartVideo();
                 await RefreshUserAsync();
                 this.RefreshUIAsync();
             }

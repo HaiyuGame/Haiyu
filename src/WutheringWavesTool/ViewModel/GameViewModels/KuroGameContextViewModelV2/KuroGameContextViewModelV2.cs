@@ -956,6 +956,7 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
             else
             {
                 WallpaperService.SetMediaForUrl(WallpaperShowType.Image, background.FirstFrameImage);
+                WallpaperService.RestartVideo();
             }
             VersionLogo = new BitmapImage(new(background.Slogan));
         }
