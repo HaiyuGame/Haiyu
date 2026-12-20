@@ -373,6 +373,58 @@ public sealed partial class ResourceExecutionTests
         await fixture.AssertProgressTerminated();
     }
 
+    [DataTestMethod]
+    [DataRow(true, true)]
+    [DataRow(true, false)]
+    [DataRow(false, true)]
+    [DataRow(false, false)]
+    public async Task OnlyVerifiedPatchTargetsCanSkipMissingCarrier(bool group, bool matches)
+    {
+        await using var fixture = await Fixture.Create();
+        Directory.CreateDirectory(fixture.Game);
+        await File.WriteAllTextAsync(Path.Combine(fixture.Game, "game.bin"), matches ? "new" : "old");
+        var patch = new PatchGameFileInfo { Dest = group ? "missing.krpdiff" : "missing.krdiff", IsGroup = group };
+        (group ? patch.DstFiles : patch.Entries).Add(new GameFileInfo
+        {
+            Dest = "game.bin", Size = 3, Hash = Convert.ToHexString(MD5.HashData("new"u8))
+        });
+        var plan = new GameVersionInfo { OldGameVersion = "1", NewGameVersion = "2", PatchResources = [patch] };
+        await fixture.Context.StartInstallGameResource(plan, new InstallOption { DownloadFolder = fixture.Cache });
+        Assert.IsTrue(await fixture.VersionIs(matches ? "2" : "1"));
+    }
+
+    [TestMethod]
+    public async Task ManagedPatchFailureReportsOriginalExceptionAndPreservesSource()
+    {
+        await using var fixture = await Fixture.Create();
+        Directory.CreateDirectory(fixture.Game);
+        Directory.CreateDirectory(fixture.Cache);
+        var source = Path.Combine(fixture.Game, "game.bin");
+        await File.WriteAllTextAsync(source, "old");
+        var carrier = Path.Combine(fixture.Cache, "invalid.krpdiff");
+        await File.WriteAllTextAsync(carrier, "invalid patch");
+        var temp = Path.Combine(fixture.Cache, "temp");
+        Exception? error = null;
+        var result = await Waves.Core.Common.Downloads.DiffDecompressTaskV2.DecompressKrdiffFile(
+            fixture.Game, carrier, 0, 1, tempFolder: temp, onError: ex => error = ex);
+        Assert.AreEqual(-1, result);
+        Assert.IsNotNull(error);
+        await using var events = new GameEventPublisher();
+        await using var step = new InstallKrdiffGroupResource(fixture.Context.Logger);
+        var patches = new List<PatchGameFileInfo>
+        {
+            new() { Dest = "invalid.krpdiff", IsGroup = true, SrcFiles = [new() { Dest = "game.bin" }] }
+        };
+        step.SetParam(new Dictionary<string, object>
+        {
+            ["krpdiffs"] = patches, ["groupFileInfos"] = patches, ["diffFolderPath"] = fixture.Cache,
+            ["baseFolderPath"] = fixture.Game, ["decompressTempFolder"] = temp, ["isPreview"] = true
+        }, events);
+        Assert.AreEqual(false, await step.ExecuteAsync(true));
+        Assert.AreEqual("old", await File.ReadAllTextAsync(source));
+        Assert.IsTrue(File.Exists(carrier));
+    }
+
     [TestMethod]
     public async Task MissingPatchOrGroupCarrierDoesNotCompleteInstallation()
     {

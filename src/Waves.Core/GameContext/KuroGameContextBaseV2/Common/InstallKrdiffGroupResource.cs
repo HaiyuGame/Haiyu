@@ -100,8 +100,15 @@ public sealed partial class InstallKrdiffGroupResource : IProgressSetup, IAsyncD
             Dictionary<string, string> newFiles = new();
             var tempFolder = decompressTempFolder;
             Directory.CreateDirectory(tempFolder);
+            bool allPatched = true;
             for (int i = 0; i < groupFileInfos.Count; i++)
             {
+                if (await BuildFileHelper.PatchTargetsMatchAsync(baseFolderPath, groupFileInfos[i].DstFiles))
+                {
+                    Logger.WriteInfo($"目标文件已通过 MD5 校验，跳过补丁 {groupFileInfos[i].Dest}");
+                    continue;
+                }
+
                 var algorithmWatch = Stopwatch.StartNew();
 
                 var size = groupFileInfos[i].DstFiles.Sum(x => x.Size);
@@ -123,14 +130,14 @@ public sealed partial class InstallKrdiffGroupResource : IProgressSetup, IAsyncD
                 var krdiffPath = BuildFileHelper.BuildFilePath(diffFolderPath, groupFileInfos[i]);
                 if (!File.Exists(krdiffPath))
                 {
-                    Logger.WriteError($"补丁文件不存在，跳过: {krdiffPath}");
+                    Logger.WriteError($"补丁文件不存在，已停止安装: {krdiffPath}");
                     GameEventPublisher.Publish(
                         new GameContextOutputArgs
                         {
                             Generation = _generation,
                             Type = GameContextActionType.Error,
                             TipMessage =
-                                $"补丁文件不存在，跳过: {System.IO.Path.GetFileName(krdiffPath)}",
+                                $"补丁文件不存在，已停止安装: {System.IO.Path.GetFileName(krdiffPath)}",
                         }
                     );
                     return false;
@@ -169,6 +176,7 @@ public sealed partial class InstallKrdiffGroupResource : IProgressSetup, IAsyncD
                         krdiffPath,
                         i,
                         krdiffs.Count,
+                        onError: ex => Logger.WriteError($"Waves.Diff 解压失败 {krdiffPath}：{ex}"),
                         progress: progress,
                         tempFolder: tempFolder
                     );
@@ -186,16 +194,22 @@ public sealed partial class InstallKrdiffGroupResource : IProgressSetup, IAsyncD
                 }
                 algorithmWatch.Stop();
                 algorithmElapsed += algorithmWatch.Elapsed;
+                if ((isPreview && diffValue == -1) || (!isPreview && diffValue == 106))
+                {
+                    Logger.WriteError($"补丁失败，退出码 {diffValue}，跳过当前补丁并保留版本记录：{krdiffPath}");
+                    allPatched = false;
+                    continue;
+                }
                 if (diffValue != 0)
                 {
-                    Logger.WriteError($"补丁解压失败，退出码: {diffValue}，跳过: {krdiffPath}");
+                    Logger.WriteError($"补丁解压失败，退出码: {diffValue}，已停止安装: {krdiffPath}");
                     GameEventPublisher.Publish(
                         new GameContextOutputArgs
                         {
                             Generation = _generation,
                             Type = GameContextActionType.Error,
                             TipMessage =
-                                $"补丁解压失败，退出码: {diffValue}，跳过: {System.IO.Path.GetFileName(krdiffPath)}",
+                                $"补丁解压失败，退出码: {diffValue}，已停止安装: {System.IO.Path.GetFileName(krdiffPath)}",
                         }
                     );
                     return false;
@@ -247,7 +261,7 @@ public sealed partial class InstallKrdiffGroupResource : IProgressSetup, IAsyncD
                     + $"算法耗时：{algorithmElapsed.TotalSeconds:F3} 秒，"
                     + $"总耗时：{watch.Elapsed.TotalSeconds:F3} 秒"
             );
-            return true;
+            return allPatched;
         }
         catch (Exception ex)
         {
