@@ -1434,10 +1434,6 @@
                     CornerRadius="5"
                     Style="{ThemeResource TitleBarButtonStyle}">
                     <StackPanel Orientation="Horizontal" Spacing="12">
-                        <FontIcon
-                            FontSize="15"
-                            Foreground="{ThemeResource AccentAAFillColorDefaultBrush}"
-                            Glyph="&#xE8FD;" />
                         <StackPanel
                             x:Name="CollapsedServerContent"
                             Orientation="Horizontal"

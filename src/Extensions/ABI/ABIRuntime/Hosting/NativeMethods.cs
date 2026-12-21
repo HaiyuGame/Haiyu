@@ -42,6 +42,12 @@ internal static partial class NativeMethods
     [LibraryImport("kernel32.dll")]
     internal static partial nint GetCurrentProcess();
 
+    [LibraryImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool PeekNamedPipe(
+        Microsoft.Win32.SafeHandles.SafePipeHandle pipe,
+        nint buffer, uint bufferSize, nint bytesRead, nint bytesAvailable, nint bytesLeft);
+
     [LibraryImport("advapi32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool OpenProcessToken(

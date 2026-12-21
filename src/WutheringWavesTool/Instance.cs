@@ -128,7 +128,7 @@ public static class InstanceBuilderExtensions
                     .AddTransient<SortingManagerViewModel>()
                     .AddTransient<SortingTemplateViewModel>()
                     #endregion
-                    .AddHostedService<RpcService>(
+                    .AddSingleton<RpcService>(
                         (s) =>
                         {
                             RpcService service = new RpcService(
@@ -141,6 +141,9 @@ public static class InstanceBuilderExtensions
                             return service;
                         }
                     )
+                    .AddHostedService<RpcService>(s => s.GetRequiredService<RpcService>())
+                    .AddSingleton<IRuntimeStatusService, RuntimeStatusService>()
+                    .AddTransient<RuntimeStatusViewModel>()
                     .AddSingleton<AppSettings>()
                     .AddSingleton<RpcSettings>()
                     .AddTransient<IAppActivation, AppActivation>()
