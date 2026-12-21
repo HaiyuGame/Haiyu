@@ -85,11 +85,14 @@ public sealed class WinUiApplicationHost(IHostApplicationLifetime lifetime)
         }
     }
 
-    public void RequestShutdown() => lifetime.StopApplication();
+    public void RequestShutdown()
+    {
+        lifetime.StopApplication();
+        Process.GetCurrentProcess().Kill();
+    }
 
     private void QueueShutdown()
     {
-        // Never block inside a cancellation callback or stop XAML off-thread.
         _dispatcher?.TryEnqueue(() => _shutdown ??= ShutdownAsync());
     }
 

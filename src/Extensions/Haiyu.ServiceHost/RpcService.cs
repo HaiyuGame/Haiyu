@@ -88,6 +88,9 @@ public class RpcService : IHostedService
     private const int ConnectionIdleTimeoutMs = 300000;
 
     public HttpListener SocketServer { get; private set; }
+    public bool IsListening =>
+        SocketServer is { IsListening: true } && _listenLoopTask is { IsCompleted: false };
+
     public Dictionary<string, Func<string, List<RpcParams>, Task<string>>> Method
     {
         get;

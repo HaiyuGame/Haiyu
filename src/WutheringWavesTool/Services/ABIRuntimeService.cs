@@ -9,9 +9,10 @@ namespace Haiyu.Services;
 public sealed class ABIRuntimeService
 {
     private readonly SemaphoreSlim _initializeGate = new(1, 1);
-    private bool _initialized;
+    private volatile bool _initialized;
 
     public PrivilegedRuntime? Runtime { get; private set; }
+    public bool IsRunning => _initialized && Runtime is { IsConnected: true };
 
     /// <summary>
     /// 初始化后台ABI运行时

@@ -33,7 +33,7 @@ public interface IKuroCloudGameContext
     /// 取消当前活动排队
     /// </summary>
     /// <returns></returns>
-    Task ClearActiveAsync();
+    Task ClearActiveAsync(bool resetState = true);
 
     void ClearWindow();
     void SetGameingWindow(nint handle, string titleKey);

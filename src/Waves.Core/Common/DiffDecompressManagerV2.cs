@@ -15,7 +15,7 @@ public class DiffDecompressManagerV2
     public string NewFolder { get; }
     public string DiffFile { get; }
 
-    public async Task<int> StartAsync(IProgress<KrDiffDecompressResult> progress)
+    public async Task<int> StartAsync(IProgress<KrDiffDecompressResult> progress, Action<Exception>? onError = null)
     {
         try
         {
@@ -47,9 +47,10 @@ public class DiffDecompressManagerV2
             );
             return await Task.FromResult(0);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
-            Debug.WriteLine($"原版补丁解压失败！");
+            Debug.WriteLine(ex);
+            onError?.Invoke(ex);
             return await Task.FromResult(-1);
         }
     }

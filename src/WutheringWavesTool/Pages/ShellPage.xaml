@@ -62,10 +62,11 @@
                             Padding="0"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch"
+                            AutomationProperties.Name="{x:Bind helper:LanguageService.GetString('Shell_RuntimeStatusName')}"
                             BorderThickness="0"
-                            Command="{x:Bind ViewModel.ClearMemoryCommand}"
                             CornerRadius="0"
-                            Style="{ThemeResource TitleBarWideButtonStyle}">
+                            Style="{ThemeResource TitleBarWideButtonStyle}"
+                            ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Shell_RuntimeStatusName')}">
                             <ui:ImageEx
                                 Width="32"
                                 Height="32"
@@ -73,10 +74,14 @@
                                 CornerRadius="8"
                                 Source="ms-appx:///Assets/applogo.png"
                                 Stretch="UniformToFill" />
+                            <Button.Flyout>
+                                <Flyout Placement="BottomEdgeAlignedLeft">
+                                    <control:RuntimeStatusPanel ViewModel="{x:Bind ViewModel.RuntimeStatus}" />
+                                </Flyout>
+                            </Button.Flyout>
                         </Button>
                     </Grid>
 
-                    <!--  用户栏：统一阴影磨砂胶囊 + 0 Margin 透明图标按钮  -->
                     <Grid
                         Height="38"
                         Margin="8,5,0,0"
@@ -434,8 +439,8 @@
                         Orientation="Vertical"
                         Spacing="4">
                         <Button
-                            Width="44"
-                            Height="44"
+                            Width="50"
+                            Height="50"
                             Padding="0"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"

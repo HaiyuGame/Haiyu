@@ -542,7 +542,10 @@
                         BorderBrush="{ThemeResource HaiyuCardBorderBrush}"
                         BorderThickness="1"
                         CornerRadius="8">
-                        <FlipView Background="Transparent" ItemsSource="{x:Bind ViewModel.RoleActive, Mode=OneWay}">
+                        <FlipView
+                            Background="Transparent"
+                            ItemsSource="{x:Bind ViewModel.RoleActive, Mode=OneWay}"
+                            Style="{ThemeResource DefaultFlipViewStyle}">
                             <FlipView.ItemTemplate>
                                 <DataTemplate x:DataType="wikiModel:EventContentSideWrapper">
                                     <Grid>

@@ -4,6 +4,27 @@ public static class BuildFileHelper
 {
     public static string BuildFilePath(string folder, GameFileInfo file) => BuildFilePath(folder, file.Dest);
 
+    internal static async Task<bool> PatchTargetsMatchAsync(string folder, IList<GameFileInfo> targets)
+    {
+        if (targets.Count == 0)
+            return false;
+
+        foreach (var target in targets)
+        {
+            if (target.Hash?.Length != 32 || string.IsNullOrWhiteSpace(target.Dest))
+                return false;
+            var file = new FileInfo(ResolveFilePath(folder, target.Dest));
+            if (!file.Exists || file.Length != target.Size)
+                return false;
+
+            await using var stream = file.OpenRead();
+            var hash = await System.Security.Cryptography.MD5.HashDataAsync(stream).ConfigureAwait(false);
+            if (!Convert.ToHexString(hash).Equals(target.Hash, StringComparison.OrdinalIgnoreCase))
+                return false;
+        }
+        return true;
+    }
+
     public static string ResolveFilePath(string folder, string relativePath)
     {
         var root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;

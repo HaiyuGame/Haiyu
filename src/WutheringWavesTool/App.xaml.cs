@@ -26,7 +26,7 @@ public partial class App : ClientApplication
     private IScreenCaptureService? _screenCaptureService;
     private bool _launchStarted;
 
-    public static string AppVersion => "1.5.2";
+    public static string AppVersion => "1.5.3";
 
     public AppSettings AppSettings { get; private set; }
 

@@ -300,7 +300,7 @@ public class KuroCloudGameContext : IKuroCloudGameContext
         }
         finally
         {
-            await ClearActiveAsync().ConfigureAwait(false);
+            await ClearActiveAsync(false).ConfigureAwait(false);
         }
     }
 
@@ -308,7 +308,7 @@ public class KuroCloudGameContext : IKuroCloudGameContext
     /// 取消当前活动排队
     /// </summary>
     /// <returns></returns>
-    public async Task ClearActiveAsync()
+    public async Task ClearActiveAsync(bool resetState = true)
     {
         Interlocked.Exchange(ref _queqeTimer, null)?.Dispose();
         var cts = Interlocked.Exchange(ref queqeCTS, null);
@@ -321,7 +321,8 @@ public class KuroCloudGameContext : IKuroCloudGameContext
             catch (ObjectDisposedException) { }
             cts.Dispose();
         }
-        this.CloudGameEventPublisher.Publish(new(CloudCoreType.None));
+        if (resetState)
+            this.CloudGameEventPublisher.Publish(new(CloudCoreType.None));
     }
 
     public void ClearWindow()

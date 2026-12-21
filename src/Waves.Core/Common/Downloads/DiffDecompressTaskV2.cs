@@ -13,7 +13,8 @@ public class DiffDecompressTaskV2
         int curent,
         int total,
         string? tempFolder = null,
-        IProgress<(GameContextActionType, string, KrDiffDecompressResult)> progress = null
+        IProgress<(GameContextActionType, string, KrDiffDecompressResult)> progress = null,
+        Action<Exception>? onError = null
     )
     {
         if (krdiffPath == null)
@@ -30,7 +31,7 @@ public class DiffDecompressTaskV2
                 (GameContextActionType.Decompress, System.IO.Path.GetFileName(krdiffPath), e)
             );
         };
-        var result = await manager.StartAsync(decompress);
+        var result = await manager.StartAsync(decompress, onError);
         return result;
     }
 }

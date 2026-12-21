@@ -22,6 +22,25 @@ public sealed class PrivilegedRuntime : IAsyncDisposable
 
     public int RunFlage { get; private set; }
 
+    // IsConnected 在对端退出后可能仍为 true。只探测管道，不发送请求或启动宿主。
+    public bool IsConnected
+    {
+        get
+        {
+            if (_disposed || _controlPipe is not { IsConnected: true } pipe)
+                return false;
+
+            try
+            {
+                return NativeMethods.PeekNamedPipe(pipe.SafePipeHandle, 0, 0, 0, 0, 0);
+            }
+            catch (ObjectDisposedException)
+            {
+                return false;
+            }
+        }
+    }
+
     public PrivilegedRuntime(string coreDllPath)
     {
         ABIMemoryPack.EnsureFormatters();

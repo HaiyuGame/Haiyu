@@ -27,7 +27,8 @@ public sealed partial class ShellViewModel : ViewModelBase
         IKuroClient kuroClient,
         IKuroAccountService kuroAccountService,
         SystemEventPublisher systemEventPublisher,
-        ITaskManager taskManager
+        ITaskManager taskManager,
+        RuntimeStatusViewModel runtimeStatus
     )
     {
         AppContext = appContext;
@@ -38,6 +39,7 @@ public sealed partial class ShellViewModel : ViewModelBase
         KuroAccountService = kuroAccountService;
         SystemEventPublisher = systemEventPublisher;
         TaskManager = taskManager;
+        RuntimeStatus = runtimeStatus;
         RegisterMessanger();
     }
 
@@ -66,11 +68,7 @@ public sealed partial class ShellViewModel : ViewModelBase
     [ObservableProperty]
     public partial Visibility LoginBthVisibility { get; set; } = Visibility.Collapsed;
 
-    [RelayCommand]
-    public void ClearMemory()
-    {
-        GC.Collect();
-    }
+    public RuntimeStatusViewModel RuntimeStatus { get; }
 
     [ObservableProperty]
     public partial Visibility GamerRoleListsVisibility { get; set; } = Visibility.Collapsed;
@@ -473,6 +471,7 @@ public sealed partial class ShellViewModel : ViewModelBase
 
     protected override void OnDisposing()
     {
+        RuntimeStatus.Stop();
         _systemEventSubscription?.Dispose();
         _systemEventSubscription = null;
 

@@ -58,8 +58,15 @@ public class InstallKrdiffResource : IProgressSetup, IAsyncDisposable
     {
         if (!await CheckAsync())
             return false;
+        bool allPatched = true;
         for (int i = 0; i < krdiffs.Count; i++)
         {
+            if (await BuildFileHelper.PatchTargetsMatchAsync(gameBaseFolder, krdiffs[i].Entries))
+            {
+                Logger.WriteInfo($"目标文件已通过 MD5 校验，跳过补丁 {krdiffs[i].Dest}");
+                continue;
+            }
+
             var diskSize = await BuildFileHelper.GetDiskAvailableSize(gameBaseFolder);
             if (diskSize < krdiffs[i].Size)
             {
@@ -106,6 +113,7 @@ public class InstallKrdiffResource : IProgressSetup, IAsyncDisposable
                     krdiffPath,
                     i,
                     krdiffs.Count,
+                    onError: ex => Logger.WriteError($"Waves.Diff 解压失败 {krdiffPath}：{ex}"),
                     progress: progress
                 );
             }
@@ -119,23 +127,28 @@ public class InstallKrdiffResource : IProgressSetup, IAsyncDisposable
                     progress: progress
                 );
             }
-
+            if ((isPreview && diffValue == -1) || (!isPreview && diffValue == 106))
+            {
+                Logger.WriteError($"补丁失败，退出码 {diffValue}，跳过当前补丁并保留版本记录：{krdiffPath}");
+                allPatched = false;
+                continue;
+            }
             if (diffValue != 0)
             {
-                Logger.WriteError($"补丁解压失败，退出码: {diffValue}，跳过: {krdiffPath}");
+                Logger.WriteError($"补丁解压失败，退出码: {diffValue}，已停止安装: {krdiffPath}");
                 GameEventPublisher.Publish(
                     new GameContextOutputArgs
                     {
                         Generation = _generation,
                         Type = GameContextActionType.Error,
                         TipMessage =
-                            $"补丁解压失败，退出码: {diffValue}，跳过: {System.IO.Path.GetFileName(krdiffPath)}",
+                            $"补丁解压失败，退出码: {diffValue}，已停止安装: {System.IO.Path.GetFileName(krdiffPath)}",
                     }
                 );
                 return false;
             }
         }
-        return true;
+        return allPatched;
     }
 
     public void SetParam(

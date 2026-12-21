@@ -1,4 +1,4 @@
-﻿namespace FluentWPF;
+namespace FluentWPF;
 
 public static class FluentUsings
 {

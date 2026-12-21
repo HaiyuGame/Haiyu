@@ -81,6 +81,7 @@ public sealed partial class ShellPage : Page, IDisposable
             return;
         }
         _disposed = true;
+        ViewModel.RuntimeStatus.Stop();
         Loaded -= ShellPage_Loaded;
         ViewModel.WindowManager.Shell.NavigationService.Navigated -=
             HomeNavigationService_Navigated;
