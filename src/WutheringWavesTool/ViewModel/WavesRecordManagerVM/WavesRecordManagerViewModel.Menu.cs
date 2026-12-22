@@ -9,7 +9,12 @@ namespace Haiyu.ViewModel.WavesRecordManagerVM
         [RelayCommand]
         async Task ShowRenameDialog()
         {
-            await WinSession.Context.DialogManager.ShowWavesRenameAsync(
+            if (SelectFile == null)
+            {
+                await Shell.TipShow.ShowMessageAsync("请先选择档案。", Symbol.Clear);
+                return;
+            }
+            await Shell.DialogManager.ShowWavesRenameAsync(
                 new Models.Dialogs.WavesRecordMergeRequest(
                     this.SelectFile.SessionId,
                     this.SelectFile.DisplayName
@@ -21,7 +26,7 @@ namespace Haiyu.ViewModel.WavesRecordManagerVM
         [RelayCommand]
         async Task ShowAddGameContextLog()
         {
-            await WinSession.Context.DialogManager.ShowWavesRecordCreateForGameAsync(null);
+            await Shell.DialogManager.ShowWavesRecordCreateForGameAsync(null);
             await this.Loaded();
         }
     }

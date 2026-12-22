@@ -14,12 +14,7 @@
     xmlns:local="using:Haiyu.Pages"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:model1="using:Waves.Api.Models.Record"
-    mc:Ignorable="d">
-    <i:Interaction.Behaviors>
-        <i:EventTriggerBehavior EventName="Loaded">
-            <i:InvokeCommandAction Command="{x:Bind ViewModel.LoadedCommand}" />
-        </i:EventTriggerBehavior>
-    </i:Interaction.Behaviors>
+    Loaded="Page_Loaded" mc:Ignorable="d">
     <Grid>
         <Grid
             Width="200"
@@ -62,12 +57,7 @@
                 <RowDefinition Height="auto" />
                 <RowDefinition />
             </Grid.RowDefinitions>
-            <controls:TitleBar
-                x:Name="titleBar"
-                IsExtendsContentIntoTitleBar="True"
-                TitleMode="Tall">
-                <controls:TitleBar.Header>
-                    <MenuBar>
+                    <MenuBar Margin="145,0,8,0" Height="46" HorizontalAlignment="Left">
                         <MenuBarItem Title="{x:Bind helper:LanguageService.GetString('Display_Import')}">
                             <MenuFlyoutItem Command="{x:Bind ViewModel.ImportDefaultFolderCommand}" Text="{x:Bind helper:LanguageService.GetString('Display_LegacyDataDefault')}" />
                             <MenuFlyoutItem Command="{x:Bind ViewModel.ImportFolderCommand}" Text="{x:Bind helper:LanguageService.GetString('Display_LegacyDataCustomFolders')}" />
@@ -80,8 +70,6 @@
                             <MenuFlyoutItem Text="{x:Bind helper:LanguageService.GetString('Display_PictureExperimental')}" />
                         </MenuBarItem>
                     </MenuBar>
-                </controls:TitleBar.Header>
-            </controls:TitleBar>
             <controls:WavesRecordAnalysisControl Grid.Row="1" ViewModel="{x:Bind ViewModel.AnalysisViewModel}" />
         </Grid>
     </Grid>

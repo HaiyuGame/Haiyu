@@ -32,6 +32,8 @@ public static class WutheringWavesToolExcelReader
                     ?? throw new InvalidDataException($"工作表“{sheetName}”的记录格式无效。");
                 if (poolType == 0)
                 {
+                    if (cells.ContainsKey("资源ID") && cells.ContainsKey("卡池") && cells.ContainsKey("时间"))
+                        throw new InvalidDataException($"无法识别抽卡工作表“{sheetName}”，请核实池名后导入。");
                     continue;
                 }
                 foreach (
@@ -146,20 +148,17 @@ public static class WutheringWavesToolExcelReader
         return new() { SessionId = "", Items = pools };
     }
 
-    private static int GetPoolType(string name) =>
-        name switch
-        {
-            "角色活动唤取" => 1,
-            "武器活动唤取" => 2,
-            "角色常驻唤取" => 3,
-            "武器常驻唤取" => 4,
-            "新手唤取" => 5,
-            "新手自选唤取" => 6,
-            "新手自选唤取（感恩定向唤取）" or "感恩定向唤取" => 7,
-            "角色新旅唤取" => 8,
-            "武器新旅唤取" => 9,
-            "角色联动唤取" => 10,
-            "武器联动唤取" => 11,
-            _ => 0,
-        };
+    private static int GetPoolType(string name)
+    {
+        var normalized = name.Replace(" ", "").Replace("喚", "唤").Replace("換", "换")
+            .Replace("换取","唤取").Replace("動", "动")
+            .Replace("駐", "驻").Replace("聯", "联").Replace("憶", "忆").Replace("選", "选")
+            .Replace("（", "(").Replace("）", ")");
+        if (normalized == "新手自选唤取(感恩定向唤取)") return 7;
+        foreach (var item in GameRecordNavigationItem.Default)
+            if (normalized == item.DisplayName || normalized + "唤取" == item.DisplayName)
+                return item.Id;
+        return normalized.StartsWith("未知池#") && int.TryParse(normalized[4..], out int id)
+            && id > 13 ? id : 0;
+    }
 }

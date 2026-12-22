@@ -14,6 +14,7 @@ public sealed partial class ShellPage : Page, IDisposable
         this.InitializeComponent();
         this.ViewModel = viewModel;
         this.Loaded += ShellPage_Loaded;
+        navigationView.ItemInvoked += RecordNavigationInvoked;
         this.ViewModel.WindowManager.Shell.NavigationService.Navigated +=
             HomeNavigationService_Navigated;
         this.ViewModel.WindowManager.Shell.NavigationService.RegisterView(this.frame);
@@ -31,25 +32,24 @@ public sealed partial class ShellPage : Page, IDisposable
 
     private void HomeNavigationService_Navigated(object sender, NavigationEventArgs e)
     {
-        if (
-            e.SourcePageType == typeof(PunishV2GamePage)
-            || e.SourcePageType == typeof(WavesV2GamePage)
-            || e.SourcePageType == typeof(WavesCloudGamePage)
-        )
-        {
-            To0.Start();
-            this.titlebar.UpDate();
-            mediaControl.SetNavigationPaused(false);
-        }
-        else
-        {
-            To8.Start();
-            this.titlebar.UpDate();
-            mediaControl.SetNavigationPaused(true);
-        }
+        HideRecords(restoreBackdrop: false);
+        ApplyPageBackdrop(e.SourcePageType);
         ViewModel.SetSelectItem(e.SourcePageType);
         this.ViewModel.WindowManager.Shell.NavigationService.ClearHistory();
         GC.Collect();
+    }
+
+    // Inline pages bypass Frame.Navigated. Use the same wallpaper and Mica
+    // treatment for them as for ordinary navigation, including Settings.
+    private void ApplyPageBackdrop(Type? pageType)
+    {
+        bool useWallpaper = pageType == typeof(PunishV2GamePage)
+            || pageType == typeof(WavesV2GamePage)
+            || pageType == typeof(WavesCloudGamePage);
+        if (useWallpaper) To0.Start();
+        else To8.Start();
+        titlebar.UpDate();
+        mediaControl.SetNavigationPaused(!useWallpaper);
     }
 
     public ShellViewModel ViewModel { get; }
@@ -81,6 +81,8 @@ public sealed partial class ShellPage : Page, IDisposable
             return;
         }
         _disposed = true;
+        navigationView.ItemInvoked -= RecordNavigationInvoked;
+        HideRecords(restoreBackdrop: false);
         ViewModel.RuntimeStatus.Stop();
         Loaded -= ShellPage_Loaded;
         ViewModel.WindowManager.Shell.NavigationService.Navigated -=

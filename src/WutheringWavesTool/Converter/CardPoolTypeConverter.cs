@@ -1,4 +1,4 @@
-﻿namespace Haiyu.Converter;
+namespace Haiyu.Converter;
 
 public partial class CardPoolTypeConverter : IValueConverter
 {
@@ -23,7 +23,8 @@ public partial class CardPoolTypeConverter : IValueConverter
                 case CardPoolType.GratitudeOrientation:
                     return LanguageService.GetStringByText("感恩定向");
                 default:
-                    break;
+                    return Waves.Api.Models.Record.GameRecordNavigationItem.Default
+                        .FirstOrDefault(p => p.Id == (int)type)?.DisplayName ?? $"未知池 #{(int)type}";
             }
         }
         return "";

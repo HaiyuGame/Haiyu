@@ -1,53 +1,34 @@
-﻿namespace Haiyu.ViewModel;
+namespace Haiyu.ViewModel;
 
-/// <summary>与窗口和记录来源无关的抽卡统计展示。</summary>
 public sealed partial class WavesRecordAnalysisViewModel : ViewModelBase
 {
-    public FiveGroupModel FiveGroup { get; private set; }
-    public List<CommunityRoleData> AllRole { get; private set; }
-    public List<CommunityWeaponData> AllWeapon { get; private set; }
-    private WavesAnalysisPlayerCard Cards { get; set; }
     private int initializationVersion;
+    internal ConvenePool[] Pools { get; private set; } = [];
+    internal IReadOnlyDictionary<int, string> Icons { get; private set; } = new Dictionary<int, string>();
+    internal event Action? Changed;
 
-    public WavesRecordAnalysisViewModel() => InitializeCharts();
-
-    [ObservableProperty]
-    public partial bool IsLoading { get; set; }
-
-    /// <summary>宿主传入已经加载或合并的记录；快速切换时仅应用最后一次请求。</summary>
     public async Task InitializeAsync(WavesAnalysisPlayerCard cards)
     {
         ArgumentNullException.ThrowIfNull(cards);
-        if (IsDisposed)
-            return;
-        var version = ++initializationVersion;
+        if (IsDisposed) return;
+        int version = ++initializationVersion;
         var token = LifetimeToken;
-        IsLoading = true;
-        try
-        {
-            var fiveGroup = await RecordHelper.GetFiveGroupAsync(token) ?? new();
-            var roles = await RecordHelper.GetAllRoleAsync(token) ?? new();
-            var weapons = await RecordHelper.GetAllWeaponAsync(token) ?? new();
-            if (IsDisposed || version != initializationVersion)
-                return;
-            token.ThrowIfCancellationRequested();
-            FiveGroup = fiveGroup;
-            AllRole = roles;
-            AllWeapon = weapons;
-            Cards = cards;
-            Cards.Items ??= [];
-            foreach (var pool in Cards.Items)
-                pool.Resource ??= [];
-            StarItems = new();
-            StarAvgValue = 0;
-            SelectNavItem = null;
-            InitNavItems();
-            await AnalysisStarAsync();
-        }
-        finally
-        {
-            if (!IsDisposed && version == initializationVersion)
-                IsLoading = false;
-        }
+        Pools = ConvenePool.From(cards, includeEmpty: true);
+        Changed?.Invoke();
+
+        // Icon metadata is optional. Statistics remain available offline.
+        if (!Pools.Any(p => p.Count > 0) || Icons.Count > 0) return;
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(TimeSpan.FromSeconds(8));
+        var roles = Optional(RecordHelper.GetAllRoleAsync(deadline.Token));
+        var weapons = Optional(RecordHelper.GetAllWeaponAsync(deadline.Token));
+        var map = new Dictionary<int, string>();
+        foreach (var item in await roles)
+            map[item.Id] = $"https://mc.appfeng.com/ui/avatar/{item.Icon}.png";
+        foreach (var item in await weapons)
+            map[item.Id] = $"https://mc.appfeng.com/ui/weapon/{item.Icon}.png";
+        if (IsDisposed || token.IsCancellationRequested || version != initializationVersion) return;
+        Icons = map;
+        Changed?.Invoke();
     }
 }
