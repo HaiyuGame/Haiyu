@@ -23,7 +23,7 @@ public enum CardPoolType : int
     WeaponsResident = 4,
 
     /// <summary>
-    /// 新手换取
+    /// 新手唤取
     /// </summary>
     Beginner = 5,
 
@@ -56,6 +56,8 @@ public enum CardPoolType : int
     /// 武器联动
     /// </summary>
     WeaponCollaboration = 11,
+    CharacterReverb = 12,
+    WeaponReverb = 13,
 }
 
 
@@ -74,5 +76,7 @@ public static class CardPoolTypeValues
         CardPoolType.WeaponNovice,
         CardPoolType.CharacterCollaboration,
         CardPoolType.WeaponCollaboration,
+        CardPoolType.CharacterReverb,
+        CardPoolType.WeaponReverb,
     ];
 }

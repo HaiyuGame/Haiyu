@@ -458,6 +458,20 @@
                 </NavigationView.PaneFooter>
                 <Grid>
                     <Frame x:Name="frame" />
+                    <Grid x:Name="recordHost" Visibility="Collapsed" Margin="8,0,8,4"
+                          Background="Transparent" CornerRadius="8" KeyDown="RecordHost_KeyDown">
+                        <ContentPresenter x:Name="recordContent"
+                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Top" Height="46"
+                                    HorizontalAlignment="Left" Margin="5,0,0,0" Spacing="8">
+                            <Button x:Name="recordBack" Click="RecordBack_Click"
+                                    AutomationProperties.Name="返回" ToolTipService.ToolTip="返回 (Esc)"
+                                    Style="{ThemeResource TitleBarButtonStyle}" Width="36" Height="34" VerticalAlignment="Center" Padding="0">
+                                <FontIcon Glyph="&#xE72B;" FontSize="16"/>
+                            </Button>
+                            <TextBlock Text="抽卡记录" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
                 </Grid>
             </NavigationView>
             <SplitView

@@ -50,11 +50,14 @@ public sealed partial class WavesAnalysisRecordViewModel : WindowViewModelBase
         try
         {
             await LoadDataAsync();
+            if (!IsAlive) return;
             IsLoading = true;
             await AnalysisViewModel.InitializeAsync(Cards ?? new() { Items = [] });
         }
+        catch (OperationCanceledException) when (!IsAlive) { }
         catch (Exception ex)
         {
+            if (!IsAlive) return;
             Instance
                 .Host.Services.GetRequiredService<SystemEventPublisher>()
                 .Publish(new() { Message = ex.Message, Delay = 30 });
@@ -122,6 +125,7 @@ public sealed partial class WavesAnalysisRecordViewModel : WindowViewModelBase
         };
         foreach (var item in CardPoolTypeValues.All)
         {
+            if (!IsAlive) return;
             var resources = await this.WavesCloudGameService.GetGameRecordResource(
                 Session,
                 newRecord.Data.RecordId,
@@ -139,7 +143,9 @@ public sealed partial class WavesAnalysisRecordViewModel : WindowViewModelBase
                 );
             }
         }
+        if (!IsAlive) return;
         var cacheCard = await Cache.SaveAsync(cards);
+        if (!IsAlive) return;
         this.SavePath = cacheCard.Item2;
         this.Cards = cacheCard.Item1;
     }
