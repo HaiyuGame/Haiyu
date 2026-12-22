@@ -18,6 +18,7 @@
     xmlns:ui="using:CommunityToolkit.WinUI.Controls"
     xmlns:wr="using:Haiyu.Models.Wrapper"
     xmlns:wui="using:Haiyu.Controls"
+    Margin="0,30"
     mc:Ignorable="d">
     <ScrollView Padding="25,0" HorizontalScrollBarVisibility="Hidden">
         <StackPanel HorizontalAlignment="Stretch">

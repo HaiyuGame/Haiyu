@@ -19,8 +19,6 @@ public sealed partial class WavesRecordManagerPage : Page, IWindowInitializable
     public void Dispose()
     {
         this.Bindings.StopTracking();
-        this.ViewModel.WinSession.Context.DialogManager.UnRegisterRoot();
-        this.ViewModel.WinSession.Context.TipShow.Owner = null;
         this.ViewModel.Dispose();
     }
 

@@ -82,6 +82,74 @@ public partial class WavesV2GameContextViewModel : KuroGameContextViewModelV2
     [ObservableProperty]
     public partial KRSDKLauncherCacheWrapper SelectDisplayerLocalUser { get; set; }
 
+    /// <summary>
+    /// 清理着色器命令
+    /// </summary>
+    /// <returns></returns>
+    [RelayCommand]
+    public async Task CleanShader()
+    {
+        this.EnableStartGameBth = false;
+        try
+        {
+            var lan = LanguageService.GetString("ShaderTipMessage");
+            var allow = await this.WindowManager.Shell.DialogManager.ShowMessageDialog(
+                        new ShowDialogOption()
+                        {
+                            CloseText = LanguageService.GetString("Display_SDecline"),
+                            Context = LanguageService.GetString("ShaderTipMessage"),
+                            PrimaryText = LanguageService.GetString("Display_Confirm"),
+                            ShowPrimaryButton = true,
+                        }
+                    );
+            if (allow != ContentDialogResult.Primary)
+            {
+                return;
+            }
+            var gameFolder = await this.GameContext.GameLocalConfig.GetConfigAsync(
+                GameLocalSettingName.GameLauncherBassFolder
+            );
+            if (gameFolder == null)
+                return;
+            var path = Path.Combine(gameFolder, "Client", "Saved", "PSO");
+            if (Directory.Exists(path))
+            {
+                var result = await CleanShaderAsync(path);
+                if (result)
+                {
+                    this.WindowManager.Shell.TipShow.ShowMessage("清理完成", Symbol.Message);
+                }
+            }
+        }
+        catch (Exception) { }
+        finally
+        {
+            this.EnableStartGameBth = true;
+        }
+        
+    }
+
+    public async Task<bool> CleanShaderAsync(string path)
+    {
+        return await Task.Run(async () =>
+        {
+            try
+            {
+                Directory.Delete(path, true);
+                await Task.Delay(500);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                await this.WindowManager.Shell.TipShow.ShowMessageAsync(
+                    $"{ex.Message}",
+                    Symbol.Message
+                );
+                return false;
+            }
+        });
+    }
+
     #region Cache
     [HaiyuCache(
         nameof(Starter),
@@ -154,22 +222,27 @@ public partial class WavesV2GameContextViewModel : KuroGameContextViewModelV2
     public partial Base Base { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PlayerIdText), nameof(PlayerIdVisibilityGlyph), nameof(PlayerIdVisibilityToolTip))]
+    [NotifyPropertyChangedFor(
+        nameof(PlayerIdText),
+        nameof(PlayerIdVisibilityGlyph),
+        nameof(PlayerIdVisibilityToolTip)
+    )]
     public partial bool IsPlayerIdHidden { get; private set; }
 
-    public string PlayerIdText => Base?.Id is > 0
-        ? IsPlayerIdHidden ? "*********" : Base.Id.ToString()
-        : string.Empty;
+    public string PlayerIdText =>
+        Base?.Id is > 0
+            ? IsPlayerIdHidden
+                ? "*********"
+                : Base.Id.ToString()
+            : string.Empty;
 
-    public Visibility PlayerIdVisibilityButtonVisibility => Base?.Id is > 0
-        ? Visibility.Visible
-        : Visibility.Collapsed;
+    public Visibility PlayerIdVisibilityButtonVisibility =>
+        Base?.Id is > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public string PlayerIdVisibilityGlyph => IsPlayerIdHidden ? "\uE890" : "\uED1A";
 
-    public string PlayerIdVisibilityToolTip => LanguageService.GetStringByText(
-        IsPlayerIdHidden ? "显示特征码" : "隐藏特征码"
-    );
+    public string PlayerIdVisibilityToolTip =>
+        LanguageService.GetStringByText(IsPlayerIdHidden ? "显示特征码" : "隐藏特征码");
 
     [ObservableProperty]
     public partial MusicData MusicData { get; private set; }
@@ -189,19 +262,18 @@ public partial class WavesV2GameContextViewModel : KuroGameContextViewModelV2
         var token = LifetimeToken;
         if (showCard)
         {
-            var starter = await this.TryCacheInvokeAsync(async ct =>
-                await this.LoadStarterAsync(
-                    $"{nameof(WavesV2GameContextViewModel)}:{context.ContextName}",
-                    async _ =>
-                    {
-                        var starter = await context.GetLauncherStarterAsync(
-                            token
-                        );
-                        return starter;
-                    },
-                    HaiyuCacheMode.Default,
-                    ct
-                ),
+            var starter = await this.TryCacheInvokeAsync(
+                async ct =>
+                    await this.LoadStarterAsync(
+                        $"{nameof(WavesV2GameContextViewModel)}:{context.ContextName}",
+                        async _ =>
+                        {
+                            var starter = await context.GetLauncherStarterAsync(token);
+                            return starter;
+                        },
+                        HaiyuCacheMode.Default,
+                        ct
+                    ),
                 token
             );
             if (!IsAlive || token.IsCancellationRequested || !ReferenceEquals(GameContext, context))
@@ -395,13 +467,22 @@ public partial class WavesV2GameContextViewModel : KuroGameContextViewModelV2
         var result = userPlayerInfoCache.Result;
         var wavesData = (result.Items[0] as WavesLocalGameRoleItem)!;
         var playerBase = wavesData.Base ?? new();
-        var privacySettings = playerBase.Id > 0
-            ? new WavesPlayerPrivacySettings(context.GameLocalConfig, playerItem.ServerName, playerBase.Id)
-            : null;
-        var isPlayerIdHidden = privacySettings != null
-            && await privacySettings.GetPlayerIdHiddenAsync(token);
-        if (!IsAlive || token.IsCancellationRequested || !ReferenceEquals(GameContext, context)
-            || refreshVersion != _playerCardRefreshVersion)
+        var privacySettings =
+            playerBase.Id > 0
+                ? new WavesPlayerPrivacySettings(
+                    context.GameLocalConfig,
+                    playerItem.ServerName,
+                    playerBase.Id
+                )
+                : null;
+        var isPlayerIdHidden =
+            privacySettings != null && await privacySettings.GetPlayerIdHiddenAsync(token);
+        if (
+            !IsAlive
+            || token.IsCancellationRequested
+            || !ReferenceEquals(GameContext, context)
+            || refreshVersion != _playerCardRefreshVersion
+        )
             return;
 
         _playerPrivacySettings = privacySettings;
@@ -426,7 +507,11 @@ public partial class WavesV2GameContextViewModel : KuroGameContextViewModelV2
         var hidden = !IsPlayerIdHidden;
         var token = LifetimeToken;
         var saved = await settings.SetPlayerIdHiddenAsync(hidden, token);
-        if (!IsAlive || token.IsCancellationRequested || !ReferenceEquals(_playerPrivacySettings, settings))
+        if (
+            !IsAlive
+            || token.IsCancellationRequested
+            || !ReferenceEquals(_playerPrivacySettings, settings)
+        )
             return;
 
         if (saved)
