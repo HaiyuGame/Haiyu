@@ -20,6 +20,10 @@ public class GameRecordNavigationItem
             new GameRecordNavigationItem() { Id = 7, DisplayName = "感恩定向唤取" },
             new GameRecordNavigationItem() { Id = 8, DisplayName = "角色新旅唤取" },
             new GameRecordNavigationItem() { Id = 9, DisplayName = "武器新旅唤取" },
+            new GameRecordNavigationItem() { Id = 10, DisplayName = "角色联动唤取" },
+            new GameRecordNavigationItem() { Id = 11, DisplayName = "武器联动唤取" },
+            new GameRecordNavigationItem() { Id = 12, DisplayName = "角色忆旅唤取" },
+            new GameRecordNavigationItem() { Id = 13, DisplayName = "武器忆旅唤取" },
         };
 
     public static ObservableCollection<GameRecordNavigationItem> FourDefault =>
