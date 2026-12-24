@@ -74,7 +74,7 @@ public static class WavesRecordExcelExporter
                 DynamicColumns =
                 [
                     new DynamicExcelColumn("档案名称") { Width = 28 },
-                    new DynamicExcelColumn("SessionId") { Width = 26 },
+                    new DynamicExcelColumn("账号ID") { Width = 26 },
                     new DynamicExcelColumn("工作表") { Width = 28 },
                     new DynamicExcelColumn("记录数") { Width = 12 },
                     new DynamicExcelColumn("最后更新时间") { Width = 22 },

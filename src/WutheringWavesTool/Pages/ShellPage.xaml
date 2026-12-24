@@ -458,7 +458,10 @@
                 </NavigationView.PaneFooter>
                 <Grid>
                     <Frame x:Name="frame" />
-                    <Grid x:Name="overlayHost" Margin="8,0,8,4" CornerRadius="8" />
+                    <Grid
+                        x:Name="overlayHost"
+                        Margin="8,0,8,4"
+                        CornerRadius="8" />
                 </Grid>
             </NavigationView>
             <SplitView

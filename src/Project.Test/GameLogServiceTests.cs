@@ -357,6 +357,62 @@ public class GameLogServiceTests
         Assert.IsFalse(KrKeyHelper.IsValidDecryptedLog(decrypted));
     }
 
+    [TestMethod]
+    public async Task Decrypt_RotatedLogWithTimestampPrefix_Succeeds()
+    {
+        var logsFolder = CreateLogsFolder();
+        var log = Path.Combine(logsFolder, "Client.log");
+        var plainText = "\uFEFF[2026.12.24-20.52.56:794][737][GameThread]Log file open, [2026.12.24]\n[Info] 你好 rotated\n";
+        WriteEncryptedLog(log, plainText);
+        var output = NewOutputFolder();
+
+        var decryptedBytes = KrKeyHelper.TransformELog(File.ReadAllBytes(log));
+        Assert.IsTrue(KrKeyHelper.IsValidDecryptedLog(decryptedBytes));
+
+        var result = await _service.DecryptGameLogsAsync([log], output);
+        Assert.AreEqual(1, result.DecryptedCount);
+        Assert.AreEqual(0, result.CopiedCount);
+        Assert.AreEqual(0, result.FailedCount);
+        Assert.AreEqual(0, result.KeyMismatchCount);
+
+        var exported = File.ReadAllBytes(Path.Combine(output, "Client.log.decrypted.log"));
+        CollectionAssert.AreEqual(new UTF8Encoding(false).GetBytes(plainText), exported);
+    }
+
+    [TestMethod]
+    [DataRow(new byte[] { 0x00, 0x54, 0x50 })]
+    [DataRow(new byte[] { 0xA5, 0xF1, 0xF5 })]
+    [DataRow(new byte[] { 0x4A, 0x1E, 0x1A })]
+    [DataRow(new byte[] { 0xEF, 0xBB, 0xBF })]
+    public async Task Decrypt_AllRotatedBomHeaders_AreDetectedAndDecrypted(byte[] header)
+    {
+        var logsFolder = CreateLogsFolder();
+        var log = Path.Combine(logsFolder, "Client.log");
+        var bodyText = "[2026.12.24-20.25.30:251][888][GameThread]Log file open, [2026.12.24]\n[Info] 中文测试\n";
+        var bodyPlain = new UTF8Encoding(false).GetBytes(bodyText);
+        var payload = new byte[3 + bodyPlain.Length];
+        header.CopyTo(payload, 0);
+        for (var i = 0; i < bodyPlain.Length; i++)
+        {
+            payload[3 + i] = (byte)(bodyPlain[i] ^ ((bodyPlain[i] & 1) == 0 ? 0xA5 : 0xEF));
+        }
+        await File.WriteAllBytesAsync(log, payload);
+
+        Assert.IsTrue(KrKeyHelper.IsELogEncrypted(payload), $"头 {BitConverter.ToString(header)} 应被识别为加密日志");
+
+        var output = NewOutputFolder();
+        var result = await _service.DecryptGameLogsAsync([log], output);
+
+        Assert.AreEqual(1, result.DecryptedCount);
+        Assert.AreEqual(0, result.CopiedCount);
+        Assert.AreEqual(0, result.FailedCount);
+        Assert.AreEqual(0, result.KeyMismatchCount);
+
+        var expected = new UTF8Encoding(false).GetBytes("\uFEFF" + bodyText);
+        var exported = await File.ReadAllBytesAsync(Path.Combine(output, "Client.log.decrypted.log"));
+        CollectionAssert.AreEqual(expected, exported);
+    }
+
     #region 辅助
 
     /// <summary>
