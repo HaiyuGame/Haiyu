@@ -20,6 +20,8 @@ public partial class WavesRecordManagerViewModel : WindowViewModelBase
     [ObservableProperty]
     public partial WavesRecordDisplayWrapper SelectFile { get; set; }
 
+    internal string? InitialSessionId { get; set; }
+
     private List<WavesAnalysisPlayerCard> playerCards = new();
 
     /// <summary>
@@ -57,7 +59,7 @@ public partial class WavesRecordManagerViewModel : WindowViewModelBase
     }
 
     [RelayCommand]
-    Task MergeLocalHaiyuV2RecordAsync() => ImportIntoSelectedRecordAsync(false);
+    Task ImportLegacyRecordAsync() => ImportIntoSelectedRecordAsync(false);
 
     [RelayCommand]
     Task ImportWutheringWavesToolAsync() => ImportIntoSelectedRecordAsync(true);
@@ -149,7 +151,7 @@ public partial class WavesRecordManagerViewModel : WindowViewModelBase
     async Task Loaded()
     {
         if (!IsAlive) return;
-        var selectedId = SelectFile?.SessionId;
+        var selectedId = SelectFile?.SessionId ?? InitialSessionId;
         try
         {
             playerCards = await WavesRecordManager.GetLocalWavesRecordsAsync(LifetimeToken);

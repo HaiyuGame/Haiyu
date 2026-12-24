@@ -146,7 +146,7 @@
                 Grid.Column="1"
                 FontSize="12"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                Text="小提示：在旧版抽卡记录页面的数据选项卡下，可查看当前旧版文件路径，使用此路径即可完成旧数据迁移"
+                Text="可从 WavesRecordCache 文件夹选择历史 .record 文件，确认合并后将记录导入当前档案。"
                 TextWrapping="Wrap" />
         </Grid>
         <TextBlock

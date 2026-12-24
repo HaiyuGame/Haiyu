@@ -12,13 +12,6 @@ namespace Haiyu.ViewModel.GameViewModels;
 
 public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyuCacheOwner
 {
-
-
-    #region 灰度
-
-    public uint WavesRecordManagerID => (uint) GrayConfigId.WavesRecordManager;
-    #endregion
-
     private const int ChartPointKeepSeconds = 5;
     private const int ChartMaxPoints = 300;
     private static readonly TimeSpan ChartPointInterval = TimeSpan.FromMilliseconds(500);

@@ -3,8 +3,7 @@ using Haiyu.Models.Enums;
 using Haiyu.Models.Options;
 using Haiyu.Pages.Communitys;
 using Haiyu.Pages.Toolkits;
-using Waves.Api.Models.CloudGame;
-using Waves.Core.Models.CloudGame;
+using Haiyu.Pages.WavesRecord;
 
 namespace Haiyu.Services;
 
@@ -104,13 +103,6 @@ public class ViewFactorys : IViewFactorys
         );
     }
 
-    private ShellPage MainPage =>
-        AppContext.WindowManager.Shell.GetWindow().Content as ShellPage
-        ?? throw new InvalidOperationException("主窗口尚未加载。");
-
-    public void ShowAnalysisRecordV2(CloudGameLoginSession selectLogin) =>
-        MainPage.ShowRecords(selectLogin);
-
     public void ShowAutoKruoTokenWindow()
     {
         this.AppContext.WindowManager.CreateWindow<AutoKuroTokenPage>(
@@ -155,5 +147,21 @@ public class ViewFactorys : IViewFactorys
         );
     }
 
-    public void ShowWavesRecordManagerWindow() => MainPage.ShowRecords();
+    public void ShowWavesRecordManagerWindow(string? sessionId = null)
+    {
+        var overlay = AppContext.WindowManager.Shell.OverlayLayer;
+        if (overlay.IsShow()) return;
+        var (scope, page) = Instance.CreateScopedService<WavesRecordManagerPage>();
+        try
+        {
+            page.ViewModel.InitialSessionId = sessionId;
+            if (overlay.TryShow(page, scope)) return;
+        }
+        catch
+        {
+            scope.Dispose();
+            throw;
+        }
+        scope.Dispose();
+    }
 }

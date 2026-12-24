@@ -232,8 +232,7 @@
             <cui:SettingsCard
                 Description="{x:Bind helper:LanguageService.GetString('ToolPage_RecordSubtitle')}"
                 Header="{x:Bind helper:LanguageService.GetString('ToolPage_RecordHeader')}"
-                Style="{ThemeResource HaiyuSettingsCardStyle}"
-                Visibility="{x:Bind ViewModel.WavesRecordKey, Converter={StaticResource GrayUIToVisiblityConverter}}">
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <cui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF272;" />
                 </cui:SettingsCard.HeaderIcon>

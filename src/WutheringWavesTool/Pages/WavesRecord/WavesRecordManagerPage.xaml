@@ -10,6 +10,9 @@
             <RowDefinition Height="46"/>
             <RowDefinition/>
         </Grid.RowDefinitions>
+        <controls:OverlayLayerHeaderControl
+            Title="抽卡记录"
+            OverlayLayer="{x:Bind ViewModel.AppContext.WindowManager.Shell.OverlayLayer}" />
         <Grid Margin="145,0,8,0" ColumnSpacing="6">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" MaxWidth="290"/>
@@ -37,7 +40,7 @@
             </Button>
             <MenuBar Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <MenuBarItem Title="导入">
-                    <MenuFlyoutItem Command="{x:Bind ViewModel.MergeLocalHaiyuV2RecordCommand}" Text="Haiyu V2 抽卡记录"/>
+                    <MenuFlyoutItem Command="{x:Bind ViewModel.ImportLegacyRecordCommand}" Text="导入历史档案 (.record)"/>
                     <MenuFlyoutSeparator/>
                     <MenuFlyoutItem Command="{x:Bind ViewModel.ImportWutheringWavesToolCommand}" Text="WutheringWavesTool 工具"/>
                 </MenuBarItem>

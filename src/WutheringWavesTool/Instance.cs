@@ -156,8 +156,6 @@ public static class InstanceBuilderExtensions
                     .AddTransient<OOBEPage>()
                     .AddTransient<OOBEViewModel>()
                     #region WavesRecord
-                    .AddTransient<WavesAnalysisRecordPage>()
-                    .AddTransient<WavesAnalysisRecordViewModel>()
                     .AddTransient<WavesRecordManagerPage>()
                     .AddTransient<WavesRecordManagerViewModel>()
                     #endregion
@@ -274,6 +272,7 @@ public static class InstanceBuilderExtensions
                     #region Navigation
                     //作用域
                     .AddScoped<INavigationService, ShellNavigationService>()
+                    .AddScoped<IOverlayLayer, OverlayLayer>()
                     .AddScoped<INavigationViewService, ShellNavigationViewService>()
                     .AddKeyedTransient<INavigationService, GameWikiNavigationService>(
                         nameof(GameWikiNavigationService)

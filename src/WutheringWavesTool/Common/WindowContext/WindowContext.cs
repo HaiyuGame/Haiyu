@@ -11,6 +11,7 @@ namespace Haiyu.Common.WindowContext;
 public class WindowContext : IDisposable
 {
     private int _disposed;
+    private readonly Lazy<IOverlayLayer> _overlayLayer;
 
     /// <summary>
     /// Key
@@ -36,6 +37,7 @@ public class WindowContext : IDisposable
         this.PickersService = service.ServiceProvider.GetRequiredService<IPickersService>();
         this.NavigationService = service.ServiceProvider.GetRequiredService<INavigationService>();
         this.NavigationViewService = service.ServiceProvider.GetRequiredService<INavigationViewService>();
+        _overlayLayer = new Lazy<IOverlayLayer>(() => service.ServiceProvider.GetRequiredService<IOverlayLayer>());
         Key = key;
     }
 
@@ -57,6 +59,9 @@ public class WindowContext : IDisposable
     public IPickersService PickersService { get; }
     public INavigationService NavigationService { get; }
     public INavigationViewService NavigationViewService { get; }
+
+    // 首次访问时解析，由窗口作用域统一释放。
+    public IOverlayLayer OverlayLayer => _overlayLayer.Value;
 
     /// <summary>
     /// 系统事件

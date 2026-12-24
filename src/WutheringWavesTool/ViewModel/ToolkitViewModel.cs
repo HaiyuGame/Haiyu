@@ -38,8 +38,6 @@ public sealed partial class ToolkitViewModel : ViewModelBase
 
     #region GrayId
     public uint SortingGrayKey => (uint)GrayConfigId.SoringTesing;
-
-    public uint WavesRecordKey => (uint)GrayConfigId.WavesRecordManager;
     #endregion
 
     public IViewFactorys ViewFactorys { get; }
