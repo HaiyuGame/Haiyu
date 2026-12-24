@@ -1,0 +1,52 @@
+<Window x:Class="Haiyu.Publish.UploadWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:ui="https://blame/fluentwpf/2023/"
+ Title="Haiyu · 上传到 Cloudflare" WindowStartupLocation="CenterOwner"
+ Width="640" Height="710" MaxHeight="{Binding Source={x:Static SystemParameters.WorkArea}, Path=Height}" MinWidth="490" MinHeight="460" Background="#121C2A"
+ Foreground="#F4F7FB" FontSize="14" Closing="OnClosing">
+ <Window.Resources>
+    <Style TargetType="TextBlock"><Setter Property="Foreground" Value="#E2EAF5"/></Style>
+    <Style TargetType="PasswordBox">
+        <Setter Property="Padding" Value="10,7"/>
+        <Setter Property="Background" Value="#202E42"/>
+        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="BorderBrush" Value="#50627C"/>
+    </Style>
+ </Window.Resources>
+ <DockPanel Margin="24">
+    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+        <ProgressBar x:Name="Meter" Height="5" Maximum="100" Foreground="#59C5FE"/>
+        <TextBlock x:Name="Status" TextWrapping="Wrap" Margin="0,10,0,14" MinHeight="40"/>
+        <DockPanel LastChildFill="False">
+            <ui:FluentButton x:Name="Copy" Content="复制下载链接" Click="CopyLink" IsEnabled="False"/>
+            <ui:FluentButton DockPanel.Dock="Right" x:Name="Upload" Content="上传并发布" Click="Publish" MinWidth="116"/>
+            <ui:FluentButton DockPanel.Dock="Right" x:Name="Cancel" Content="关闭" Click="CancelOrClose" Margin="0,0,10,0"/>
+        </DockPanel>
+    </StackPanel>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="Fields">
+            <TextBlock Text="发布 Windows 安装包" FontSize="23" FontWeight="SemiBold"/>
+            <TextBlock Text="Cloudflare R2   /   wuwa-resource   /   version/" Foreground="#8DCAFF" Margin="0,6,0,18"/>
+            <DockPanel>
+                <ui:FluentButton DockPanel.Dock="Right" Content="浏览…" Click="Browse" Margin="10,0,0,0"/>
+                <TextBlock x:Name="Package" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+            </DockPanel>
+            <TextBlock x:Name="Link" Margin="0,8,0,12" Foreground="#A9BED7" TextWrapping="Wrap"/>
+            <Border Background="#202E42" CornerRadius="6" Padding="12">
+                <TextBlock TextWrapping="Wrap" Text="发布后更新 latest.json，按版本号只保留最近两版 Haiyu 安装包。更早的安装包将从 R2 删除。"/>
+            </Border>
+            <TextBlock Text="①  账户 ID（Account ID）" FontWeight="SemiBold" Margin="0,14,0,3"/>
+            <TextBlock Text="在 R2 概述 → 账户详细信息中复制 32 位账户 ID。不要填「令牌值」。" TextWrapping="Wrap" FontSize="13" Foreground="#B5CBE4" Margin="0,0,0,5"/>
+            <ui:FluentTextBox x:Name="Account"/>
+            <TextBlock Text="②  访问密钥 ID（Access Key ID）" FontWeight="SemiBold" Margin="0,12,0,3"/>
+            <TextBlock Text="在创建令牌后的「为 S3 客户端使用以下凭据」中复制第一项。" TextWrapping="Wrap" FontSize="13" Foreground="#B5CBE4" Margin="0,0,0,5"/>
+            <PasswordBox x:Name="Access"/>
+            <TextBlock Text="③  机密访问密钥（Secret Access Key）" FontWeight="SemiBold" Margin="0,12,0,3"/>
+            <TextBlock Text="复制同一组 S3 凭据的第二项「机密访问密钥」。此密钥仅在创建时显示。" TextWrapping="Wrap" FontSize="13" Foreground="#B5CBE4" Margin="0,0,0,5"/>
+            <PasswordBox x:Name="Secret"/>
+            <CheckBox x:Name="Remember" Margin="0,14,0,0" Foreground="White" Content="仅在此 Windows 用户下加密记住凭据" Unchecked="Forget"/>
+        </StackPanel>
+    </ScrollViewer>
+ </DockPanel>
+</Window>
