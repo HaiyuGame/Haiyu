@@ -1,6 +1,6 @@
 using System.Globalization;
-using Haiyu.Helpers;
 using Haiyu.Plugin.Common.LegacyMessageBox;
+using Haiyu.Plugin.Services;
 using Microsoft.Extensions.Hosting;
 using Microsoft.UI.Xaml.Settings;
 using Microsoft.Windows.ApplicationModel.Resources;
@@ -39,7 +39,6 @@ public partial class App : ClientApplication
             "Haiyu_Main"
         );
         mainInstance.Activated += MainInstance_Activated;
-        
     }
 
     private async void MainInstance_Activated(object? sender, AppActivationArguments e)
@@ -86,7 +85,10 @@ public partial class App : ClientApplication
             Instance
                 .Host.Services.GetRequiredKeyedService<LoggerService>("AppLog")
                 .WriteError($"{e.Exception}\n{e.Exception.StackTrace}");
-            LegacyMessageBox.ShowError(e.Message + e.Exception.StackTrace,LanguageService.GetString("App_ShowErrorWarning"));
+            LegacyMessageBox.ShowError(
+                e.Message + e.Exception.StackTrace,
+                LanguageService.GetString("App_ShowErrorWarning")
+            );
         }
         catch (Exception ex)
         {
@@ -132,7 +134,7 @@ public partial class App : ClientApplication
 
         Instance.Host.Services.GetKeyedService<LoggerService>("AppLog").WriteInfo("启动程序中……");
 
-        await LanguageService.InitAsync();
+        await LanguageService.InitAsync(Instance.Host.Services.GetRequiredService<AppSettings>());
         await Instance.Host.Services.GetRequiredService<IAppContext<App>>().LauncherAsync(this);
         await SetTheme();
         _screenCaptureService = Instance.Host.Services.GetRequiredService<IScreenCaptureService>();
@@ -156,7 +158,9 @@ public partial class App : ClientApplication
         {
             try
             {
-                await Instance.Host.Services.GetRequiredService<IWindowManager>().CloseAllWindowsAsync();
+                await Instance
+                    .Host.Services.GetRequiredService<IWindowManager>()
+                    .CloseAllWindowsAsync();
             }
             finally
             {

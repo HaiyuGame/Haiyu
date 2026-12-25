@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="Haiyu.DynamicIsland.Views.Music.MusicCompactView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:control="using:Haiyu.DynamicIsland.Controls">
+    <Grid
+        Height="36"
+        MinWidth="188"
+        MaxWidth="276"
+        Padding="7,0,12,0"
+        Background="Transparent"
+        ColumnSpacing="9">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <Border
+            Width="24"
+            Height="24"
+            VerticalAlignment="Center"
+            Background="{x:Bind CreateAccentBrush(ViewModel.AccentColor), Mode=OneWay}"
+            CornerRadius="12">
+            <FontIcon
+                FontFamily="Segoe Fluent Icons"
+                FontSize="12"
+                Foreground="#FFFFFFFF"
+                Glyph="{x:Bind ViewModel.CurrentGlyph, Mode=OneWay}" />
+        </Border>
+
+        <TextBlock
+            Grid.Column="1"
+            MaxWidth="168"
+            VerticalAlignment="Center"
+            FontSize="12.5"
+            FontWeight="SemiBold"
+            Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+            Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+            TextTrimming="CharacterEllipsis"
+            TextWrapping="NoWrap" />
+
+        <control:AudioVisualizerBars
+            Grid.Column="2"
+            Height="14"
+            BarBrush="{x:Bind CreateAccentBrush(ViewModel.AccentColor), Mode=OneWay}"
+            BarCount="4"
+            BarSpacing="2"
+            BarWidth="2.5"
+            IsActive="{x:Bind ViewModel.IsPlaying, Mode=OneWay}" />
+    </Grid>
+</UserControl>

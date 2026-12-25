@@ -7,6 +7,7 @@
     xmlns:converter="using:Haiyu.Converter"
     xmlns:local="using:Haiyu"
     xmlns:media="using:CommunityToolkit.WinUI.Media"
+    xmlns:islandStyles="using:Haiyu.DynamicIsland.Styles"
     xmlns:property="using:Haiyu.Controls.Propertys"
     xmlns:tool="using:Haiyu.Common">
     <tool:ClientApplication.Resources>
@@ -36,6 +37,8 @@
                 <ResourceDictionary Source="ms-appx:///Haiyu.Controls/Controls/Styles/LoadingCard.xaml" />
                 <ResourceDictionary Source="ms-appx:///Haiyu.Controls/Controls/Styles/StorageRing.xaml" />
                 <ResourceDictionary Source="ms-appx:///Haiyu.Controls/Controls/Styles/SettingsCardStyle.xaml" />
+                <ResourceDictionary Source="ms-appx:///Haiyu.DynamicIsland/Styles/DynamicIsland.xaml" />
+                <islandStyles:DynamicIslandTemplates />
                 <ResourceDictionary Source="ms-appx:///CommunityToolkit.WinUI.Controls.Segmented/Segmented/Segmented.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <converter:BoolReversalConvert x:Key="BoolReversalConvert" />

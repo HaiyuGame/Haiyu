@@ -1,6 +1,7 @@
 using Haiyu.Common.Contracts;
 using Haiyu.Common.QR;
 using Haiyu.Models.Dialogs;
+using Haiyu.Plugin.Services;
 using Microsoft.Graphics.Canvas;
 using Waves.Api.Models.QRLogin;
 using Windows.Graphics.Capture;

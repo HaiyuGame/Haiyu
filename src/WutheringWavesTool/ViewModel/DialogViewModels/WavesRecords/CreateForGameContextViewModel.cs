@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using System.Web;
 using ABI.System;
 using Haiyu.Common.Contracts;
+using Haiyu.Plugin.Services;
 
 namespace Haiyu.ViewModel.DialogViewModels.WavesRecords;
 

@@ -1,4 +1,5 @@
-﻿using Windows.System;
+using Haiyu.Plugin.Services;
+using Windows.System;
 
 namespace Haiyu.Models.Wrapper.Wiki
 {

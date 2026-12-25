@@ -1,5 +1,5 @@
 using Haiyu.Controls.Models;
-using Haiyu.Helpers;
+using Haiyu.Plugin.Services;
 using System.Security.Cryptography;
 
 namespace Haiyu.Services;

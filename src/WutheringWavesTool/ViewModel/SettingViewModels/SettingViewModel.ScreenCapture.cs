@@ -1,4 +1,5 @@
 using Haiyu.Plugin.Extensions;
+using Haiyu.Plugin.Services;
 
 namespace Haiyu.ViewModel;
 

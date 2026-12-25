@@ -1,3 +1,4 @@
+using Haiyu.Plugin.Services;
 using Microsoft.Extensions.Options;
 using Waves.Settings;
 

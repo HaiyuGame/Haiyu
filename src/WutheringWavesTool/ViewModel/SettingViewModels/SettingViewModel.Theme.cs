@@ -1,3 +1,4 @@
+using Haiyu.Plugin.Services;
 using Microsoft.Windows.AppLifecycle;
 using Windows.ApplicationModel.Core;
 

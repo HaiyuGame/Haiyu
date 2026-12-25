@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using System.Text.Encodings.Web;
 using Haiyu.Common.KuroWebView;
+using Haiyu.Plugin.Services;
 
 namespace Haiyu.Common.KuroWebView.Initializer
 {

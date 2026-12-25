@@ -1,4 +1,6 @@
-﻿namespace Haiyu.Models.Wrapper;
+using Haiyu.Plugin.Services;
+
+namespace Haiyu.Models.Wrapper;
 
 public sealed partial class CommunitySwitchPageWrapper : ObservableObject
 {

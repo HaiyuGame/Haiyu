@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Haiyu.Common.Contracts;
 using Haiyu.KuroClient.Helper;
+using Haiyu.Plugin.Services;
 using Waves.Core.Helpers;
 
 namespace Haiyu.ViewModel.DialogViewModels;

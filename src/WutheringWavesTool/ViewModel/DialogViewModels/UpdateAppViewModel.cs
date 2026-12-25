@@ -5,6 +5,7 @@ using Haiyu.Common.Contracts;
 using Haiyu.Plugin.Common.LegacyMessageBox;
 using Haiyu.Plugin.Contracts;
 using Haiyu.Plugin.Models;
+using Haiyu.Plugin.Services;
 
 namespace Haiyu.ViewModel.DialogViewModels;
 

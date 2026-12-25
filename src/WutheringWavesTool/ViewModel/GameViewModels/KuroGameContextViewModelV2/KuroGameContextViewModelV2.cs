@@ -2,6 +2,7 @@ using Cacheing.Contracts;
 using Haiyu.Controls.Models;
 using Haiyu.Models.Dialogs;
 using Haiyu.Models.Enums;
+using Haiyu.Plugin.Services;
 using Waves.Core.Models.Enums;
 using Waves.Core.Models.Options;
 using Waves.Core.Services;

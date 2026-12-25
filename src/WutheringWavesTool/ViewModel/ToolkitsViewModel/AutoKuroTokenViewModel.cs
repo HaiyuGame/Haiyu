@@ -1,4 +1,4 @@
-﻿using System.Text;
+using System.Text;
 using System.Net.Sockets;
 using System.Net.WebSockets;
 using ChromeCDPSharp.Common;
@@ -9,6 +9,7 @@ using Waves.Core.Common;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Security.Credentials.UI;
 using ZXing.Aztec.Internal;
+using Haiyu.Plugin.Services;
 
 namespace Haiyu.ViewModel.ToolkitsViewModel;
 

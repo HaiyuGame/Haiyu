@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Haiyu.Plugin.Services;
 using Waves.Core.Models.Enums;
 
 namespace Haiyu.ViewModel.GameViewModels;

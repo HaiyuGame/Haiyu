@@ -1,0 +1,242 @@
+using System.ComponentModel;
+using Haiyu.DynamicIsland.Contracts;
+using Haiyu.DynamicIsland.Controls;
+
+namespace Haiyu.DynamicIsland.ViewModels;
+
+/// <summary>
+/// 连接 <see cref="IDynamicIslandService"/>（DI 容器）与 <c>ShellPage</c> 中
+/// <see cref="DynamicIslandControl"/> 的轻量 ViewModel 桥梁。
+/// 自动发现并注册容器中的所有 <see cref="IDynamicIslandItem"/> 实例，启动时默认保持未激活状态。
+/// </summary>
+public sealed partial class DynamicIslandHostViewModel : ObservableObject, IDisposable
+{
+    private readonly IDynamicIslandService _service;
+    private readonly Dictionary<string, IDynamicIslandItem> _registeredMap = new(StringComparer.Ordinal);
+    private IDynamicIslandItem? _subscribedItem;
+    private bool _disposed;
+
+    public DynamicIslandHostViewModel(
+        IDynamicIslandService service,
+        IEnumerable<IDynamicIslandItem> capsules
+    )
+    {
+        _service = service;
+        _service.PropertyChanged += OnServicePropertyChanged;
+
+        foreach (var capsule in capsules)
+        {
+            _registeredMap[capsule.Id] = capsule;
+            _service.Register(capsule);
+        }
+
+        SyncFromService();
+    }
+
+    public IDynamicIslandService Service => _service;
+
+    public ReadOnlyObservableCollection<IDynamicIslandItem> ActiveItems => _service.ActiveItems;
+
+    public IDynamicIslandItem? CurrentItem
+    {
+        get => _service.CurrentItem;
+        set
+        {
+            if (value is not null && !ReferenceEquals(_service.CurrentItem, value))
+            {
+                _service.SwitchTo(value);
+            }
+        }
+    }
+
+    public DynamicIslandState CurrentState
+    {
+        get => _service.CurrentState;
+        set
+        {
+            if (_service.CurrentState != value)
+            {
+                _service.CurrentState = value;
+            }
+        }
+    }
+
+    public Color? AccentColor => _service.CurrentItem?.AccentColor;
+
+    public bool CanExtend => _service.CurrentItem?.CanExtend ?? false;
+
+    public bool HasMultipleActiveItems => _service.HasMultipleActiveItems;
+
+    public int ActiveItemCount => _service.ActiveItems.Count;
+
+    public int SelectedItemIndex
+    {
+        get => _service.SelectedActiveIndex;
+        set
+        {
+            if (_service.SelectedActiveIndex != value)
+            {
+                _service.SwitchToIndex(value);
+            }
+        }
+    }
+
+    public bool HasPreloadedItems => _service.HasPreloadedItems;
+
+    public bool IsMusicActive => IsCapsuleActive("music");
+
+    public bool IsStatusActive => IsCapsuleActive("status-demo");
+
+    public bool IsAnyActive => _service.ActiveItems.Count > 0;
+
+    private bool IsCapsuleActive(string id) =>
+        _registeredMap.TryGetValue(id, out var item) && _service.ActiveItems.Contains(item);
+
+    [RelayCommand]
+    private void ToggleCapsule(string? id)
+    {
+        if (string.IsNullOrEmpty(id))
+        {
+            return;
+        }
+
+        if (IsCapsuleActive(id))
+        {
+            _service.Deactivate(id);
+        }
+        else
+        {
+            _service.Activate(id, DynamicIslandState.Compact);
+        }
+
+        NotifyFlags();
+    }
+
+    [RelayCommand]
+    private void ToggleMusicDemo() => ToggleCapsule("music");
+
+    [RelayCommand]
+    private void ToggleStatusDemo() => ToggleCapsule("status-demo");
+
+    [RelayCommand]
+    private void CycleCapsule()
+    {
+        _service.CycleNext();
+    }
+
+    [RelayCommand]
+    private void Collapse()
+    {
+        if (CurrentState is DynamicIslandState.Expanded or DynamicIslandState.Extended)
+        {
+            CurrentState = DynamicIslandState.Compact;
+        }
+    }
+
+    [RelayCommand]
+    private void ActivatePreloaded()
+    {
+        _service.ActivatePreloaded(DynamicIslandState.Expanded);
+        NotifyFlags();
+    }
+
+    [RelayCommand]
+    private void DeactivateAll()
+    {
+        foreach (var item in _service.ActiveItems.ToList())
+        {
+            _service.Deactivate(item.Id);
+        }
+        NotifyFlags();
+    }
+
+    [RelayCommand]
+    private void Hide()
+    {
+        CurrentState = DynamicIslandState.Hidden;
+    }
+
+    private void OnServicePropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        SyncFromService();
+        switch (e.PropertyName)
+        {
+            case nameof(IDynamicIslandService.CurrentItem):
+                OnPropertyChanged(nameof(CurrentItem));
+                OnPropertyChanged(nameof(AccentColor));
+                OnPropertyChanged(nameof(CanExtend));
+                NotifyFlags();
+                break;
+            case nameof(IDynamicIslandService.CurrentState):
+                OnPropertyChanged(nameof(CurrentState));
+                break;
+            case nameof(IDynamicIslandService.ActiveItems):
+            case nameof(IDynamicIslandService.HasMultipleActiveItems):
+                OnPropertyChanged(nameof(HasMultipleActiveItems));
+                OnPropertyChanged(nameof(ActiveItemCount));
+                OnPropertyChanged(nameof(SelectedItemIndex));
+                NotifyFlags();
+                break;
+            case nameof(IDynamicIslandService.SelectedActiveIndex):
+                OnPropertyChanged(nameof(SelectedItemIndex));
+                break;
+            case nameof(IDynamicIslandService.HasPreloadedItems):
+                OnPropertyChanged(nameof(HasPreloadedItems));
+                break;
+        }
+    }
+
+    private void SyncFromService()
+    {
+        var current = _service.CurrentItem;
+        if (!ReferenceEquals(_subscribedItem, current))
+        {
+            if (_subscribedItem is INotifyPropertyChanged oldNpc)
+            {
+                oldNpc.PropertyChanged -= OnCurrentItemPropertyChanged;
+            }
+            _subscribedItem = current;
+            if (_subscribedItem is INotifyPropertyChanged newNpc)
+            {
+                newNpc.PropertyChanged += OnCurrentItemPropertyChanged;
+            }
+        }
+    }
+
+    private void OnCurrentItemPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(IDynamicIslandItem.AccentColor))
+        {
+            OnPropertyChanged(nameof(AccentColor));
+        }
+        else if (e.PropertyName == nameof(IDynamicIslandItem.CanExtend))
+        {
+            OnPropertyChanged(nameof(CanExtend));
+        }
+    }
+
+    private void NotifyFlags()
+    {
+        OnPropertyChanged(nameof(IsMusicActive));
+        OnPropertyChanged(nameof(IsStatusActive));
+        OnPropertyChanged(nameof(IsAnyActive));
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _service.PropertyChanged -= OnServicePropertyChanged;
+
+        if (_subscribedItem is INotifyPropertyChanged oldNpc)
+        {
+            oldNpc.PropertyChanged -= OnCurrentItemPropertyChanged;
+        }
+        _subscribedItem = null;
+        _registeredMap.Clear();
+    }
+}

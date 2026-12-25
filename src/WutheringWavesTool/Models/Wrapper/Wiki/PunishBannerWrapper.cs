@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Haiyu.Plugin.Services;
 using Waves.Api.Models.GameWikiiClient;
 
 namespace Haiyu.Models.Wrapper.Wiki

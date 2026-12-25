@@ -1,0 +1,437 @@
+using Haiyu.DynamicIsland.Contracts;
+using Haiyu.DynamicIsland.Controls;
+
+namespace Haiyu.DynamicIsland.Services;
+
+/// <summary>
+/// 灵动岛默认业务调度服务实现。
+/// 启动时默认无活跃胶囊，因此 <see cref="CurrentState"/> 初始为 <see cref="DynamicIslandState.Hidden"/>。
+/// </summary>
+public sealed partial class DynamicIslandService : ObservableObject, IDynamicIslandService, IDisposable
+{
+    private sealed record RegisteredEntry(IDynamicIslandItem Item, int Order);
+
+    private readonly Dictionary<string, RegisteredEntry> _registered = new(StringComparer.Ordinal);
+    private readonly ObservableCollection<IDynamicIslandItem> _activeItems = new();
+    private readonly ReadOnlyObservableCollection<IDynamicIslandItem> _readOnlyActiveItems;
+    private int _nextOrder;
+    private IDynamicIslandItem? _currentItem;
+    private DynamicIslandState _currentState = DynamicIslandState.Hidden;
+    private long _transientVersion;
+    private bool _disposed;
+
+    public DynamicIslandService()
+    {
+        _readOnlyActiveItems = new ReadOnlyObservableCollection<IDynamicIslandItem>(_activeItems);
+    }
+
+    public ReadOnlyObservableCollection<IDynamicIslandItem> ActiveItems => _readOnlyActiveItems;
+
+    public IDynamicIslandItem? CurrentItem
+    {
+        get => _currentItem;
+        private set
+        {
+            if (ReferenceEquals(_currentItem, value))
+            {
+                return;
+            }
+
+            _currentItem = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SelectedActiveIndex));
+            NotifyActiveItemState();
+        }
+    }
+
+    public DynamicIslandState CurrentState
+    {
+        get => _currentState;
+        set
+        {
+            if (value != DynamicIslandState.Hidden && _currentItem is null)
+            {
+                value = DynamicIslandState.Hidden;
+            }
+
+            if (value == DynamicIslandState.Extended && _currentItem is { CanExtend: false })
+            {
+                value = DynamicIslandState.Expanded;
+            }
+
+            if (_currentState == value)
+            {
+                return;
+            }
+
+            _currentState = value;
+            OnPropertyChanged();
+            NotifyActiveItemState();
+        }
+    }
+
+    public bool HasMultipleActiveItems => _activeItems.Count > 1;
+
+    public int SelectedActiveIndex => _currentItem is null ? -1 : _activeItems.IndexOf(_currentItem);
+
+    public bool HasPreloadedItems => _registered.Values.Any(e => e.Item.IsPreloaded);
+
+    public void Register(IDynamicIslandItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+
+        if (_registered.ContainsKey(item.Id))
+        {
+            Unregister(item.Id);
+        }
+
+        _registered[item.Id] = new RegisteredEntry(item, _nextOrder++);
+        OnPropertyChanged(nameof(HasPreloadedItems));
+
+        if (item.IsActive)
+        {
+            InsertActiveOrdered(item);
+            if (_currentItem is null || item.Priority > _currentItem.Priority)
+            {
+                CurrentItem = item;
+                if (_currentState == DynamicIslandState.Hidden)
+                {
+                    CurrentState = DynamicIslandState.Compact;
+                }
+            }
+        }
+    }
+
+    public void Unregister(string id)
+    {
+        if (!_registered.Remove(id, out var entry))
+        {
+            return;
+        }
+
+        OnPropertyChanged(nameof(HasPreloadedItems));
+
+        bool wasActive = _activeItems.Remove(entry.Item);
+        if (wasActive)
+        {
+            entry.Item.OnDeactivated();
+            NotifyActiveListChanged();
+        }
+
+        if (ReferenceEquals(_currentItem, entry.Item))
+        {
+            SelectFallbackOrHide();
+        }
+    }
+
+    public void Activate(string id, DynamicIslandState? targetState = null)
+    {
+        if (!_registered.TryGetValue(id, out var entry))
+        {
+            return;
+        }
+
+        var item = entry.Item;
+        if (!_activeItems.Contains(item))
+        {
+            InsertActiveOrdered(item);
+            item.OnActivated();
+        }
+
+        bool wasHidden = _currentItem is null || _currentState == DynamicIslandState.Hidden;
+        CurrentItem = item;
+
+        if (targetState.HasValue)
+        {
+            CurrentState = targetState.Value;
+        }
+        else if (wasHidden)
+        {
+            CurrentState = DynamicIslandState.Compact;
+        }
+        else
+        {
+            NotifyActiveItemState();
+        }
+    }
+
+    public void Deactivate(string id)
+    {
+        if (!_registered.TryGetValue(id, out var entry))
+        {
+            return;
+        }
+
+        var item = entry.Item;
+        item.OnIslandStateChanged(DynamicIslandState.Hidden);
+
+        bool removed = _activeItems.Remove(item);
+        if (removed)
+        {
+            item.OnDeactivated();
+            NotifyActiveListChanged();
+        }
+
+        if (ReferenceEquals(_currentItem, item))
+        {
+            SelectFallbackOrHide();
+        }
+    }
+
+    public void SwitchTo(string id, DynamicIslandState? targetState = null)
+    {
+        if (!_registered.TryGetValue(id, out var entry))
+        {
+            return;
+        }
+
+        if (!_activeItems.Contains(entry.Item))
+        {
+            InsertActiveOrdered(entry.Item);
+            entry.Item.OnActivated();
+        }
+
+        CurrentItem = entry.Item;
+        if (targetState.HasValue)
+        {
+            CurrentState = targetState.Value;
+        }
+        else if (_currentState == DynamicIslandState.Hidden)
+        {
+            CurrentState = DynamicIslandState.Compact;
+        }
+        else if (_currentState == DynamicIslandState.Extended && !entry.Item.CanExtend)
+        {
+            CurrentState = DynamicIslandState.Expanded;
+        }
+    }
+
+    public void SwitchTo(IDynamicIslandItem item, DynamicIslandState? targetState = null)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        SwitchTo(item.Id, targetState);
+    }
+
+    public void SwitchToIndex(int index)
+    {
+        if (index < 0 || index >= _activeItems.Count)
+        {
+            return;
+        }
+
+        var target = _activeItems[index];
+        CurrentItem = target;
+
+        if (_currentState == DynamicIslandState.Extended && !target.CanExtend)
+        {
+            CurrentState = DynamicIslandState.Expanded;
+        }
+        else if (_currentState == DynamicIslandState.Hidden)
+        {
+            CurrentState = DynamicIslandState.Compact;
+        }
+    }
+
+    public void ActivatePreloaded(DynamicIslandState targetState = DynamicIslandState.Expanded)
+    {
+        var preloaded = _registered.Values
+            .Where(e => e.Item.IsPreloaded)
+            .OrderByDescending(e => e.Item.Priority)
+            .ThenBy(e => e.Order)
+            .Select(e => e.Item)
+            .ToList();
+
+        if (preloaded.Count == 0)
+        {
+            return;
+        }
+
+        bool addedAny = false;
+        foreach (var item in preloaded)
+        {
+            if (!_activeItems.Contains(item))
+            {
+                _activeItems.Add(item);
+                item.OnActivated();
+                addedAny = true;
+            }
+        }
+
+        if (addedAny)
+        {
+            SortActiveItems();
+            NotifyActiveListChanged();
+        }
+
+        CurrentItem = _activeItems[0];
+        CurrentState = targetState == DynamicIslandState.Hidden ? DynamicIslandState.Compact : targetState;
+    }
+
+    public void CycleNext()
+    {
+        if (_activeItems.Count <= 1)
+        {
+            return;
+        }
+
+        int currentIndex = _currentItem is null ? -1 : _activeItems.IndexOf(_currentItem);
+        int nextIndex = (currentIndex + 1) % _activeItems.Count;
+        var nextItem = _activeItems[nextIndex];
+        CurrentItem = nextItem;
+
+        if (_currentState == DynamicIslandState.Extended && !nextItem.CanExtend)
+        {
+            CurrentState = DynamicIslandState.Expanded;
+        }
+        else if (_currentState == DynamicIslandState.Hidden)
+        {
+            CurrentState = DynamicIslandState.Compact;
+        }
+    }
+
+    public async Task ShowTransientAsync(
+        string id,
+        DynamicIslandState state,
+        TimeSpan duration,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (!_registered.TryGetValue(id, out var entry))
+        {
+            return;
+        }
+
+        long version = ++_transientVersion;
+        var previousItem = _currentItem;
+        var previousState = _currentState;
+        bool wasAlreadyActive = _activeItems.Contains(entry.Item);
+
+        Activate(id, state == DynamicIslandState.Hidden ? DynamicIslandState.Compact : state);
+
+        try
+        {
+            await Task.Delay(duration, cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        if (_transientVersion != version)
+        {
+            return;
+        }
+
+        if (!ReferenceEquals(_currentItem, entry.Item))
+        {
+            return;
+        }
+
+        if (!wasAlreadyActive)
+        {
+            _activeItems.Remove(entry.Item);
+            entry.Item.OnIslandStateChanged(DynamicIslandState.Hidden);
+            OnPropertyChanged(nameof(ActiveItems));
+            OnPropertyChanged(nameof(HasMultipleActiveItems));
+        }
+
+        if (previousItem is not null && _activeItems.Contains(previousItem))
+        {
+            CurrentItem = previousItem;
+            CurrentState = previousState;
+        }
+        else
+        {
+            SelectFallbackOrHide();
+        }
+    }
+
+    private void InsertActiveOrdered(IDynamicIslandItem item)
+    {
+        _activeItems.Add(item);
+        SortActiveItems();
+        NotifyActiveListChanged();
+    }
+
+    private void SortActiveItems()
+    {
+        var sorted = _activeItems
+            .OrderByDescending(item => item.Priority)
+            .ThenBy(item => _registered.TryGetValue(item.Id, out var entry) ? entry.Order : int.MaxValue)
+            .ToList();
+
+        for (int targetIndex = 0; targetIndex < sorted.Count; targetIndex++)
+        {
+            int currentIndex = _activeItems.IndexOf(sorted[targetIndex]);
+            if (currentIndex >= 0 && currentIndex != targetIndex)
+            {
+                _activeItems.Move(currentIndex, targetIndex);
+            }
+        }
+    }
+
+    private void NotifyActiveListChanged()
+    {
+        OnPropertyChanged(nameof(ActiveItems));
+        OnPropertyChanged(nameof(HasMultipleActiveItems));
+        OnPropertyChanged(nameof(SelectedActiveIndex));
+    }
+
+    private void SelectFallbackOrHide()
+    {
+        if (_activeItems.Count > 0)
+        {
+            var next = _activeItems[0];
+            CurrentItem = next;
+            if (_currentState == DynamicIslandState.Extended && !next.CanExtend)
+            {
+                CurrentState = DynamicIslandState.Expanded;
+            }
+            else if (_currentState == DynamicIslandState.Hidden)
+            {
+                CurrentState = DynamicIslandState.Compact;
+            }
+            return;
+        }
+
+        CurrentItem = null;
+        CurrentState = DynamicIslandState.Hidden;
+    }
+
+    private void NotifyActiveItemState()
+    {
+        foreach (var item in _activeItems)
+        {
+            if (ReferenceEquals(item, _currentItem))
+            {
+                item.OnIslandStateChanged(_currentState);
+            }
+            else
+            {
+                item.OnIslandStateChanged(DynamicIslandState.Hidden);
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _transientVersion++;
+
+        foreach (var item in _activeItems.ToList())
+        {
+            item.OnIslandStateChanged(DynamicIslandState.Hidden);
+            item.OnDeactivated();
+        }
+
+        _activeItems.Clear();
+        _registered.Clear();
+        _currentItem = null;
+        _currentState = DynamicIslandState.Hidden;
+    }
+}

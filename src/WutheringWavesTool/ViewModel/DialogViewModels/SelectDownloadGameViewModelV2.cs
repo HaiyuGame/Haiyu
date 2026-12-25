@@ -1,6 +1,7 @@
 using GrayExtension;
 using Haiyu.Common.Contracts;
 using Haiyu.Models.Dialogs;
+using Haiyu.Plugin.Services;
 using Waves.Core.Models.Enums;
 using Waves.Core.Models.Options;
 using Waves.Core.Services.GameResourceProvider;

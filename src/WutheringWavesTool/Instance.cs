@@ -1,7 +1,9 @@
 using Cacheing;
 using GrayExtension;
 using Haiyu.Common.Contracts;
-using Haiyu.Helpers;
+using Haiyu.DynamicIsland.Contracts;
+using Haiyu.DynamicIsland.Services;
+using Haiyu.DynamicIsland.ViewModels;
 using Haiyu.Pages.Communitys;
 using Haiyu.Pages.Dialogs.WavesRecords;
 using Haiyu.Pages.Toolkits;
@@ -132,6 +134,11 @@ public static class InstanceBuilderExtensions
                     )
                     .AddHostedService<RpcService>(s => s.GetRequiredService<RpcService>())
                     .AddSingleton<IRuntimeStatusService, RuntimeStatusService>()
+                    .AddDynamicIsland(island =>
+                    {
+                        island.AddCapsule<MusicIslandItemViewModel>();
+                        island.AddCapsule<StatusIslandItemViewModel>();
+                    })
                     .AddTransient<RuntimeStatusViewModel>()
                     .AddSingleton<AppSettings>()
                     .AddSingleton<RpcSettings>()

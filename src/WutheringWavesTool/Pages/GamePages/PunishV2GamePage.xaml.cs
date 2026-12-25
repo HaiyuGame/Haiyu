@@ -1,5 +1,6 @@
 using CommunityToolkit.WinUI.Animations;
 using Haiyu.Common.Contracts;
+using Haiyu.Plugin.Services;
 using Haiyu.ViewModel.GameViewModels.GameContexts;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;

@@ -1,6 +1,7 @@
 using ABI.Models;
 using ABIRuntime.Abstractions;
 using Haiyu.Common.Contracts;
+using Haiyu.Plugin.Services;
 
 namespace Haiyu.ViewModel.DialogViewModels;
 

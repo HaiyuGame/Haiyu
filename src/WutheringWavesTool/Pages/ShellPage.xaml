@@ -11,8 +11,9 @@
     xmlns:control="using:Haiyu.Controls"
     xmlns:cui="using:CommunityToolkit.WinUI"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:helper="using:Haiyu.Helpers"
+    xmlns:helper="using:Haiyu.Plugin.Services"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
+    xmlns:island="using:Haiyu.DynamicIsland.Controls"
     xmlns:local="using:Haiyu.Pages"
     xmlns:m="using:Waves.Api.Models"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -76,7 +77,59 @@
                                 Stretch="UniformToFill" />
                             <Button.Flyout>
                                 <Flyout Placement="BottomEdgeAlignedLeft">
-                                    <control:RuntimeStatusPanel ViewModel="{x:Bind ViewModel.RuntimeStatus}" />
+                                    <StackPanel Spacing="10">
+                                        <control:RuntimeStatusPanel ViewModel="{x:Bind ViewModel.RuntimeStatus}" />
+                                        <Grid
+                                            Width="300"
+                                            Padding="14,12"
+                                            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                                            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            RowSpacing="8">
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <Grid>
+                                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                                    <FontIcon
+                                                        FontFamily="Segoe Fluent Icons"
+                                                        FontSize="14"
+                                                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                                        Glyph="&#xE8D6;" />
+                                                    <TextBlock
+                                                        FontSize="13"
+                                                        FontWeight="SemiBold"
+                                                        Text="灵动岛示例" />
+                                                </StackPanel>
+                                                <TextBlock
+                                                    HorizontalAlignment="Right"
+                                                    VerticalAlignment="Center"
+                                                    FontSize="11"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                    Text="预载圆点" />
+                                            </Grid>
+                                            <StackPanel
+                                                Grid.Row="1"
+                                                Orientation="Horizontal"
+                                                Spacing="6">
+                                                <Button
+                                                    Command="{x:Bind ViewModel.DynamicIsland.ToggleMusicDemoCommand}"
+                                                    Content="音乐胶囊"
+                                                    CornerRadius="6" />
+                                                <Button
+                                                    Command="{x:Bind ViewModel.DynamicIsland.ToggleStatusDemoCommand}"
+                                                    Content="状态胶囊"
+                                                    CornerRadius="6" />
+                                                <Button
+                                                    Command="{x:Bind ViewModel.DynamicIsland.CycleCapsuleCommand}"
+                                                    Content="切换"
+                                                    CornerRadius="6"
+                                                    IsEnabled="{x:Bind ViewModel.DynamicIsland.HasMultipleActiveItems, Mode=OneWay}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
                                 </Flyout>
                             </Button.Flyout>
                         </Button>
@@ -543,5 +596,21 @@
                 </SplitView.Pane>
             </SplitView>
         </Grid>
+
+        <!--  顶层灵动岛悬浮层：与标题栏布局高度及内容页面解耦  -->
+        <island:DynamicIslandControl
+            x:Name="dynamicIsland"
+            Grid.RowSpan="2"
+            AccentColor="{x:Bind ViewModel.DynamicIsland.AccentColor, Mode=OneWay}"
+            CanExtend="{x:Bind ViewModel.DynamicIsland.CanExtend, Mode=OneWay}"
+            Canvas.ZIndex="20"
+            CompactTemplateSelector="{StaticResource DynamicIslandCompactSelector}"
+            ExpandedTemplateSelector="{StaticResource DynamicIslandExpandedSelector}"
+            ExtendedTemplateSelector="{StaticResource DynamicIslandExtendedSelector}"
+            IdleDotCommand="{x:Bind ViewModel.DynamicIsland.ActivatePreloadedCommand}"
+            ItemsSource="{x:Bind ViewModel.DynamicIsland.ActiveItems, Mode=OneWay}"
+            SelectedItem="{x:Bind ViewModel.DynamicIsland.CurrentItem, Mode=TwoWay}"
+            ShowIdleDot="{x:Bind ViewModel.DynamicIsland.HasPreloadedItems, Mode=OneWay}"
+            State="{x:Bind ViewModel.DynamicIsland.CurrentState, Mode=TwoWay}" />
     </Grid>
 </Page>

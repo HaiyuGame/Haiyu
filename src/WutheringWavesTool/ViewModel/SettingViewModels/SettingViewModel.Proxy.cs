@@ -1,4 +1,5 @@
 using Haiyu.Models.Settings;
+using Haiyu.Plugin.Services;
 using Microsoft.Windows.AppLifecycle;
 using Waves.Settings.Models;
 using Windows.ApplicationModel.Core;

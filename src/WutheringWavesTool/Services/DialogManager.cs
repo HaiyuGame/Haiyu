@@ -2,6 +2,7 @@ using Haiyu.Common.Contracts;
 using Haiyu.Models.Dialogs;
 using Haiyu.Pages.Dialogs.WavesRecords;
 using Haiyu.Plugin.Models;
+using Haiyu.Plugin.Services;
 using Waves.Api.Models.CloudGame;
 using Waves.Core.Models.CloudGame;
 using Waves.Core.Models.Enums;

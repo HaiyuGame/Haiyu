@@ -1,3 +1,4 @@
+using Haiyu.Plugin.Services;
 using Waves.Core.Models.Enums;
 
 namespace Haiyu.ViewModel.GameViewModels;

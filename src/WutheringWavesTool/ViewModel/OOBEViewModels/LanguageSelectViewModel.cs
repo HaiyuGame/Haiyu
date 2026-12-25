@@ -1,4 +1,4 @@
-﻿using Haiyu.Helpers;
+using Haiyu.Plugin.Services;
 using Microsoft.Windows.AppLifecycle;
 using Microsoft.Windows.Globalization;
 using Windows.ApplicationModel.Core;

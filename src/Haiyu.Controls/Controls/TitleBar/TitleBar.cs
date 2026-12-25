@@ -26,6 +26,26 @@ public partial class TitleBar : ContentControl
     private ColumnDefinition RightDropColumn;
     private ColumnDefinition LeftPaddingColumn;
     private ColumnDefinition RightPaddingColumn;
+    private double _centerExclusionWidth;
+
+    /// <summary>
+    /// 在标题栏中央预留水平避让宽度（单位 DIP），将其从原生拖动矩形中扣空，
+    /// 使居中悬浮的交互控件（如灵动岛）能正常接收点击。
+    /// </summary>
+    public void SetCenterExclusionWidth(double dipWidth)
+    {
+        double clamped = Math.Max(0.0, dipWidth);
+        if (Math.Abs(clamped - _centerExclusionWidth) < 1.0 && !(clamped == 0.0 && _centerExclusionWidth != 0.0))
+        {
+            return;
+        }
+
+        _centerExclusionWidth = clamped;
+        if (Window is not null)
+        {
+            MakeDragLength();
+        }
+    }
 
     protected override void OnApplyTemplate()
     {
@@ -197,6 +217,49 @@ public partial class TitleBar : ContentControl
         dragRectsList.Add(dragRectR);
         if (this.ContentRects != null)
             dragRectsList.AddRange(this.ContentRects);
+        if (_centerExclusionWidth > 0.0 && this.ActualWidth > 0.0)
+        {
+            double centerX = (this.ActualWidth * 0.5) * ScaleAdjustment;
+            double halfWidth = (_centerExclusionWidth * 0.5 + 8.0) * ScaleAdjustment;
+            int excludeLeft = (int)Math.Floor(centerX - halfWidth);
+            int excludeRight = (int)Math.Ceiling(centerX + halfWidth);
+            dragRectsList = SplitRectanglesAroundGap(dragRectsList, excludeLeft, excludeRight);
+        }
         Window.AppWindow.TitleBar.SetDragRectangles(dragRectsList.ToArray());
+    }
+
+    private static List<Windows.Graphics.RectInt32> SplitRectanglesAroundGap(
+        List<Windows.Graphics.RectInt32> rects,
+        int excludeLeft,
+        int excludeRight
+    )
+    {
+        var result = new List<Windows.Graphics.RectInt32>(rects.Count + 1);
+        foreach (var rect in rects)
+        {
+            if (rect.Width <= 0 || rect.Height <= 0)
+            {
+                continue;
+            }
+
+            int rectLeft = rect.X;
+            int rectRight = rect.X + rect.Width;
+            if (rectRight <= excludeLeft || rectLeft >= excludeRight)
+            {
+                result.Add(rect);
+                continue;
+            }
+
+            if (rectLeft < excludeLeft)
+            {
+                result.Add(new Windows.Graphics.RectInt32(rectLeft, rect.Y, excludeLeft - rectLeft, rect.Height));
+            }
+
+            if (rectRight > excludeRight)
+            {
+                result.Add(new Windows.Graphics.RectInt32(excludeRight, rect.Y, rectRight - excludeRight, rect.Height));
+            }
+        }
+        return result;
     }
 }

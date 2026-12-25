@@ -1,6 +1,7 @@
 using CommunityToolkit.WinUI;
 using GrayExtension;
 using Haiyu.Plugin.Contracts;
+using Haiyu.Plugin.Services;
 using Microsoft.UI.Dispatching;
 using Waves.Core.Contracts.CloudGame;
 using Waves.Core.GameContext.ContextsV2;

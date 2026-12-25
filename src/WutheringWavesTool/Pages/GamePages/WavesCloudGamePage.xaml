@@ -7,7 +7,7 @@
     xmlns:api="using:Waves.Api.Models.CloudGame"
     xmlns:cloud="using:Waves.Core.Models.CloudGame"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:helper="using:Haiyu.Helpers"
+    xmlns:helper="using:Haiyu.Plugin.Services"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:labs="using:CommunityToolkit.WinUI.Controls"
     xmlns:local="using:Haiyu.Pages.GamePages"

@@ -57,6 +57,10 @@
     <BuildType Solution="All|*" Project="Debug" />
     <Platform Project="x64" />
   </Project>
+  <Project Path="Haiyu.DynamicIsland/Haiyu.DynamicIsland.csproj" Id="0029b927-b3db-4e28-a3f2-66dae67bf0a9">
+    <BuildType Solution="All|*" Project="Debug" />
+    <Platform Project="x64" />
+  </Project>
   <Project Path="Haiyu.Charts.WinUI/Haiyu.Charts.WinUI.csproj">
     <BuildType Solution="All|*" Project="Debug" />
     <Platform Project="x64" />

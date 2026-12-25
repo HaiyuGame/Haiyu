@@ -1,5 +1,6 @@
 using Haiyu.Common.Contracts;
 using Haiyu.Common.KuroWebView;
+using Haiyu.Plugin.Services;
 
 namespace Haiyu.ViewModel.DialogViewModels;
 

@@ -1,7 +1,8 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
+using Haiyu.Plugin.Services;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
 

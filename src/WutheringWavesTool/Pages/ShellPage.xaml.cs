@@ -33,6 +33,12 @@ public sealed partial class ShellPage : Page, IDisposable
             shell.MainTitle = this.titlebar;
         }
         this.ViewModel.AppContext.WallpaperService.RegisterMediaHost(mediaControl);
+        dynamicIsland.InteractiveWidthChanged += OnDynamicIslandInteractiveWidthChanged;
+    }
+
+    private void OnDynamicIslandInteractiveWidthChanged(double width)
+    {
+        titlebar.SetCenterExclusionWidth(width);
     }
 
     private void HomeNavigationService_Navigated(object sender, NavigationEventArgs e)
@@ -114,6 +120,12 @@ public sealed partial class ShellPage : Page, IDisposable
         ViewModel.WindowManager.Shell.TipShow.Owner = null;
         ViewModel.WindowManager.Shell.DialogManager.UnRegisterRoot();
         ViewModel.AppContext.WallpaperService.UnregisterMediaHost(mediaControl);
+        dynamicIsland.InteractiveWidthChanged -= OnDynamicIslandInteractiveWidthChanged;
+        dynamicIsland.ItemsSource = null;
+        dynamicIsland.SelectedItem = null;
+        dynamicIsland.IdleDotCommand = null;
+        ViewModel.DynamicIsland.Dispose();
+        titlebar.SetCenterExclusionWidth(0);
         Bindings.StopTracking();
     }
 

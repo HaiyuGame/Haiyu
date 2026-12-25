@@ -8,7 +8,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:ext="using:Haiyu.Plugin.Extensions"
     xmlns:gamer="using:Waves.Api.Models.Communitys"
-    xmlns:helper="using:Haiyu.Helpers"
+    xmlns:helper="using:Haiyu.Plugin.Services"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:item="using:Haiyu.Models"
     xmlns:local="using:Haiyu.Pages"

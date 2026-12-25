@@ -5,6 +5,7 @@ using Microsoft.UI;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using WinRT.Interop;
+using Haiyu.Plugin.Services;
 
 namespace Haiyu.Common.Bases;
 

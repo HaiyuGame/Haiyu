@@ -1,4 +1,5 @@
 using Haiyu.Common.Contracts;
+using Haiyu.Plugin.Services;
 using Waves.Core.Models.Enums;
 
 namespace Haiyu.ViewModel.DialogViewModels;

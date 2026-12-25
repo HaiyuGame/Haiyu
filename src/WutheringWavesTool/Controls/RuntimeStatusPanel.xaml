@@ -3,7 +3,7 @@
     x:Class="Haiyu.Controls.RuntimeStatusPanel"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:helper="using:Haiyu.Helpers">
+    xmlns:helper="using:Haiyu.Plugin.Services">
     <StackPanel Width="300" Spacing="8">
         <StackPanel Orientation="Horizontal" Spacing="10">
             <FontIcon

@@ -6,6 +6,7 @@ using Waves.Core.Models.Options;
 using Waves.Core.Models.Enums;
 using Waves.Core.Services;
 using Waves.Core.Services.GameResourceProvider;
+using Haiyu.Plugin.Services;
 
 namespace Haiyu.ViewModel.DialogViewModels;
 

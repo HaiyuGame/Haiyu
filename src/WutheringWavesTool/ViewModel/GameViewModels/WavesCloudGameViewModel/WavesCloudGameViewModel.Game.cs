@@ -1,4 +1,4 @@
-using Haiyu.Helpers;
+using Haiyu.Plugin.Services;
 using Waves.Api.Models.CloudGame;
 
 namespace Haiyu.ViewModel.GameViewModels;

@@ -2,6 +2,7 @@ using System.Security.Principal;
 using Haiyu.Common.KuroWebView;
 using Haiyu.Models.Wrapper;
 using Haiyu.Plugin.Extensions;
+using Haiyu.Plugin.Services;
 using Microsoft.WindowsAppSDK;
 using Waves.Core.Common;
 using Waves.Settings;

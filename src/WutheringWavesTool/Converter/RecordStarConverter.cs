@@ -1,4 +1,6 @@
-﻿namespace Haiyu.Converter;
+using Haiyu.Plugin.Services;
+
+namespace Haiyu.Converter;
 
 public partial class RecordStarConverter : IValueConverter
 {

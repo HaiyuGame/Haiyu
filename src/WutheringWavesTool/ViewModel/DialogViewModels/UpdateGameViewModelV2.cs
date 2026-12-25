@@ -9,6 +9,7 @@ using Haiyu.Plugin.Common.LegacyMessageBox;
 using Waves.Core.Helpers;
 using Waves.Core.Models.Enums;
 using Windows.System;
+using Haiyu.Plugin.Services;
 
 namespace Haiyu.ViewModel.DialogViewModels;
 

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ResourceDictionary
+    x:Class="Haiyu.DynamicIsland.Styles.DynamicIslandTemplates"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:music="using:Haiyu.DynamicIsland.Views.Music"
+    xmlns:selector="using:Haiyu.DynamicIsland.Selectors"
+    xmlns:status="using:Haiyu.DynamicIsland.Views.Status"
+    xmlns:vm="using:Haiyu.DynamicIsland.ViewModels">
+
+    <!--  紧凑态槽位模板选择器  -->
+    <DataTemplate x:Key="MusicCompactTemplate" x:DataType="vm:MusicIslandItemViewModel">
+        <music:MusicCompactView ViewModel="{x:Bind}" />
+    </DataTemplate>
+    <DataTemplate x:Key="StatusCompactTemplate" x:DataType="vm:StatusIslandItemViewModel">
+        <status:StatusCompactView ViewModel="{x:Bind}" />
+    </DataTemplate>
+    <selector:DynamicIslandSlotTemplateSelector
+        x:Key="DynamicIslandCompactSelector"
+        MusicTemplate="{StaticResource MusicCompactTemplate}"
+        StatusTemplate="{StaticResource StatusCompactTemplate}" />
+
+    <!--  展开态槽位模板选择器  -->
+    <DataTemplate x:Key="MusicExpandedTemplate" x:DataType="vm:MusicIslandItemViewModel">
+        <music:MusicExpandedView ViewModel="{x:Bind}" />
+    </DataTemplate>
+    <DataTemplate x:Key="StatusExpandedTemplate" x:DataType="vm:StatusIslandItemViewModel">
+        <status:StatusExpandedView ViewModel="{x:Bind}" />
+    </DataTemplate>
+    <selector:DynamicIslandSlotTemplateSelector
+        x:Key="DynamicIslandExpandedSelector"
+        MusicTemplate="{StaticResource MusicExpandedTemplate}"
+        StatusTemplate="{StaticResource StatusExpandedTemplate}" />
+
+    <!--  拓展态槽位模板选择器  -->
+    <DataTemplate x:Key="MusicExtendedTemplate" x:DataType="vm:MusicIslandItemViewModel">
+        <music:MusicExtendedView ViewModel="{x:Bind}" />
+    </DataTemplate>
+    <DataTemplate x:Key="StatusExtendedTemplate" x:DataType="vm:StatusIslandItemViewModel">
+        <status:StatusExtendedView ViewModel="{x:Bind}" />
+    </DataTemplate>
+    <selector:DynamicIslandSlotTemplateSelector
+        x:Key="DynamicIslandExtendedSelector"
+        MusicTemplate="{StaticResource MusicExtendedTemplate}"
+        StatusTemplate="{StaticResource StatusExtendedTemplate}" />
+</ResourceDictionary>

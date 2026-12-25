@@ -1,3 +1,5 @@
+using Haiyu.Plugin.Services;
+
 namespace Haiyu.Common.KuroWebView;
 
 public static class CloudGameBuilder

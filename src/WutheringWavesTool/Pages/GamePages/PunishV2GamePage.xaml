@@ -10,7 +10,7 @@
     xmlns:control="using:Haiyu.Controls"
     xmlns:convert="using:Haiyu.Converter.DownloadState"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:helper="using:Haiyu.Helpers"
+    xmlns:helper="using:Haiyu.Plugin.Services"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:item="using:Waves.Core.Models"
     xmlns:launcheModel="using:Waves.Api.Models"
