@@ -21,6 +21,11 @@
     <IsAotCompatible>True</IsAotCompatible>
   </PropertyGroup>
   <ItemGroup>
+    <None Remove="Views\ServerSelect\ServerSelectCompactView.xaml" />
+    <None Remove="Views\ServerSelect\ServerSelectExpandedView.xaml" />
+    <None Remove="Views\ServerSelect\ServerSelectExtendedView.xaml" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
@@ -40,5 +45,20 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Haiyu.Controls\Haiyu.Controls.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Page Update="Views\ServerSelect\ServerSelectExtendedView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+  <ItemGroup>
+    <Page Update="Views\ServerSelect\ServerSelectExpandedView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+  </ItemGroup>
+  <ItemGroup>
+    <Page Update="Views\ServerSelect\ServerSelectCompactView.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
   </ItemGroup>
 </Project>
