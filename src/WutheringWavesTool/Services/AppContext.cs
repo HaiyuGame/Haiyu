@@ -223,7 +223,10 @@ public class AppContext<T> : IAppContext<T>
                 return;
             }
             IUpdateService? service = null;
-            if ((await WindowManager.AppSettings.GetUpdateTypeAsync()) == "Github")
+            var source = await WindowManager.AppSettings.GetUpdateTypeAsync();
+            if (source == "Cloudflare")
+                service = Instance.Host.Services.GetRequiredKeyedService<IUpdateService>("Cloudflare");
+            else if (source == "Github")
             {
                 service =
                     Instance.Host.Services.GetKeyedService<Haiyu.Plugin.Contracts.IUpdateService>(
@@ -239,7 +242,16 @@ public class AppContext<T> : IAppContext<T>
             }
             if (service == null)
                 return;
-            if (await service.CheckProgramUpdateAsync(Haiyu.App.AppVersion, token))
+            bool available;
+            try { available = await service.CheckProgramUpdateAsync(Haiyu.App.AppVersion, token); }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+            catch (System.IO.InvalidDataException) when (source == "Cloudflare")
+            {
+                Instance.Host.Services.GetRequiredService<SystemEventPublisher>().Publish(
+                    new SystemMessagerModel { Message = LanguageService.GetStringByText("获取更新信息失败"), Delay = 5 });
+                return;
+            }
+            if (available)
             {
                 var info = await service.GetLasterProgramInfoAsync(token);
                 if (info != null)

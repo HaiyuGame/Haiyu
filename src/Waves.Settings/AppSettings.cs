@@ -63,10 +63,6 @@ public partial class AppSettings : SettingBase
 
     public static string ABIRuntimeSavePath => BassFolder + "\\Haiyu.ABI";
 
-    public static string SortingForder => BassFolder + "\\SortingFolder";
-    public static string SortingGroupFolder => BassFolder + "\\SortingFolder\\SortingGroup";
-    public static string SortingItemFolder => BassFolder + "\\SortingFolder\\SortingItem";
-
     public static string GrayTestFile => BassFolder + "\\grayconfig.bat";
 
     private static readonly string SettingsFilePath = Path.Combine(BassFolder, "System.json");

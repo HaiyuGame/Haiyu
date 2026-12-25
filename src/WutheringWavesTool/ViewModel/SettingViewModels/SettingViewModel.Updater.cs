@@ -6,7 +6,7 @@ namespace Haiyu.ViewModel;
 partial class SettingViewModel
 {
     [ObservableProperty]
-    public partial List<string> UpdateAppType { get; set; } = ["Github", "Mirror"];
+    public partial List<string> UpdateAppType { get; set; } = ["Github", "Mirror", "Cloudflare"];
 
     [ObservableProperty]
     public partial string SelectUpdateAppType { get; set; }

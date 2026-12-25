@@ -26,7 +26,7 @@ public partial class App : ClientApplication
     private IScreenCaptureService? _screenCaptureService;
     private bool _launchStarted;
 
-    public static string AppVersion => "1.5.3";
+    public static string AppVersion => "1.5.2";
 
     public AppSettings AppSettings { get; private set; }
 
@@ -59,8 +59,6 @@ public partial class App : ClientApplication
         Directory.CreateDirectory(AppSettings.LocalUserFolder);
         Directory.CreateDirectory(Path.GetDirectoryName(AppSettings.LogPath)!);
         Directory.CreateDirectory(AppSettings.CloudFolderPath);
-        Directory.CreateDirectory(AppSettings.SortingGroupFolder);
-        Directory.CreateDirectory(AppSettings.SortingItemFolder);
     }
 
     private void App_UnhandledException(

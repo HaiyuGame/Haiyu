@@ -1,5 +1,4 @@
-using System;
-using System.Buffers;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
@@ -21,7 +20,6 @@ public class GithubUpdateService : IUpdateService
 {
     private HttpClient CreateUpdateClient() => new(new SettingsProxyHandler(SystemProxySettings, ProxyCategory.AppUpdate));
 
-    private const int BufferSize = 81920;
     private const string Owner = "HaiyuGame";
     private const string Repo = "Haiyu";
     private Tuple<GithubResponseModel?, DateTime>? _cacheInfo;
@@ -124,90 +122,24 @@ public class GithubUpdateService : IUpdateService
             {
                 return null;
             }
-            var asset = _cacheInfo?.Item1?.Assets.FirstOrDefault(x => x.Name.Contains(".exe"));
-            if(asset == null)
-            {
-                throw new Exception("update resource error");
-            }
-            if (asset == null || string.IsNullOrWhiteSpace(asset.Url))
-            {
-                return null;
-            }
+            var asset = _cacheInfo?.Item1?.Assets.FirstOrDefault(x => x.Name?.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) == true);
+            if (asset == null || string.IsNullOrWhiteSpace(asset.BrowserDownloadUrl)) return null;
             var url = asset.BrowserDownloadUrl;
-            var downloadPath = Path.Combine(Path.GetTempPath(), asset.Name + ".exe");
+            var size = asset.Size;
+            var hash = ParallelFileDownloader.ParseHash(asset.Digest);
             using (var client = CreateUpdateClient())
             {
                 client.DefaultRequestHeaders.Add(
                     "User-Agent",
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0"
                 );
-                using var request = new HttpRequestMessage(HttpMethod.Get, url);
-                //request.Headers.Accept.ParseAdd("application/octet-stream");
-                using var response = await client
-                    .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token)
-                    .ConfigureAwait(false);
-                response.EnsureSuccessStatusCode();
-
-                long downLoadLength = 0;
-                var totalLength = response.Content.Headers.ContentLength;
-                double lastReportedProgress = 0;
-
-                using (
-                    var fs = new FileStream(
-                        downloadPath,
-                        FileMode.Create,
-                        FileAccess.ReadWrite,
-                        FileShare.Read,
-                        BufferSize,
-                        true
-                    )
-                )
-                {
-                    var byteShard = ArrayPool<byte>.Shared;
-                    var buffer = byteShard.Rent(BufferSize);
-                    try
-                    {
-                        await using var responseStream = await response
-                            .Content.ReadAsStreamAsync(token)
-                            .ConfigureAwait(false);
-                        while (true)
-                        {
-                            var read = await responseStream
-                                .ReadAsync(buffer.AsMemory(0, BufferSize), token)
-                                .ConfigureAwait(false);
-                            downLoadLength += read;
-                            if (read == 0)
-                            {
-                                break;
-                            }
-                            await fs.WriteAsync(buffer.AsMemory(0, read), token)
-                                .ConfigureAwait(false);
-
-                            if (totalLength is > 0)
-                            {
-                                var radio = (double)downLoadLength / totalLength.Value * 100;
-                                if (
-                                    radio - lastReportedProgress >= 1
-                                    || downLoadLength == totalLength.Value
-                                )
-                                {
-                                    lastReportedProgress = radio;
-                                    progress.Report(radio);
-                                }
-                            }
-                        }
-                    }
-                    finally
-                    {
-                        byteShard.Return(buffer);
-                    }
-                }
+                return await new ParallelFileDownloader(client, progress)
+                    .DownloadAsync(url, "Haiyu.exe", size, hash, token).ConfigureAwait(false);
             }
-            return downloadPath;
         }
-        catch (OperationCanceledException cancel)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
-            return null;
+            throw;
         }
         catch (Exception)
         {
@@ -227,12 +159,15 @@ public class GithubUpdateService : IUpdateService
             {
                 return null;
             }
+            var installer = info.Assets.FirstOrDefault(x => x.Name?.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) == true);
+            if (installer == null) return null;
             return new DisplayVersionInfo()
             {
-                DownloadLink = info.Assets.FirstOrDefault()!.BrowserDownloadUrl,
+                Changelog = info.Body,
+                DownloadLink = installer.BrowserDownloadUrl,
                 Version = info.TagName.ParseVerision().ToString(),
                 HelpLink = "https://github.com/HaiyuGame/Haiyu/releases/",
-                Size = info.Assets.FirstOrDefault()!.Size,
+                Size = installer.Size,
                 UpdateAt = info.PublishedAt.ToString("yyyy-MM-dd HH:mm:ss"),
             };
         }
@@ -252,12 +187,15 @@ public class GithubUpdateService : IUpdateService
             {
                 await RefreshDownloadInfo(token);
             }
+            var installer = _cacheInfo.Item1.Assets.FirstOrDefault(x => x.Name?.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) == true);
+            if (installer == null) return null;
             return new DisplayVersionInfo()
             {
-                DownloadLink = _cacheInfo.Item1.Assets.FirstOrDefault()!.BrowserDownloadUrl,
+                Changelog = _cacheInfo.Item1.Body,
+                DownloadLink = installer.BrowserDownloadUrl,
                 Version = _cacheInfo.Item1.TagName.ParseVerision().ToString(),
                 HelpLink = "https://github.com/HaiyuGame/Haiyu/releases/",
-                Size = _cacheInfo.Item1.Assets.FirstOrDefault()!.Size,
+                Size = installer.Size,
                 UpdateAt = _cacheInfo.Item1.PublishedAt.ToString("yyyy-MM-dd HH:mm:ss"),
             };
         }

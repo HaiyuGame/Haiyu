@@ -136,7 +136,6 @@
     <ProjectReference Include="..\Haiyu.KuroClient\Haiyu.KuroClient.csproj" />
     <ProjectReference Include="..\KuroAndroidMonitoring\ChromeCDPSharp.csproj" />
     <ProjectReference Include="..\Waves.Core\Waves.Core.csproj" />
-    <ProjectReference Include="..\Extensions\ScoringService\ScoringService.csproj" />
     <ProjectReference Include="..\Waves.Settings\Waves.Settings.csproj" />
     <ProjectReference Include="..\Haiyu.Controls\Haiyu.Controls.csproj" />
     <ProjectReference Include="..\Haiyu.Charts.WinUI\Haiyu.Charts.WinUI.csproj" />
@@ -368,8 +367,6 @@
   <ItemGroup>
     <Folder Include="Assets\GameAssets\Punish\" />
     <Folder Include="Assets\Languages\" />
-    <Folder Include="Contracts\Services\" />
-    <Folder Include="Model\" />
     <Folder Include="Pages\WavesRecord\" />
     <Folder Include="Services\DialogServices\" />
   </ItemGroup>

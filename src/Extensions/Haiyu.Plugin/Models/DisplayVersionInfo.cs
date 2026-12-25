@@ -4,6 +4,11 @@ namespace Haiyu.Plugin.Models;
 
 public partial class DisplayVersionInfo:ObservableObject
 {
+    public string? Changelog { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Haiyu.Plugin.Contracts.IUpdateService? UpdateSource { get; init; }
+
     [ObservableProperty]
     public partial string Version { get; set; }
 

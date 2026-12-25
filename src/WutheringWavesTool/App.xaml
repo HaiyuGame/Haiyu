@@ -55,8 +55,8 @@
                 x:Key="HaiyuShadowMetadataAnchor"
                 BlurRadius="8"
                 CornerRadius="8"
-                Offset="0,2,0"
                 Opacity="0.1"
+                Offset="0,2,0"
                 Color="#FF000000" />
         </ResourceDictionary>
     </tool:ClientApplication.Resources>

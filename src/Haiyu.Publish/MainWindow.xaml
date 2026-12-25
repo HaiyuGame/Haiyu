@@ -157,7 +157,7 @@
                     Maximum="100"
                     Value="{Binding Progress}" />
             </StackPanel>
-            <ui:FluentButton Grid.Column="1" HorizontalAlignment="Right" Margin="0,0,162,0" Content="上传到 Cloudflare" IsEnabled="{Binding CanBuild}" Click="OpenUpload" />
+            <ui:FluentButton Grid.Column="1" HorizontalAlignment="Right" Margin="0,0,162,0" Content="上传与发布" IsEnabled="{Binding CanBuild}" Click="OpenUpload" />
             <ui:FluentButton
                 Grid.Column="1" HorizontalAlignment="Right"
                 MinWidth="150"

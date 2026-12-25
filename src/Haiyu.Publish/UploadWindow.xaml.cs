@@ -35,6 +35,16 @@ public partial class UploadWindow : Window
         catch (Exception) { Status.Text = "无法读取本地凭据，请重新填写。"; }
     }
 
+    private void SwitchChannel(object sender, RoutedEventArgs e)
+    {
+        if (!IsLoaded) return;
+        bool github = GitHub.IsChecked == true;
+        GithubFields.Visibility = github ? Visibility.Visible : Visibility.Collapsed;
+        R2Fields.Visibility = Retention.Visibility = github ? Visibility.Collapsed : Visibility.Visible;
+        Upload.Content = github ? "发布到 GitHub" : "上传并发布";
+        SelectPackage(_path);
+    }
+
     private void SelectPackage(string path)
     {
         _path = path;
@@ -42,12 +52,22 @@ public partial class UploadWindow : Window
         Copy.Content = "复制下载链接";
         Copy.IsEnabled = false;
         var version = R2PublishService.ParseFile(path);
+        bool github = GitHub.IsChecked == true;
+        Destination.Text = github ? $"GitHub   /   HaiyuGame/Haiyu   /   Release-{version}"
+            : "Cloudflare R2   /   wuwa-resource   /   version/";
         Package.Text = Path.GetFileName(path);
+        if (github && version != null)
+        {
+            var zip = GithubPublishService.ZipPath(path);
+            Package.Text += File.Exists(zip) ? $"  +  {Path.GetFileName(zip)}" : "  ·  缺少同版本 ZIP";
+            Destination.Text += $"   /   标题 {version}";
+        }
         Package.ToolTip = path;
-        Link.Text = version == null ? "" : R2PublishService.Url(version);
+        Link.Text = version == null ? "" : github ? GithubPublishService.Url(version) : R2PublishService.Url(version);
         Upload.IsEnabled = version != null && File.Exists(path);
         Status.Text = version == null ? "请选择 Haiyu-1.2.3-win-x64.exe 或 Haiyu1.2.3.exe 格式的安装包。"
             : !Upload.IsEnabled ? "当前版本尚未构建，请浏览选择已生成的安装包。"
+            : github ? "确认目标提交后，将创建标签、上传 EXE 和 ZIP 并公开 Release。"
             : "准备就绪。请使用该存储桶的 R2 对象读写凭据。";
     }
 
@@ -66,11 +86,29 @@ public partial class UploadWindow : Window
 
     private async void Publish(object sender, RoutedEventArgs e)
     {
+        if (string.IsNullOrWhiteSpace(Notes.Text))
+        {
+            Status.Text = "请填写本次更新日志。";
+            Notes.Focus();
+            return;
+        }
+        bool github = GitHub.IsChecked == true;
+        var target = TargetRef.Text.Trim();
+        var version = R2PublishService.ParseFile(_path);
+        if (github && (target.Length == 0 || string.IsNullOrWhiteSpace(GithubToken.Password)))
+        {
+            Status.Text = "请填写 GitHub 目标分支或提交 SHA，以及个人访问令牌。";
+            return;
+        }
+        if (github && MessageBox.Show(this,
+            $"确认在 HaiyuGame/Haiyu 的 {target} 上创建 Release-{version} 并公开 Haiyu{version}.exe、Haiyu{version}.zip 和更新日志？",
+            "确认公开发布", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
         var id = Account.Text.Trim();
         var access = Access.Password.Trim();
         var secret = Secret.Password.Trim();
         bool invalidId = !Regex.IsMatch(id, "^[a-fA-F0-9]{32}$");
-        if (invalidId || access.Length == 0 || secret.Length == 0)
+        if (!github && (invalidId || access.Length == 0 || secret.Length == 0))
         {
             Status.Text = invalidId
                 ? "① 请从 R2 概述复制 32 位账户 ID，不要填写令牌值或完整网址。"
@@ -95,12 +133,22 @@ public partial class UploadWindow : Window
         });
         try
         {
+            if (github)
+            {
+                using var http = new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler { AllowAutoRedirect = false });
+                await new GithubPublishService(http).PublishAsync(_path, target, Notes.Text.Trim(),
+                    GithubToken.Password.Trim(), progress, operation.Token);
+                Meter.Value = 100;
+                Copy.IsEnabled = true;
+                Status.Text = $"已公开发布 Release-{version}，可复制安装包链接。";
+                return;
+            }
             using var client = new AmazonS3Client(access, secret, new AmazonS3Config
             {
                 ServiceURL = $"https://{id}.r2.cloudflarestorage.com",
                 ForcePathStyle = true, AuthenticationRegion = "auto"
             });
-            Status.Text = await new R2PublishService(client).PublishAsync(_path, progress, operation.Token);
+            Status.Text = await new R2PublishService(client).PublishAsync(_path, progress, operation.Token, Notes.Text);
             Meter.Value = 100;
             Copy.IsEnabled = true;
             if (Remember.IsChecked == true)

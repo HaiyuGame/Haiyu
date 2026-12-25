@@ -59,7 +59,7 @@ internal sealed class R2PublishService(IAmazonS3 client)
     };
 
     public async Task<string> PublishAsync(string path, IProgress<(int Percent, string Text)> progress,
-        CancellationToken token)
+        CancellationToken token, string changelog = "")
     {
         var version = ParseFile(path) ?? throw new InvalidDataException("安装包文件名无效。");
         var current = Version.Parse(version);
@@ -104,7 +104,7 @@ internal sealed class R2PublishService(IAmazonS3 client)
         else manifest.IfMatch = index.ETag;
         manifest.ContentBody = JsonSerializer.Serialize(new
         {
-            version, fileName = Path.GetFileName(key), size, sha256 = hash,
+            version, changelog = changelog.Trim(), fileName = Path.GetFileName(key), size, sha256 = hash,
             downloadUrl = Url(version), alternateUrl = $"https://fast.haiyu.party/{key}"
         });
         var published = await client.PutObjectAsync(manifest, token);

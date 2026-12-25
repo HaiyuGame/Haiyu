@@ -64,11 +64,6 @@
       <BuildType Solution="All|*" Project="Debug" />
     </Project>
   </Folder>
-  <Folder Name="/Extensions/Scoring/">
-    <Project Path="Extensions/ScoringService/ScoringService.csproj" Id="1af5ad06-a7ec-4feb-bcb0-5275ba1f7b47">
-      <BuildType Solution="All|*" Project="Debug" />
-    </Project>
-  </Folder>
   <Folder Name="/Extensions/Server/">
     <Project Path="Haiyu.Mcp/Haiyu.Mcp.csproj" Id="662a8373-64b3-4055-a1c0-c9b273b281b1">
       <BuildType Solution="All|*" Project="Debug" />
@@ -94,9 +89,6 @@
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/KuroGameDownloadProgram/KuroGameDownloadProgram.csproj" Id="3d00fcfd-9df9-4241-b422-ce04accdfa6f">
-      <BuildType Solution="All|*" Project="Debug" />
-    </Project>
-    <Project Path="Tests/ScoringService.Tests/ScoringService.Tests.csproj">
       <BuildType Solution="All|*" Project="Debug" />
     </Project>
   </Folder>

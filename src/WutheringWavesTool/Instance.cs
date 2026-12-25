@@ -19,7 +19,6 @@ using Haiyu.ViewModel.DialogViewModels.WavesRecords;
 using Haiyu.ViewModel.GameViewModels;
 using Haiyu.ViewModel.GameViewModels.GameContexts;
 using Haiyu.ViewModel.OOBEViewModels;
-using Haiyu.ViewModel.SortingViewModels;
 using Haiyu.ViewModel.ToolkitsViewModel;
 using Haiyu.ViewModel.WavesRecordManagerVM;
 using Haiyu.ViewModel.WikiViewModels;
@@ -118,16 +117,6 @@ public static class InstanceBuilderExtensions
                 Service.AddSingleton<App>();
                 #region View and ViewModel
                 Service
-                    .AddSingleton<SortingWorkspace>()
-                    .AddSingleton<KuroSortingService>()
-                    #region Sorting
-                    .AddSingleton<Haiyu.Contracts.Services.SortingViewFactory>()
-                    .AddTransient<Haiyu.Pages.SortingView.SortingManagerPage>()
-                    .AddTransient<Haiyu.Pages.SortingView.SortingTemplatePage>()
-                    .AddTransient<Haiyu.Pages.SortingView.SortingEntryDialog>()
-                    .AddTransient<SortingManagerViewModel>()
-                    .AddTransient<SortingTemplateViewModel>()
-                    #endregion
                     .AddSingleton<RpcService>(
                         (s) =>
                         {
@@ -234,6 +223,7 @@ public static class InstanceBuilderExtensions
                     .AddSingleton<IWavesCloudGameService, WavesCloudGameService>()
                     .AddKeyedSingleton<IUpdateService, GithubUpdateService>("GitHub")
                     .AddKeyedSingleton<IUpdateService, MirrorUpdateService>("Mirror")
+                    .AddKeyedTransient<IUpdateService, CloudflareUpdateService>("Cloudflare")
                     .AddSingleton<GrayOpenService>()
                     .AddSingleton<WavesRecordManager>()
                     #endregion

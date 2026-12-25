@@ -11,11 +11,6 @@ public enum GrayConfigId : uint
     CoreDiffV2 = 1000u,
 
     /// <summary>
-    /// 声骇评分功能，输入1001
-    /// </summary>
-    SoringTesing = 1001u,
-
-    /// <summary>
     /// 资源分级功能，输入1006
     /// </summary>
     SupportsPackageType= 1006u,
