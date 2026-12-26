@@ -1,27 +1,28 @@
 using Haiyu.Controls;
 using Haiyu.DynamicIsland.Contracts;
 using Haiyu.DynamicIsland.Controls;
+using Haiyu.DynamicIsland.Messages;
 using Haiyu.DynamicIsland.Models.Music;
 
 namespace Haiyu.DynamicIsland.ViewModels;
 
 /// <summary>
-/// 灵动岛音乐胶囊 ViewModel
+/// 灵动岛音乐胶囊 ViewModel（支持鸣潮 / 战双双曲库分离、按源收藏与全库实时搜索）。
 /// </summary>
 public sealed partial class MusicIslandItemViewModel
     : DynamicIslandCapsuleViewModelBase<IMusicPlayerService>
 {
-    private static readonly Color DefaultAccent = Color.FromArgb(0xFF, 0x38, 0xBD, 0xF8);
-
-    private readonly Dictionary<int, Album> _albumLookup = new();
-    private readonly Dictionary<string, Category> _categoryLookup = new(StringComparer.Ordinal);
+    private readonly Dictionary<MusicSourceId, MusicSchema> _schemas = new();
+    private readonly Dictionary<MusicSourceId, Dictionary<int, Album>> _albumLookups = new();
+    private readonly Dictionary<MusicSourceId, Dictionary<long, MusicTrack>> _trackLookups = new();
     private CancellationTokenSource? _catalogCts;
     private DispatcherQueueTimer? _progressTimer;
-    private MusicSchema? _schema;
-    private int _activeAlbumId;
+    private MusicSchema? _browsingSchema;
     private string _activeQueueKey = string.Empty;
+    private string _displayedTrackKey = string.Empty;
+    private MusicSourceId _displayedSource = MusicSourceId.Wuwa;
     private long _displayedTrackId;
-    private bool _catalogLoaded;
+    private bool _initialLoadStarted;
     private bool _isLoadingCatalog;
     private bool _suppressSeek;
     private bool _isUserSeeking;
@@ -34,9 +35,11 @@ public sealed partial class MusicIslandItemViewModel
     )
         : base(islandService, service)
     {
-        AccentColor = DefaultAccent;
+        AccentColor = MusicSourceRegistry.WuwaDefaultAccent;
         SyncPreferencesFromService();
         IsPlaying = service.IsPlaying;
+        PlayingSource = service.CurrentTrack?.Source ?? service.LastSource;
+        BrowsingSource = PlayingSource;
 
         Service.CurrentTrackChanged += OnServiceCurrentTrackChanged;
         Service.PlaybackStateChanged += OnServicePlaybackStateChanged;
@@ -46,6 +49,15 @@ public sealed partial class MusicIslandItemViewModel
         Service.VisualizerModeChanged += OnServiceVisualizerModeChanged;
         Service.FavoritesChanged += OnServiceFavoritesChanged;
         Service.PreferencesChanged += OnServicePreferencesChanged;
+
+        Messenger.Register<MusicIslandItemViewModel, SelectMusicCategoryMessage>(
+            this,
+            static (recipient, message) => recipient.SelectCategory(message.CategoryItem)
+        );
+        Messenger.Register<MusicIslandItemViewModel, ToggleLikeMusicTrackMessage>(
+            this,
+            static (recipient, message) => _ = recipient.ToggleLikeTrackAsync(message.TrackItem)
+        );
     }
 
     public IMusicPlayerService PlayerService => Service;
@@ -60,11 +72,40 @@ public sealed partial class MusicIslandItemViewModel
 
     public override bool IsPreloaded => false;
 
-    public ObservableCollection<Category> Categories { get; } = new();
+    public ObservableCollection<MusicCategoryItem> Categories { get; } = new();
 
     public ObservableCollection<Album> FilteredAlbums { get; } = new();
 
     public ObservableCollection<MusicTrackItem> PlaylistTracks { get; } = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlayingSourceName))]
+    public partial MusicSourceId PlayingSource { get; set; } = MusicSourceId.Wuwa;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(
+        nameof(IsWuwaSelected),
+        nameof(IsPunishSelected),
+        nameof(IsFlatCatalogMode),
+        nameof(CategoriesVisibility),
+        nameof(FlatAllChipVisibility),
+        nameof(IsAllTracksChipActive),
+        nameof(AllTracksChipLabel),
+        nameof(AlbumPickerVisibility),
+        nameof(EmptyListVisibility),
+        nameof(EmptyListMessage)
+    )]
+    public partial MusicSourceId BrowsingSource { get; set; } = MusicSourceId.Wuwa;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(
+        nameof(HasSearchQuery),
+        nameof(ClearSearchVisibility),
+        nameof(AlbumPickerVisibility),
+        nameof(EmptyListVisibility),
+        nameof(EmptyListMessage)
+    )]
+    public partial string SearchQuery { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string Title { get; set; } = "Wuwa Music";
@@ -83,7 +124,7 @@ public sealed partial class MusicIslandItemViewModel
     public partial bool IsPlaying { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(LoadingVisibility))]
+    [NotifyPropertyChangedFor(nameof(LoadingVisibility), nameof(EmptyListVisibility))]
     public partial bool IsLoading { get; set; }
 
     [ObservableProperty]
@@ -108,14 +149,13 @@ public sealed partial class MusicIslandItemViewModel
     [ObservableProperty]
     [NotifyPropertyChangedFor(
         nameof(AlbumPickerVisibility),
-        nameof(EmptyFavoritesVisibility)
+        nameof(IsAllTracksChipActive),
+        nameof(EmptyListVisibility),
+        nameof(EmptyListMessage)
     )]
     public partial bool IsFavoritesViewActive { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(
-        nameof(EmptyFavoritesVisibility)
-    )]
     public partial int FavoriteCount { get; set; }
 
     [ObservableProperty]
@@ -141,13 +181,47 @@ public sealed partial class MusicIslandItemViewModel
     public partial string StatusMessage { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial Category? SelectedCategory { get; set; }
+    public partial MusicCategoryItem? SelectedCategory { get; set; }
 
     [ObservableProperty]
     public partial Album? SelectedAlbum { get; set; }
 
     [ObservableProperty]
     public partial MusicTrackItem? SelectedTrack { get; set; }
+
+    public bool IsWuwaSelected => BrowsingSource == MusicSourceId.Wuwa;
+
+    public bool IsPunishSelected => BrowsingSource == MusicSourceId.Punish;
+
+    public string PlayingSourceName =>
+        PlayingSource == MusicSourceId.Punish ? "战双" : "鸣潮";
+
+    public bool HasSearchQuery => !string.IsNullOrWhiteSpace(SearchQuery);
+
+    public Visibility ClearSearchVisibility =>
+        HasSearchQuery ? Visibility.Visible : Visibility.Collapsed;
+
+    public bool IsFlatCatalogMode =>
+        _browsingSchema is { Categories.Count: 0 }
+        || (_browsingSchema is null && BrowsingSource == MusicSourceId.Punish);
+
+    public Visibility CategoriesVisibility =>
+        IsFlatCatalogMode ? Visibility.Collapsed : Visibility.Visible;
+
+    public Visibility FlatAllChipVisibility =>
+        IsFlatCatalogMode ? Visibility.Visible : Visibility.Collapsed;
+
+    public bool IsAllTracksChipActive => IsFlatCatalogMode && !IsFavoritesViewActive;
+
+    public string AllTracksChipLabel
+    {
+        get
+        {
+            string label = "全部曲目";
+            int count = _browsingSchema?.Tracks.Count ?? 0;
+            return count > 0 ? $"{label} ({count})" : label;
+        }
+    }
 
     public string PositionText => FormatSeconds(PositionSeconds);
 
@@ -189,14 +263,25 @@ public sealed partial class MusicIslandItemViewModel
 
     public string CurrentTrackLikeGlyph => IsCurrentTrackLiked ? "\uEB52" : "\uEB51";
 
-    public string CurrentTrackLikeToolTip => IsCurrentTrackLiked ? LanguageService.GetString("MusicCapsules_CancelLikeSong") : LanguageService.GetString("MusicCapsules_LikeSong");
+    public string CurrentTrackLikeToolTip =>
+        IsCurrentTrackLiked
+            ? LanguageService.GetString("MusicCapsules_CancelLikeSong")
+            : LanguageService.GetString("MusicCapsules_LikeSong");
 
+    public Visibility AlbumPickerVisibility =>
+        !IsFavoritesViewActive && !IsFlatCatalogMode && !HasSearchQuery
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
-    public Visibility AlbumPickerVisibility => IsFavoritesViewActive ? Visibility.Collapsed : Visibility.Visible;
+    public Visibility EmptyListVisibility =>
+        !IsLoading && _browsingSchema is not null && PlaylistTracks.Count == 0
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
-    public Visibility EmptyFavoritesVisibility =>
-        IsFavoritesViewActive && PlaylistTracks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-
+    public string EmptyListMessage =>
+        HasSearchQuery
+            ? "没有找到匹配的曲目"
+            : LanguageService.GetString("MusicCapsules_NoFavorites");
 
     public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
 
@@ -206,9 +291,9 @@ public sealed partial class MusicIslandItemViewModel
 
     protected override void OnCapsuleActivated()
     {
-        if (!_catalogLoaded && !_isLoadingCatalog)
+        if (!_initialLoadStarted && !_isLoadingCatalog)
         {
-            _ = LoadCatalogAsync(forceRefresh: false);
+            _ = InitializeAndLoadAsync();
         }
         else if (Service.CurrentTrack is not null)
         {
@@ -220,10 +305,10 @@ public sealed partial class MusicIslandItemViewModel
     protected override void OnStateChanged(DynamicIslandState state)
     {
         if (state is DynamicIslandState.Expanded or DynamicIslandState.Extended
-            && !_catalogLoaded
+            && !_initialLoadStarted
             && !_isLoadingCatalog)
         {
-            _ = LoadCatalogAsync(forceRefresh: false);
+            _ = InitializeAndLoadAsync();
         }
 
         if (state == DynamicIslandState.Extended)
@@ -314,8 +399,19 @@ public sealed partial class MusicIslandItemViewModel
         }
     }
 
-    partial void OnSelectedCategoryChanged(Category? value)
+    partial void OnSearchQueryChanged(string value)
     {
+        if (_isSyncingCatalog)
+        {
+            return;
+        }
+
+        RefreshDisplayedTracks();
+    }
+
+    partial void OnSelectedCategoryChanged(MusicCategoryItem? value)
+    {
+        UpdateCategorySelectionState(IsFavoritesViewActive ? null : value);
         if (_isSyncingCatalog)
         {
             return;
@@ -334,9 +430,10 @@ public sealed partial class MusicIslandItemViewModel
         if (IsFavoritesViewActive)
         {
             IsFavoritesViewActive = false;
+            UpdateCategorySelectionState(SelectedCategory);
         }
 
-        PopulateTracksForAlbum(value);
+        RefreshDisplayedTracks();
     }
 
     public void BeginSeek()
@@ -384,9 +481,9 @@ public sealed partial class MusicIslandItemViewModel
         }
 
         StatusMessage = string.Empty;
-        if (!_catalogLoaded && !_isLoadingCatalog)
+        if (!_initialLoadStarted && !_isLoadingCatalog)
         {
-            await LoadCatalogAsync(forceRefresh: false);
+            await InitializeAndLoadAsync();
         }
 
         IsLoading = true;
@@ -472,13 +569,15 @@ public sealed partial class MusicIslandItemViewModel
     [RelayCommand]
     private async Task ToggleLikeCurrentTrackAsync()
     {
-        long targetId = Service.CurrentPlayerId > 0 ? Service.CurrentPlayerId : _displayedTrackId;
+        var current = Service.CurrentTrack;
+        MusicSourceId source = current?.Source ?? _displayedSource;
+        long targetId = current?.Id ?? _displayedTrackId;
         if (targetId <= 0)
         {
             return;
         }
 
-        await Service.ToggleFavoriteAsync(targetId);
+        await Service.ToggleFavoriteAsync(source, targetId);
     }
 
     [RelayCommand]
@@ -489,14 +588,28 @@ public sealed partial class MusicIslandItemViewModel
             return;
         }
 
-        await Service.ToggleFavoriteAsync(item.Track.Id);
+        await Service.ToggleFavoriteAsync(item.Track.Source, item.Track.Id);
     }
 
     [RelayCommand]
     private void ToggleFavoritesView()
     {
         IsFavoritesViewActive = true;
-        PopulateFavoriteTracks();
+        UpdateCategorySelectionState(null);
+        RefreshDisplayedTracks();
+    }
+
+    [RelayCommand]
+    private void SelectAllTracks()
+    {
+        IsFavoritesViewActive = false;
+        RefreshDisplayedTracks();
+    }
+
+    [RelayCommand]
+    private void ClearSearch()
+    {
+        SearchQuery = string.Empty;
     }
 
     [RelayCommand]
@@ -506,7 +619,37 @@ public sealed partial class MusicIslandItemViewModel
     }
 
     [RelayCommand]
-    private void SelectCategory(Category? category)
+    private async Task SelectSourceAsync(string? sourceKey)
+    {
+        var target = MusicSourceRegistry.ParseKey(sourceKey);
+        if (BrowsingSource == target && _browsingSchema is not null)
+        {
+            return;
+        }
+
+        BrowsingSource = target;
+        _isSyncingCatalog = true;
+        try
+        {
+            SearchQuery = string.Empty;
+            IsFavoritesViewActive = false;
+        }
+        finally
+        {
+            _isSyncingCatalog = false;
+        }
+
+        OnPropertyChanged(nameof(EmptyListVisibility));
+        OnPropertyChanged(nameof(EmptyListMessage));
+        OnPropertyChanged(nameof(AlbumPickerVisibility));
+        UpdateFavoriteCountForBrowsingSource();
+
+        // 切换曲库仅更新浏览区视图，不打断当前正在播放的音乐。
+        await LoadSourceCatalogAsync(target, forceRefresh: false, isInitialLoad: false);
+    }
+
+    [RelayCommand]
+    private void SelectCategory(MusicCategoryItem? category)
     {
         if (category is null)
         {
@@ -521,6 +664,7 @@ public sealed partial class MusicIslandItemViewModel
 
         if (ReferenceEquals(SelectedCategory, category))
         {
+            UpdateCategorySelectionState(category);
             if (wasFavorites)
             {
                 PopulateAlbumsForCategory(category, SelectedAlbum);
@@ -541,19 +685,36 @@ public sealed partial class MusicIslandItemViewModel
 
         StatusMessage = string.Empty;
 
-        // 若点选了正在浏览的新列表（专辑或我喜欢）中的曲目，将服务播放队列切换到该列表。
-        string desiredQueueKey = IsFavoritesViewActive
-            ? "__favorites__"
-            : $"album:{SelectedAlbum?.Id ?? 0}";
+        string sourceKey = MusicSourceRegistry.ToKey(BrowsingSource);
+        string desiredQueueKey;
+        if (IsFavoritesViewActive)
+        {
+            desiredQueueKey = HasSearchQuery
+                ? $"{sourceKey}:fav:search:{SearchQuery.Trim()}"
+                : $"{sourceKey}:fav";
+        }
+        else if (HasSearchQuery)
+        {
+            desiredQueueKey = $"{sourceKey}:search:{SearchQuery.Trim()}";
+        }
+        else if (IsFlatCatalogMode)
+        {
+            desiredQueueKey = $"{sourceKey}:all";
+        }
+        else
+        {
+            desiredQueueKey = $"{sourceKey}:album:{SelectedAlbum?.Id ?? 0}";
+        }
+
         if (!string.Equals(desiredQueueKey, _activeQueueKey, StringComparison.Ordinal))
         {
             var tracks = PlaylistTracks.Select(x => x.Track).ToList();
             Service.AddMusicPlayerItems(tracks, clearExisting: true);
             _activeQueueKey = desiredQueueKey;
-            _activeAlbumId = IsFavoritesViewActive ? 0 : (SelectedAlbum?.Id ?? 0);
         }
 
         SelectedTrack = item;
+        PlayingSource = item.Track.Source;
         ApplyTrackMetadata(item.Track);
 
         IsLoading = true;
@@ -573,17 +734,44 @@ public sealed partial class MusicIslandItemViewModel
     [RelayCommand]
     private async Task RefreshCatalogAsync()
     {
-        await LoadCatalogAsync(forceRefresh: true);
+        await LoadSourceCatalogAsync(BrowsingSource, forceRefresh: true, isInitialLoad: false);
     }
 
-    private async Task LoadCatalogAsync(bool forceRefresh)
+    private async Task InitializeAndLoadAsync()
     {
-        if (IsDisposed || (_isLoadingCatalog && !forceRefresh))
+        _initialLoadStarted = true;
+        await Service.InitClientAsync();
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        SyncPreferencesFromService();
+        var initialSource = Service.CurrentTrack?.Source ?? Service.LastSource;
+        PlayingSource = initialSource;
+        BrowsingSource = initialSource;
+        await LoadSourceCatalogAsync(initialSource, forceRefresh: false, isInitialLoad: true);
+    }
+
+    private async Task LoadSourceCatalogAsync(
+        MusicSourceId source,
+        bool forceRefresh,
+        bool isInitialLoad
+    )
+    {
+        if (IsDisposed)
         {
             return;
         }
 
         CancelCatalogLoad();
+
+        if (!forceRefresh && _schemas.TryGetValue(source, out var localSchema))
+        {
+            ApplyBrowsingSchema(localSchema, isInitialLoad: false);
+            return;
+        }
+
         var cts = new CancellationTokenSource();
         _catalogCts = cts;
         var token = cts.Token;
@@ -591,13 +779,16 @@ public sealed partial class MusicIslandItemViewModel
         _isLoadingCatalog = true;
         IsLoading = true;
         StatusMessage = string.Empty;
+        _browsingSchema = null;
+        Categories.Clear();
+        FilteredAlbums.Clear();
+        PlaylistTracks.Clear();
+        NotifyCatalogLayoutProperties();
 
         try
         {
-            await Service.InitClientAsync();
-            SyncPreferencesFromService();
-            var schema = await Service.GetMusicSchema();
-            if (IsDisposed || token.IsCancellationRequested)
+            var schema = await Service.GetMusicSchemaAsync(source, forceRefresh, token);
+            if (IsDisposed || token.IsCancellationRequested || BrowsingSource != source)
             {
                 return;
             }
@@ -608,31 +799,70 @@ public sealed partial class MusicIslandItemViewModel
                 return;
             }
 
-            _schema = schema;
-            _catalogLoaded = true;
-
-            _albumLookup.Clear();
-            foreach (var album in schema.Albums)
+            CacheSchemaLookups(source, schema);
+            ApplyBrowsingSchema(schema, isInitialLoad);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            if (!IsDisposed && BrowsingSource == source)
             {
-                _albumLookup[album.Id] = album;
+                StatusMessage = $"曲库加载异常：{ex.Message}";
             }
-
-            _categoryLookup.Clear();
-            foreach (var category in schema.Categories)
+        }
+        finally
+        {
+            if (ReferenceEquals(_catalogCts, cts))
             {
-                _categoryLookup[category.Id] = category;
+                _isLoadingCatalog = false;
+                if (!IsDisposed)
+                {
+                    IsLoading = false;
+                }
+                OnPropertyChanged(nameof(EmptyListVisibility));
             }
+        }
+    }
 
-            _isSyncingCatalog = true;
-            try
+    private void CacheSchemaLookups(MusicSourceId source, MusicSchema schema)
+    {
+        _schemas[source] = schema;
+
+        var albumMap = new Dictionary<int, Album>(schema.Albums.Count);
+        foreach (var album in schema.Albums)
+        {
+            albumMap[album.Id] = album;
+        }
+        _albumLookups[source] = albumMap;
+
+        var trackMap = new Dictionary<long, MusicTrack>(schema.Tracks.Count);
+        foreach (var track in schema.Tracks)
+        {
+            trackMap[track.Id] = track;
+        }
+        _trackLookups[source] = trackMap;
+    }
+
+    private void ApplyBrowsingSchema(MusicSchema schema, bool isInitialLoad)
+    {
+        _browsingSchema = schema;
+        _isSyncingCatalog = true;
+        try
+        {
+            Categories.Clear();
+            bool isFlat = schema.Categories.Count == 0;
+            if (!isFlat)
             {
-                Categories.Clear();
                 foreach (var category in schema.Categories)
                 {
-                    Categories.Add(category);
+                    var accent = ParseHexColor(
+                        MusicSourceRegistry.ResolveAccentHex(schema.Source, category.AccentColor),
+                        MusicSourceRegistry.GetDefaultAccent(schema.Source)
+                    );
+                    Categories.Add(new MusicCategoryItem(category, accent));
                 }
 
-                var preferredAlbum = Service.LastAlbumId > 0
+                var preferredAlbum = isInitialLoad && Service.LastSource == schema.Source && Service.LastAlbumId > 0
                     ? schema.Albums.FirstOrDefault(a => a.Id == Service.LastAlbumId)
                     : null;
                 var defaultAlbum = preferredAlbum
@@ -643,63 +873,79 @@ public sealed partial class MusicIslandItemViewModel
                     : Categories.FirstOrDefault();
 
                 SelectedCategory = defaultCategory;
+                UpdateCategorySelectionState(IsFavoritesViewActive ? null : defaultCategory);
                 PopulateAlbumsForCategory(defaultCategory, defaultAlbum);
+            }
+            else
+            {
+                SelectedCategory = null;
+                SelectedAlbum = null;
+                FilteredAlbums.Clear();
+            }
 
-                if (SelectedAlbum is not null && !IsFavoritesViewActive)
-                {
-                    PopulateTracksForAlbum(SelectedAlbum);
-                    var seedTracks = PlaylistTracks.Select(x => x.Track).ToList();
-                    if (!Service.IsPlaying && Service.CurrentTrack is null && seedTracks.Count > 0)
-                    {
-                        Service.AddMusicPlayerItems(seedTracks, clearExisting: true);
-                        _activeAlbumId = SelectedAlbum.Id;
-                        _activeQueueKey = $"album:{SelectedAlbum.Id}";
-                        var initialTrack = Service.LastTrackId > 0
-                            ? seedTracks.FirstOrDefault(t => t.Id == Service.LastTrackId) ?? seedTracks[0]
-                            : seedTracks[0];
-                        ApplyTrackMetadata(initialTrack);
-                    }
-                }
-                else if (IsFavoritesViewActive)
-                {
-                    PopulateFavoriteTracks();
-                }
-            }
-            finally
+            RefreshDisplayedTracks();
+            UpdateFavoriteCountForBrowsingSource();
+
+            if (isInitialLoad && !Service.IsPlaying && Service.CurrentTrack is null && PlaylistTracks.Count > 0)
             {
-                _isSyncingCatalog = false;
+                var seedTracks = PlaylistTracks.Select(x => x.Track).ToList();
+                Service.AddMusicPlayerItems(seedTracks, clearExisting: true);
+                string sourceKey = MusicSourceRegistry.ToKey(schema.Source);
+                _activeQueueKey = isFlat
+                    ? $"{sourceKey}:all"
+                    : $"{sourceKey}:album:{SelectedAlbum?.Id ?? 0}";
+                var initialTrack = Service.LastSource == schema.Source && Service.LastTrackId > 0
+                    ? seedTracks.FirstOrDefault(t => t.Id == Service.LastTrackId) ?? seedTracks[0]
+                    : seedTracks[0];
+                PlayingSource = initialTrack.Source;
+                ApplyTrackMetadata(initialTrack);
             }
-        }
-        catch (OperationCanceledException) { }
-        catch (Exception ex)
-        {
-            if (!IsDisposed)
+            else if (Service.CurrentTrack is not null)
             {
-                StatusMessage = $"曲库加载异常：{ex.Message}";
+                ApplyTrackMetadata(Service.CurrentTrack);
             }
         }
         finally
         {
-            _isLoadingCatalog = false;
-            if (!IsDisposed)
-            {
-                IsLoading = false;
-            }
+            _isSyncingCatalog = false;
+        }
+
+        NotifyCatalogLayoutProperties();
+    }
+
+    private void NotifyCatalogLayoutProperties()
+    {
+        OnPropertyChanged(nameof(IsFlatCatalogMode));
+        OnPropertyChanged(nameof(CategoriesVisibility));
+        OnPropertyChanged(nameof(FlatAllChipVisibility));
+        OnPropertyChanged(nameof(IsAllTracksChipActive));
+        OnPropertyChanged(nameof(AllTracksChipLabel));
+        OnPropertyChanged(nameof(AlbumPickerVisibility));
+        OnPropertyChanged(nameof(EmptyListVisibility));
+        OnPropertyChanged(nameof(EmptyListMessage));
+    }
+
+    private void UpdateCategorySelectionState(MusicCategoryItem? active)
+    {
+        foreach (var item in Categories)
+        {
+            item.IsSelected = active is not null && ReferenceEquals(item, active);
         }
     }
 
-    private void PopulateAlbumsForCategory(Category? category, Album? preferredAlbum = null)
+    private void PopulateAlbumsForCategory(MusicCategoryItem? category, Album? preferredAlbum = null)
     {
         FilteredAlbums.Clear();
-        if (_schema is null)
+        if (_browsingSchema is null || _browsingSchema.Categories.Count == 0)
         {
             SelectedAlbum = null;
+            RefreshDisplayedTracks();
             return;
         }
 
         IEnumerable<Album> albums = category is null
-            ? _schema.Albums
-            : _schema.Albums.Where(a => string.Equals(a.CategoryId, category.Id, StringComparison.Ordinal));
+            ? _browsingSchema.Albums
+            : _browsingSchema.Albums.Where(a => string.Equals(a.CategoryId, category.Id, StringComparison.Ordinal));
 
         foreach (var album in albums)
         {
@@ -721,76 +967,117 @@ public sealed partial class MusicIslandItemViewModel
             _isSyncingCatalog = prevSync;
         }
 
-        PopulateTracksForAlbum(next);
+        RefreshDisplayedTracks();
     }
 
-    private void PopulateTracksForAlbum(Album? album)
+    private void RefreshDisplayedTracks()
     {
         PlaylistTracks.Clear();
-        if (_schema is null || album is null)
+        if (_browsingSchema is null)
         {
-            OnPropertyChanged(nameof(EmptyFavoritesVisibility));
+            OnPropertyChanged(nameof(EmptyListVisibility));
+            OnPropertyChanged(nameof(EmptyListMessage));
             return;
         }
 
-        var tracks = _schema.Tracks.Where(t => t.AlbumId == album.Id);
-        var accent = ParseHexColor(album.AccentColor, DefaultAccent);
-        var glyph = ResolveCategoryGlyph(album.CategoryId);
+        var source = _browsingSchema.Source;
+        _albumLookups.TryGetValue(source, out var albumMap);
+        string query = SearchQuery.Trim();
+        bool hasQuery = !string.IsNullOrEmpty(query);
 
-        foreach (var track in tracks)
+        IEnumerable<MusicTrack> candidateTracks;
+        if (IsFavoritesViewActive)
         {
-            string subtitle = string.IsNullOrWhiteSpace(track.LanguageLabel)
-                ? album.Name
-                : $"{album.Name} · {track.LanguageLabel}";
-            var item = new MusicTrackItem(track, subtitle, accent, glyph)
+            if (_trackLookups.TryGetValue(source, out var trackMap))
             {
-                IsCurrent = track.Id == Service.CurrentPlayerId,
-                IsLiked = Service.IsFavorite(track.Id),
-            };
-            PlaylistTracks.Add(item);
+                var favTracks = new List<MusicTrack>();
+                foreach (long id in Service.GetFavoriteTrackIds(source))
+                {
+                    if (trackMap.TryGetValue(id, out var favTrack))
+                    {
+                        favTracks.Add(favTrack);
+                    }
+                }
+                candidateTracks = favTracks;
+            }
+            else
+            {
+                candidateTracks = Array.Empty<MusicTrack>();
+            }
+        }
+        else if (hasQuery || IsFlatCatalogMode)
+        {
+            candidateTracks = _browsingSchema.Tracks;
+        }
+        else if (SelectedAlbum is not null)
+        {
+            int targetAlbumId = SelectedAlbum.Id;
+            candidateTracks = _browsingSchema.Tracks.Where(t => t.AlbumId == targetAlbumId);
+        }
+        else
+        {
+            candidateTracks = Array.Empty<MusicTrack>();
         }
 
-        OnPropertyChanged(nameof(EmptyFavoritesVisibility));
-    }
-
-    private void PopulateFavoriteTracks()
-    {
-        PlaylistTracks.Clear();
-        if (_schema is null)
+        string currentKey = Service.CurrentTrackKey;
+        foreach (var track in candidateTracks)
         {
-            OnPropertyChanged(nameof(EmptyFavoritesVisibility));
-            return;
-        }
+            Album? album = null;
+            albumMap?.TryGetValue(track.AlbumId, out album);
 
-        var trackLookup = _schema.Tracks.ToDictionary(t => t.Id);
-        foreach (long trackId in Service.FavoriteTrackIds)
-        {
-            if (!trackLookup.TryGetValue(trackId, out var track))
+            if (hasQuery && !MatchesSearch(track, album, query))
             {
                 continue;
             }
 
-            Color accent = DefaultAccent;
-            string glyph = ResolveCategoryGlyph(track.CategoryId);
-            string subtitle = track.LanguageLabel ?? track.CategoryId;
-            if (_albumLookup.TryGetValue(track.AlbumId, out var album))
-            {
-                accent = ParseHexColor(album.AccentColor, DefaultAccent);
-                glyph = ResolveCategoryGlyph(album.CategoryId);
-                subtitle = string.IsNullOrWhiteSpace(track.LanguageLabel)
-                    ? album.Name
-                    : $"{album.Name} · {track.LanguageLabel}";
-            }
+            var accent = ResolveTrackAccent(track.Source, album);
+            var glyph = ResolveCategoryGlyph(track.Source, album?.CategoryId ?? track.CategoryId);
+            string subtitle = FormatTrackSubtitle(track, album);
 
             var item = new MusicTrackItem(track, subtitle, accent, glyph)
             {
-                IsCurrent = track.Id == Service.CurrentPlayerId,
-                IsLiked = true,
+                IsCurrent = string.Equals(track.TrackKey, currentKey, StringComparison.Ordinal),
+                IsLiked = IsFavoritesViewActive || Service.IsFavorite(track.Source, track.Id),
             };
             PlaylistTracks.Add(item);
         }
 
-        OnPropertyChanged(nameof(EmptyFavoritesVisibility));
+        OnPropertyChanged(nameof(EmptyListVisibility));
+        OnPropertyChanged(nameof(EmptyListMessage));
+    }
+
+    private static bool MatchesSearch(MusicTrack track, Album? album, string query)
+    {
+        if (track.Title.Contains(query, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        if (!string.IsNullOrEmpty(track.BaseTitle)
+            && track.BaseTitle.Contains(query, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        if (!string.IsNullOrEmpty(track.Description)
+            && track.Description.Contains(query, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        if (!string.IsNullOrEmpty(track.LanguageLabel)
+            && track.LanguageLabel.Contains(query, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+        if (album is not null && album.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    private void UpdateFavoriteCountForBrowsingSource()
+    {
+        FavoriteCount = Service.GetFavoriteTrackIds(BrowsingSource).Count;
     }
 
     private void SyncPreferencesFromService()
@@ -803,9 +1090,21 @@ public sealed partial class MusicIslandItemViewModel
             PlaybackMode = Service.PlaybackMode;
             VisualizerMode = Service.VisualizerMode;
             IsShuffle = Service.IsShuffle;
-            FavoriteCount = Service.FavoriteTrackIds.Count;
-            long targetId = Service.CurrentPlayerId > 0 ? Service.CurrentPlayerId : _displayedTrackId;
-            IsCurrentTrackLiked = targetId > 0 && Service.IsFavorite(targetId);
+            UpdateFavoriteCountForBrowsingSource();
+
+            var current = Service.CurrentTrack;
+            if (current is not null)
+            {
+                IsCurrentTrackLiked = Service.IsFavorite(current.Source, current.Id);
+            }
+            else if (_displayedTrackId > 0)
+            {
+                IsCurrentTrackLiked = Service.IsFavorite(_displayedSource, _displayedTrackId);
+            }
+            else
+            {
+                IsCurrentTrackLiked = false;
+            }
         }
         finally
         {
@@ -820,25 +1119,25 @@ public sealed partial class MusicIslandItemViewModel
             return;
         }
 
+        _displayedSource = track.Source;
         _displayedTrackId = track.Id;
-        IsCurrentTrackLiked = Service.IsFavorite(track.Id);
+        _displayedTrackKey = track.TrackKey;
+        PlayingSource = track.Source;
+        IsCurrentTrackLiked = Service.IsFavorite(track.Source, track.Id);
         Title = track.Title;
-        if (_albumLookup.TryGetValue(track.AlbumId, out var album))
+
+        Album? album = null;
+        if (_albumLookups.TryGetValue(track.Source, out var albumMap))
         {
-            Album = album.Name;
-            Artist = string.IsNullOrWhiteSpace(track.LanguageLabel)
-                ? album.Name
-                : $"{album.Name} · {track.LanguageLabel}";
-            AccentColor = ParseHexColor(album.AccentColor, DefaultAccent);
-            CurrentGlyph = ResolveCategoryGlyph(album.CategoryId);
+            albumMap.TryGetValue(track.AlbumId, out album);
         }
-        else
-        {
-            Album = string.Empty;
-            Artist = track.LanguageLabel ?? track.CategoryId;
-            AccentColor = DefaultAccent;
-            CurrentGlyph = ResolveCategoryGlyph(track.CategoryId);
-        }
+
+        Album = track.Source == MusicSourceId.Punish
+            ? "战双"
+            : (album?.Name ?? string.Empty);
+        Artist = FormatTrackSubtitle(track, album);
+        AccentColor = ResolveTrackAccent(track.Source, album);
+        CurrentGlyph = ResolveCategoryGlyph(track.Source, album?.CategoryId ?? track.CategoryId);
 
         DurationSeconds = track.DurationSeconds > 0
             ? track.DurationSeconds
@@ -846,8 +1145,33 @@ public sealed partial class MusicIslandItemViewModel
 
         foreach (var item in PlaylistTracks)
         {
-            item.IsCurrent = item.Track.Id == track.Id;
+            item.IsCurrent = string.Equals(item.TrackKey, _displayedTrackKey, StringComparison.Ordinal);
         }
+    }
+
+    private static string FormatTrackSubtitle(MusicTrack track, Album? album)
+    {
+        if (track.Source == MusicSourceId.Punish)
+        {
+            return string.IsNullOrWhiteSpace(track.Description)
+                ? "战双"
+                : track.Description;
+        }
+
+        if (album is not null)
+        {
+            return string.IsNullOrWhiteSpace(track.LanguageLabel)
+                ? album.Name
+                : $"{album.Name} · {track.LanguageLabel}";
+        }
+
+        return track.LanguageLabel ?? track.Description ?? track.CategoryId;
+    }
+
+    private static Color ResolveTrackAccent(MusicSourceId source, Album? album)
+    {
+        string hex = MusicSourceRegistry.ResolveAccentHex(source, album?.AccentColor);
+        return ParseHexColor(hex, MusicSourceRegistry.GetDefaultAccent(source));
     }
 
     private void SyncTimelineFromService()
@@ -928,10 +1252,10 @@ public sealed partial class MusicIslandItemViewModel
     {
         RunOnUIThread(() =>
         {
-            long currentId = Service.CurrentPlayerId;
+            string currentKey = Service.CurrentTrackKey;
             foreach (var item in PlaylistTracks)
             {
-                item.IsCurrent = item.Track.Id == currentId;
+                item.IsCurrent = string.Equals(item.TrackKey, currentKey, StringComparison.Ordinal);
             }
         });
     }
@@ -982,19 +1306,26 @@ public sealed partial class MusicIslandItemViewModel
     {
         RunOnUIThread(() =>
         {
-            FavoriteCount = Service.FavoriteTrackIds.Count;
-            long targetId = Service.CurrentPlayerId > 0 ? Service.CurrentPlayerId : _displayedTrackId;
-            IsCurrentTrackLiked = targetId > 0 && Service.IsFavorite(targetId);
+            UpdateFavoriteCountForBrowsingSource();
+            var current = Service.CurrentTrack;
+            if (current is not null)
+            {
+                IsCurrentTrackLiked = Service.IsFavorite(current.Source, current.Id);
+            }
+            else if (_displayedTrackId > 0)
+            {
+                IsCurrentTrackLiked = Service.IsFavorite(_displayedSource, _displayedTrackId);
+            }
 
             if (IsFavoritesViewActive)
             {
-                PopulateFavoriteTracks();
+                RefreshDisplayedTracks();
             }
             else
             {
                 foreach (var item in PlaylistTracks)
                 {
-                    item.IsLiked = Service.IsFavorite(item.Track.Id);
+                    item.IsLiked = Service.IsFavorite(item.Track.Source, item.Track.Id);
                 }
             }
         });
@@ -1005,8 +1336,14 @@ public sealed partial class MusicIslandItemViewModel
         RunOnUIThread(SyncPreferencesFromService);
     }
 
-    private static string ResolveCategoryGlyph(string? categoryId) =>
-        categoryId switch
+    private static string ResolveCategoryGlyph(MusicSourceId source, string? categoryId)
+    {
+        if (source == MusicSourceId.Punish)
+        {
+            return "\uE8D6";
+        }
+
+        return categoryId switch
         {
             "ost" => "\uE8D6",
             "remix" => "\uE7F6",
@@ -1014,6 +1351,7 @@ public sealed partial class MusicIslandItemViewModel
             "collab" => "\uE90B",
             _ => "\uE8D6",
         };
+    }
 
     private static Color ParseHexColor(string? hex, Color fallback)
     {
@@ -1090,8 +1428,9 @@ public sealed partial class MusicIslandItemViewModel
         Categories.Clear();
         FilteredAlbums.Clear();
         PlaylistTracks.Clear();
-        _albumLookup.Clear();
-        _categoryLookup.Clear();
-        _schema = null;
+        _schemas.Clear();
+        _albumLookups.Clear();
+        _trackLookups.Clear();
+        _browsingSchema = null;
     }
 }

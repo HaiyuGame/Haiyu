@@ -1,4 +1,5 @@
 using Haiyu.DynamicIsland.Helpers;
+using Haiyu.DynamicIsland.Models.Music;
 using Haiyu.DynamicIsland.ViewModels;
 
 namespace Haiyu.DynamicIsland.Views.Music;
@@ -102,6 +103,16 @@ public sealed partial class MusicExpandedView : UserControl
         liked
             ? DynamicIslandBrushCache.Get(Color.FromArgb(0xFF, 0xF4, 0x3F, 0x5E))
             : GetInactiveForegroundBrush();
+
+    public ImageSource CreateGameIconSource(MusicSourceId source) =>
+        DynamicIslandGameIconCache.Get(source);
+
+    public SolidColorBrush CreateBadgeBackgroundBrush(MusicSourceId _) =>
+        DynamicIslandBrushCache.Get(
+            ActualTheme == ElementTheme.Light
+                ? Color.FromArgb(0xF2, 0xFF, 0xFF, 0xFF)
+                : Color.FromArgb(0xE6, 0x0F, 0x17, 0x2A)
+        );
 
     private SolidColorBrush GetInactiveForegroundBrush()
     {

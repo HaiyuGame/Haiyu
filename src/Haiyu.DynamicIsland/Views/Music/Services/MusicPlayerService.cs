@@ -19,8 +19,6 @@ namespace Haiyu.DynamicIsland.Views.Music.Services;
 /// </summary>
 public sealed class MusicPlayerService : IMusicPlayerService
 {
-    private const string DefaultBaseUrl = "https://fast.haiyu.party/music";
-
     private readonly LoggerService _loggerService;
     private readonly AppSettings _appSettings;
     private readonly SystemProxySettings _systemProxySettings;
@@ -31,10 +29,11 @@ public sealed class MusicPlayerService : IMusicPlayerService
     private readonly object _playlistLock = new();
     private readonly List<MusicTrack> _playlist = new();
     private readonly Dictionary<string, MusicTrack> _trackMap = new(StringComparer.Ordinal);
-    private readonly Dictionary<int, Album> _albumMap = new();
-    private readonly Stack<long> _playHistory = new();
-    private readonly HashSet<long> _favoriteTrackIds = new();
-    private readonly List<long> _favoriteTrackOrder = new();
+    private readonly Dictionary<MusicSourceId, MusicSchema> _schemas = new();
+    private readonly Dictionary<MusicSourceId, Dictionary<int, Album>> _albumMaps = new();
+    private readonly Stack<string> _playHistory = new();
+    private readonly HashSet<string> _favoriteTrackKeys = new(StringComparer.Ordinal);
+    private readonly List<string> _favoriteTrackKeyOrder = new();
     private readonly string _cacheDirectory;
 
     private HttpClient? _httpClient;
@@ -54,6 +53,9 @@ public sealed class MusicPlayerService : IMusicPlayerService
     private int _isProcessingQuantum;
     private int _trackSwitchCount;
     private long _playVersion;
+    private MusicSourceId _lastSource = MusicSourceId.Wuwa;
+    private MusicSourceId _currentSource = MusicSourceId.Wuwa;
+    private string _currentTrackKey = string.Empty;
     private long _lastTrackId;
     private int _lastAlbumId;
     private bool _isPlaying;
@@ -90,15 +92,34 @@ public sealed class MusicPlayerService : IMusicPlayerService
         );
     }
 
-    public string MusicSechemaUrl => $"{DefaultBaseUrl}/catalog.json";
+    public string MusicSechemaUrl => MusicSourceRegistry.GetCatalogUrl(_lastSource);
 
     public MediaPlayer? MediaPlayer => _smtcPlayer;
 
-    public MusicSchema? CurrentSchema { get; private set; }
+    public MusicSchema? CurrentSchema
+    {
+        get => GetCachedSchema(_lastSource);
+        private set
+        {
+            if (value is not null)
+            {
+                lock (_playlistLock)
+                {
+                    _schemas[value.Source] = value;
+                }
+            }
+        }
+    }
 
     public MusicTrack? CurrentTrack { get; private set; }
 
     public long CurrentPlayerId { get; private set; }
+
+    public MusicSourceId LastSource => _lastSource;
+
+    public MusicSourceId CurrentSource => _currentSource;
+
+    public string CurrentTrackKey => _currentTrackKey;
 
     public bool IsPlaying => _isPlaying;
 
@@ -160,14 +181,34 @@ public sealed class MusicPlayerService : IMusicPlayerService
         }
     }
 
-    public IReadOnlyCollection<long> FavoriteTrackIds
+    public IReadOnlyCollection<long> FavoriteTrackIds => GetFavoriteTrackIds(MusicSourceId.Wuwa);
+
+    public IReadOnlyCollection<string> FavoriteTrackKeys
     {
         get
         {
             lock (_playlistLock)
             {
-                return _favoriteTrackOrder.ToArray();
+                return _favoriteTrackKeyOrder.ToArray();
             }
+        }
+    }
+
+    public IReadOnlyList<long> GetFavoriteTrackIds(MusicSourceId source)
+    {
+        lock (_playlistLock)
+        {
+            var result = new List<long>();
+            foreach (string key in _favoriteTrackKeyOrder)
+            {
+                if (MusicSourceRegistry.TryParseTrackKey(key, out var keySource, out long id)
+                    && keySource == source)
+                {
+                    result.Add(id);
+                }
+            }
+
+            return result;
         }
     }
 
@@ -328,16 +369,30 @@ public sealed class MusicPlayerService : IMusicPlayerService
             }
 
             var thresholdUtc = DateTime.UtcNow.AddMinutes(-10);
-            foreach (string file in Directory.EnumerateFiles(_cacheDirectory, "*.tmp"))
+            var directories = new[]
             {
-                try
+                _cacheDirectory,
+                System.IO.Path.Combine(_cacheDirectory, MusicSourceRegistry.WuwaKey),
+                System.IO.Path.Combine(_cacheDirectory, MusicSourceRegistry.PunishKey),
+            };
+            foreach (string dir in directories)
+            {
+                if (!Directory.Exists(dir))
                 {
-                    if (File.GetLastWriteTimeUtc(file) < thresholdUtc)
-                    {
-                        File.Delete(file);
-                    }
+                    continue;
                 }
-                catch { }
+
+                foreach (string file in Directory.EnumerateFiles(dir, "*.tmp"))
+                {
+                    try
+                    {
+                        if (File.GetLastWriteTimeUtc(file) < thresholdUtc)
+                        {
+                            File.Delete(file);
+                        }
+                    }
+                    catch { }
+                }
             }
         }
         catch { }
@@ -370,7 +425,9 @@ public sealed class MusicPlayerService : IMusicPlayerService
                 ? parsedVisualizer
                 : MusicVisualizerMode.MirrorBars;
 
-            var likedList = await _musicPlayerSettings.GetLikeSongListAsync();
+            var likedKeys = await _musicPlayerSettings.GetLikeTrackKeysAsync();
+            var legacyLikedList = await _musicPlayerSettings.GetLikeSongListAsync();
+            string lastSourceRaw = await _musicPlayerSettings.GetLastSourceAsync();
             long lastTrackId = await _musicPlayerSettings.GetLastTrackIdAsync();
             int lastAlbumId = await _musicPlayerSettings.GetLastAlbumIdAsync();
 
@@ -383,25 +440,54 @@ public sealed class MusicPlayerService : IMusicPlayerService
             _isMuted = isMuted;
             _playbackMode = playbackMode;
             _visualizerMode = visualizerMode;
+            _lastSource = MusicSourceRegistry.ParseKey(lastSourceRaw);
             _lastTrackId = lastTrackId;
             _lastAlbumId = lastAlbumId;
             ApplyOutputGain();
             UpdateFrameOutputState();
 
+            List<string>? migratedKeys = null;
             lock (_playlistLock)
             {
-                _favoriteTrackIds.Clear();
-                _favoriteTrackOrder.Clear();
-                if (likedList is { Count: > 0 })
+                _favoriteTrackKeys.Clear();
+                _favoriteTrackKeyOrder.Clear();
+
+                if (likedKeys is { Count: > 0 })
                 {
-                    foreach (long id in likedList)
+                    foreach (string rawKey in likedKeys)
                     {
-                        if (id > 0 && _favoriteTrackIds.Add(id))
+                        if (MusicSourceRegistry.TryParseTrackKey(rawKey, out var src, out long id))
                         {
-                            _favoriteTrackOrder.Add(id);
+                            string normalized = MusicSourceRegistry.BuildTrackKey(src, id);
+                            if (_favoriteTrackKeys.Add(normalized))
+                            {
+                                _favoriteTrackKeyOrder.Add(normalized);
+                            }
                         }
                     }
                 }
+                else if (legacyLikedList is { Count: > 0 })
+                {
+                    // 自动将旧版纯 ID 收藏迁移为鸣潮复合键，避免与战双曲目 ID 冲突。
+                    foreach (long id in legacyLikedList)
+                    {
+                        if (id > 0)
+                        {
+                            string migrated = MusicSourceRegistry.BuildTrackKey(MusicSourceId.Wuwa, id);
+                            if (_favoriteTrackKeys.Add(migrated))
+                            {
+                                _favoriteTrackKeyOrder.Add(migrated);
+                            }
+                        }
+                    }
+
+                    migratedKeys = new List<string>(_favoriteTrackKeyOrder);
+                }
+            }
+
+            if (migratedKeys is { Count: > 0 })
+            {
+                _ = RunBackgroundAsync(() => _musicPlayerSettings.SetLikeTrackKeysAsync(migratedKeys));
             }
 
             _preferencesLoaded = true;
@@ -416,46 +502,82 @@ public sealed class MusicPlayerService : IMusicPlayerService
         }
     }
 
-    public bool IsFavorite(long trackId)
+    public bool IsFavorite(long trackId) => IsFavorite(_currentSource, trackId);
+
+    public bool IsFavorite(MusicSourceId source, long trackId)
     {
+        if (trackId <= 0)
+        {
+            return false;
+        }
+
+        string key = MusicSourceRegistry.BuildTrackKey(source, trackId);
         lock (_playlistLock)
         {
-            return _favoriteTrackIds.Contains(trackId);
+            return _favoriteTrackKeys.Contains(key);
         }
     }
 
-    public async Task<bool> ToggleFavoriteAsync(long trackId)
+    public bool IsFavorite(MusicTrack track)
+    {
+        if (track is null || track.Id <= 0)
+        {
+            return false;
+        }
+
+        return IsFavorite(track.Source, track.Id);
+    }
+
+    public Task<bool> ToggleFavoriteAsync(long trackId) =>
+        ToggleFavoriteAsync(_currentSource, trackId);
+
+    public async Task<bool> ToggleFavoriteAsync(MusicSourceId source, long trackId)
     {
         if (_disposed || trackId <= 0)
         {
             return false;
         }
 
+        string key = MusicSourceRegistry.BuildTrackKey(source, trackId);
         bool isLiked;
-        List<long> snapshot;
+        List<string> snapshot;
+        List<long> legacyWuwaSnapshot;
         lock (_playlistLock)
         {
-            if (_favoriteTrackIds.Contains(trackId))
+            if (_favoriteTrackKeys.Contains(key))
             {
-                _favoriteTrackIds.Remove(trackId);
-                _favoriteTrackOrder.Remove(trackId);
+                _favoriteTrackKeys.Remove(key);
+                _favoriteTrackKeyOrder.Remove(key);
                 isLiked = false;
             }
             else
             {
-                _favoriteTrackIds.Add(trackId);
-                _favoriteTrackOrder.Add(trackId);
+                _favoriteTrackKeys.Add(key);
+                _favoriteTrackKeyOrder.Add(key);
                 isLiked = true;
             }
 
-            snapshot = new List<long>(_favoriteTrackOrder);
+            snapshot = new List<string>(_favoriteTrackKeyOrder);
+            legacyWuwaSnapshot = new List<long>();
+            foreach (string itemKey in _favoriteTrackKeyOrder)
+            {
+                if (MusicSourceRegistry.TryParseTrackKey(itemKey, out var itemSource, out long itemId)
+                    && itemSource == MusicSourceId.Wuwa)
+                {
+                    legacyWuwaSnapshot.Add(itemId);
+                }
+            }
         }
 
         FavoritesChanged?.Invoke(this, EventArgs.Empty);
 
         try
         {
-            await _musicPlayerSettings.SetLikeSongListAsync(snapshot);
+            await _musicPlayerSettings.SetLikeTrackKeysAsync(snapshot);
+            if (source == MusicSourceId.Wuwa)
+            {
+                await _musicPlayerSettings.SetLikeSongListAsync(legacyWuwaSnapshot);
+            }
         }
         catch (Exception ex)
         {
@@ -465,39 +587,90 @@ public sealed class MusicPlayerService : IMusicPlayerService
         return isLiked;
     }
 
-    public async Task<MusicSchema?> GetMusicSchema()
+    public MusicSchema? GetCachedSchema(MusicSourceId source)
+    {
+        lock (_playlistLock)
+        {
+            return _schemas.TryGetValue(source, out var schema) ? schema : null;
+        }
+    }
+
+    public Task<MusicSchema?> GetMusicSchema() =>
+        GetMusicSchemaAsync(_lastSource, forceRefresh: false);
+
+    public async Task<MusicSchema?> GetMusicSchemaAsync(
+        MusicSourceId source,
+        bool forceRefresh = false,
+        CancellationToken cancellationToken = default
+    )
     {
         if (_disposed)
         {
             return null;
         }
 
+        if (!forceRefresh)
+        {
+            var cached = GetCachedSchema(source);
+            if (cached is not null)
+            {
+                return cached;
+            }
+        }
+
         try
         {
             var client = EnsureHttpClient();
+            string url = MusicSourceRegistry.GetCatalogUrl(source);
             var schema = await client.GetFromJsonAsync(
-                MusicSechemaUrl,
-                MusicSchemaJsonContext.Default.MusicSchema
+                url,
+                MusicSchemaJsonContext.Default.MusicSchema,
+                cancellationToken
             );
             if (schema is not null && !_disposed)
             {
-                CurrentSchema = schema;
+                TagSchemaSource(schema, source);
                 lock (_playlistLock)
                 {
-                    _albumMap.Clear();
+                    _schemas[source] = schema;
+                    var albumMap = new Dictionary<int, Album>(schema.Albums.Count);
                     foreach (var album in schema.Albums)
                     {
-                        _albumMap[album.Id] = album;
+                        albumMap[album.Id] = album;
                     }
+                    _albumMaps[source] = albumMap;
                 }
             }
             return schema;
         }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
-            _loggerService.WriteError($"音乐播放器媒体清单获取失败：{ex.Message}");
+            _loggerService.WriteError($"音乐播放器媒体清单获取失败 ({source}): {ex.Message}");
             RaiseError($"媒体清单获取失败：{ex.Message}");
             return null;
+        }
+    }
+
+    private static void TagSchemaSource(MusicSchema schema, MusicSourceId source)
+    {
+        schema.Source = source;
+        if (schema.Albums is not null)
+        {
+            foreach (var album in schema.Albums)
+            {
+                album.Source = source;
+            }
+        }
+        if (schema.Tracks is not null)
+        {
+            foreach (var track in schema.Tracks)
+            {
+                track.Source = source;
+            }
         }
     }
 
@@ -508,7 +681,7 @@ public sealed class MusicPlayerService : IMusicPlayerService
             var result = new ObservableCollection<MusicTrack>(_playlist);
             foreach (var item in result)
             {
-                item.IsSelect = item.Id == CurrentPlayerId;
+                item.IsSelect = string.Equals(item.TrackKey, _currentTrackKey, StringComparison.Ordinal);
             }
             return result;
         }
@@ -588,11 +761,14 @@ public sealed class MusicPlayerService : IMusicPlayerService
 
         lock (_playlistLock)
         {
-            if (_trackMap.Remove(trackId, out var existing))
+            string lookupKey = trackId.Contains(':')
+                ? trackId
+                : MusicSourceRegistry.BuildTrackKey(_currentSource, long.TryParse(trackId, out long parsedId) ? parsedId : 0);
+            if (_trackMap.Remove(lookupKey, out var existing))
             {
-                _playlist.RemoveAll(t => t.Id == existing.Id);
+                _playlist.RemoveAll(t => string.Equals(t.TrackKey, existing.TrackKey, StringComparison.Ordinal));
                 removed = true;
-                wasCurrent = existing.Id == CurrentPlayerId;
+                wasCurrent = string.Equals(existing.TrackKey, _currentTrackKey, StringComparison.Ordinal);
             }
         }
 
@@ -641,12 +817,16 @@ public sealed class MusicPlayerService : IMusicPlayerService
         MusicTrack? track;
         lock (_playlistLock)
         {
-            _trackMap.TryGetValue(trackId.ToString(), out track);
+            string currentKey = MusicSourceRegistry.BuildTrackKey(_currentSource, trackId);
+            if (!_trackMap.TryGetValue(currentKey, out track))
+            {
+                track = _playlist.FirstOrDefault(t => t.Id == trackId);
+            }
         }
 
         if (track is null)
         {
-            var schema = CurrentSchema ?? await GetMusicSchema();
+            var schema = GetCachedSchema(_currentSource) ?? await GetMusicSchemaAsync(_currentSource, forceRefresh: false, cancellationToken);
             track = schema?.Tracks.FirstOrDefault(t => t.Id == trackId);
         }
 
@@ -670,9 +850,10 @@ public sealed class MusicPlayerService : IMusicPlayerService
         bool added;
         lock (_playlistLock)
         {
-            if (CurrentPlayerId > 0 && CurrentPlayerId != track.Id)
+            if (!string.IsNullOrEmpty(_currentTrackKey)
+                && !string.Equals(_currentTrackKey, track.TrackKey, StringComparison.Ordinal))
             {
-                _playHistory.Push(CurrentPlayerId);
+                _playHistory.Push(_currentTrackKey);
             }
             added = AddTrackLocked(track);
         }
@@ -767,10 +948,12 @@ public sealed class MusicPlayerService : IMusicPlayerService
             }
 
             UpdateCurrentTrack(track);
+            _lastSource = track.Source;
             _lastTrackId = track.Id;
             _lastAlbumId = track.AlbumId;
             _ = RunBackgroundAsync(async () =>
             {
+                await _musicPlayerSettings.SetLastSourceAsync(MusicSourceRegistry.ToKey(track.Source));
                 await _musicPlayerSettings.SetLastTrackIdAsync(track.Id);
                 await _musicPlayerSettings.SetLastAlbumIdAsync(track.AlbumId);
             });
@@ -848,7 +1031,8 @@ public sealed class MusicPlayerService : IMusicPlayerService
         lock (_playlistLock)
         {
             firstTrack = _lastTrackId > 0
-                ? _playlist.FirstOrDefault(t => t.Id == _lastTrackId) ?? _playlist.FirstOrDefault()
+                ? _playlist.FirstOrDefault(t => t.Source == _lastSource && t.Id == _lastTrackId)
+                    ?? _playlist.FirstOrDefault()
                 : _playlist.FirstOrDefault();
         }
 
@@ -858,16 +1042,16 @@ public sealed class MusicPlayerService : IMusicPlayerService
             return;
         }
 
-        var schema = CurrentSchema ?? await GetMusicSchema();
+        var schema = GetCachedSchema(_lastSource) ?? await GetMusicSchemaAsync(_lastSource, forceRefresh: false);
         if (schema is null || schema.Tracks.Count == 0)
         {
             RaiseError("暂无可播放曲目");
             return;
         }
 
-        var defaultTracks = schema.Tracks
-            .Where(t => t.AlbumId == schema.DefaultAlbumId)
-            .ToList();
+        var defaultTracks = schema.Categories.Count > 0
+            ? schema.Tracks.Where(t => t.AlbumId == schema.DefaultAlbumId).ToList()
+            : schema.Tracks;
         var seed = defaultTracks.Count > 0 ? defaultTracks : schema.Tracks;
         AddMusicPlayerItems(seed, clearExisting: false);
         await PlayTrackAsync(seed[0]);
@@ -903,7 +1087,7 @@ public sealed class MusicPlayerService : IMusicPlayerService
                 return;
             }
 
-            int currentIndex = _playlist.FindIndex(t => t.Id == CurrentPlayerId);
+            int currentIndex = _playlist.FindIndex(t => string.Equals(t.TrackKey, _currentTrackKey, StringComparison.Ordinal));
             if (_playbackMode == MusicPlaybackMode.Shuffle && _playlist.Count > 1)
             {
                 int offset = Random.Shared.Next(1, _playlist.Count);
@@ -952,9 +1136,9 @@ public sealed class MusicPlayerService : IMusicPlayerService
             {
                 while (_playHistory.Count > 0)
                 {
-                    long prevId = _playHistory.Pop();
-                    var candidate = _playlist.FirstOrDefault(t => t.Id == prevId);
-                    if (candidate is not null && candidate.Id != CurrentPlayerId)
+                    string prevKey = _playHistory.Pop();
+                    var candidate = _playlist.FirstOrDefault(t => string.Equals(t.TrackKey, prevKey, StringComparison.Ordinal));
+                    if (candidate is not null && !string.Equals(candidate.TrackKey, _currentTrackKey, StringComparison.Ordinal))
                     {
                         previousTrack = candidate;
                         break;
@@ -964,7 +1148,7 @@ public sealed class MusicPlayerService : IMusicPlayerService
 
             if (previousTrack is null)
             {
-                int currentIndex = _playlist.FindIndex(t => t.Id == CurrentPlayerId);
+                int currentIndex = _playlist.FindIndex(t => string.Equals(t.TrackKey, _currentTrackKey, StringComparison.Ordinal));
                 int prevIndex = currentIndex >= 0
                     ? (currentIndex - 1 + _playlist.Count) % _playlist.Count
                     : 0;
@@ -1162,7 +1346,8 @@ public sealed class MusicPlayerService : IMusicPlayerService
             string albumName = string.Empty;
             lock (_playlistLock)
             {
-                if (_albumMap.TryGetValue(track.AlbumId, out var album))
+                if (_albumMaps.TryGetValue(track.Source, out var albumMap)
+                    && albumMap.TryGetValue(track.AlbumId, out var album))
                 {
                     albumName = album.Name;
                 }
@@ -1171,10 +1356,20 @@ public sealed class MusicPlayerService : IMusicPlayerService
             var updater = smtc.DisplayUpdater;
             updater.Type = MediaPlaybackType.Music;
             updater.MusicProperties.Title = track.Title;
-            updater.MusicProperties.AlbumTitle = albumName;
-            updater.MusicProperties.Artist = string.IsNullOrWhiteSpace(track.LanguageLabel)
-                ? albumName
-                : $"{albumName} · {track.LanguageLabel}".Trim(' ', '·');
+            if (track.Source == MusicSourceId.Punish)
+            {
+                updater.MusicProperties.AlbumTitle = "战双帕弥什";
+                updater.MusicProperties.Artist = string.IsNullOrWhiteSpace(track.Description)
+                    ? "战双帕弥什"
+                    : track.Description;
+            }
+            else
+            {
+                updater.MusicProperties.AlbumTitle = albumName;
+                updater.MusicProperties.Artist = string.IsNullOrWhiteSpace(track.LanguageLabel)
+                    ? albumName
+                    : $"{albumName} · {track.LanguageLabel}".Trim(' ', '·');
+            }
             updater.Update();
         }
         catch { }
@@ -1284,7 +1479,7 @@ public sealed class MusicPlayerService : IMusicPlayerService
 
     private bool AddTrackLocked(MusicTrack track)
     {
-        string key = track.Id.ToString();
+        string key = track.TrackKey;
         if (_trackMap.ContainsKey(key))
         {
             return false;
@@ -1341,12 +1536,14 @@ public sealed class MusicPlayerService : IMusicPlayerService
     {
         CurrentTrack = track;
         CurrentPlayerId = track?.Id ?? 0;
+        _currentSource = track?.Source ?? _lastSource;
+        _currentTrackKey = track?.TrackKey ?? string.Empty;
 
         lock (_playlistLock)
         {
             foreach (var item in _playlist)
             {
-                item.IsSelect = item.Id == CurrentPlayerId;
+                item.IsSelect = string.Equals(item.TrackKey, _currentTrackKey, StringComparison.Ordinal);
             }
         }
 
@@ -1366,16 +1563,27 @@ public sealed class MusicPlayerService : IMusicPlayerService
 
     private async Task<string> EnsureTrackCachedAsync(MusicTrack track, CancellationToken cancellationToken)
     {
-        Directory.CreateDirectory(_cacheDirectory);
+        string sourceDir = System.IO.Path.Combine(_cacheDirectory, MusicSourceRegistry.ToKey(track.Source));
+        Directory.CreateDirectory(sourceDir);
 
         string extension = string.IsNullOrWhiteSpace(track.Format)
             ? "opus"
             : track.Format.Trim().TrimStart('.').ToLowerInvariant();
-        string cachePath = System.IO.Path.Combine(_cacheDirectory, $"{track.Id}.{extension}");
+        string cachePath = System.IO.Path.Combine(sourceDir, $"{track.Id}.{extension}");
 
         if (IsCacheFileValid(cachePath, track.SizeBytes))
         {
             return cachePath;
+        }
+
+        // 向下兼容旧版鸣潮缓存目录，避免升级后重复下载已缓存曲目。
+        if (track.Source == MusicSourceId.Wuwa)
+        {
+            string legacyPath = System.IO.Path.Combine(_cacheDirectory, $"{track.Id}.{extension}");
+            if (IsCacheFileValid(legacyPath, track.SizeBytes))
+            {
+                return legacyPath;
+            }
         }
 
         Uri sourceUri = ResolveTrackUri(track);
@@ -1448,9 +1656,10 @@ public sealed class MusicPlayerService : IMusicPlayerService
             return absoluteUri;
         }
 
-        string baseUrl = string.IsNullOrWhiteSpace(CurrentSchema?.BaseUrl)
-            ? DefaultBaseUrl
-            : CurrentSchema.BaseUrl;
+        string? schemaBaseUrl = GetCachedSchema(track.Source)?.BaseUrl;
+        string baseUrl = string.IsNullOrWhiteSpace(schemaBaseUrl)
+            ? MusicSourceRegistry.GetBaseUrl(track.Source)
+            : schemaBaseUrl;
         string combined = $"{baseUrl.TrimEnd('/')}/{track.Path.TrimStart('/')}";
         return new Uri(combined, UriKind.Absolute);
     }
@@ -1730,14 +1939,16 @@ public sealed class MusicPlayerService : IMusicPlayerService
         {
             _playlist.Clear();
             _trackMap.Clear();
-            _albumMap.Clear();
+            _schemas.Clear();
+            _albumMaps.Clear();
             _playHistory.Clear();
-            _favoriteTrackIds.Clear();
-            _favoriteTrackOrder.Clear();
+            _favoriteTrackKeys.Clear();
+            _favoriteTrackKeyOrder.Clear();
         }
 
         CurrentTrack = null;
         CurrentPlayerId = 0;
+        _currentTrackKey = string.Empty;
         _isPlaying = false;
         _isLoading = false;
     }

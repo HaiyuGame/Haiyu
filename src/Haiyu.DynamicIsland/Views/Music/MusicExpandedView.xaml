@@ -51,6 +51,18 @@
                         Foreground="#FFFFFFFF"
                         IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
                         Visibility="{x:Bind ViewModel.LoadingVisibility, Mode=OneWay}" />
+                    <Border
+                        Width="18"
+                        Height="18"
+                        Margin="0,0,-2,-2"
+                        Padding="2"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Background="{x:Bind CreateBadgeBackgroundBrush(ViewModel.PlayingSource), Mode=OneWay}"
+                        CornerRadius="6"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.PlayingSourceName, Mode=OneWay}">
+                        <Image Source="{x:Bind CreateGameIconSource(ViewModel.PlayingSource), Mode=OneWay}" Stretch="Uniform" />
+                    </Border>
                 </Grid>
 
                 <StackPanel

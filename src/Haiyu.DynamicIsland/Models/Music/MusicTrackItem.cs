@@ -1,7 +1,11 @@
+using Haiyu.Controls;
+using Haiyu.DynamicIsland.Messages;
+
 namespace Haiyu.DynamicIsland.Models.Music;
 
 /// <summary>
 /// 灵动岛音乐播放队列中的单个曲目显示项。
+/// 通过 <see cref="WeakReferenceMessenger"/> 派发收藏切换事件，避免持有外部 <c>ViewModel</c> 强引用。
 /// </summary>
 public sealed partial class MusicTrackItem : ObservableObject
 {
@@ -14,6 +18,10 @@ public sealed partial class MusicTrackItem : ObservableObject
     }
 
     public MusicTrack Track { get; }
+
+    public MusicSourceId Source => Track.Source;
+
+    public string TrackKey => Track.TrackKey;
 
     public string Title => Track.Title;
 
@@ -37,5 +45,11 @@ public sealed partial class MusicTrackItem : ObservableObject
 
     public string LikeGlyph => IsLiked ? "\uEB52" : "\uEB51";
 
-    public string LikeToolTip => IsLiked ? "取消喜欢" : "喜欢";
+    public string LikeToolTip => IsLiked
+        ? LanguageService.GetString("MusicCapsules_CancelLikeSong")
+        : LanguageService.GetString("MusicCapsules_LikeSong");
+
+    [RelayCommand]
+    private void ToggleLike() =>
+        WeakReferenceMessenger.Default.Send(new ToggleLikeMusicTrackMessage(this));
 }

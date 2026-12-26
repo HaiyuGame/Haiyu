@@ -8,6 +8,9 @@ namespace Haiyu.DynamicIsland.Models.Music;
 /// </summary>
 public class MusicSchema
 {
+    [JsonIgnore]
+    public MusicSourceId Source { get; set; } = MusicSourceId.Wuwa;
+
     [JsonPropertyName("schemaVersion")]
     public int SchemaVersion { get; set; }
 
@@ -105,6 +108,9 @@ public class Category
 /// </summary>
 public class Album
 {
+    [JsonIgnore]
+    public MusicSourceId Source { get; set; } = MusicSourceId.Wuwa;
+
     [JsonPropertyName("id")]
     public int Id { get; set; }
 
@@ -138,6 +144,12 @@ public class Album
 /// </summary>
 public class MusicTrack
 {
+    [JsonIgnore]
+    public MusicSourceId Source { get; set; } = MusicSourceId.Wuwa;
+
+    [JsonIgnore]
+    public string TrackKey => MusicSourceRegistry.BuildTrackKey(Source, Id);
+
     [JsonIgnore]
     public bool IsSelect { get; set; }
 

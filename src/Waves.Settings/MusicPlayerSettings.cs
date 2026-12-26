@@ -14,10 +14,17 @@ namespace Waves.Settings;
     JsonTypeInfoContextType = typeof(MusicPlayerSettingsJsonContext),
     JsonTypeInfoPropertyName = nameof(MusicPlayerSettingsJsonContext.Default.ListInt64)
 )]
+[Settings<List<string>>(
+    Name = "LikeTrackKeys",
+    Nullable = true,
+    JsonTypeInfoContextType = typeof(MusicPlayerSettingsJsonContext),
+    JsonTypeInfoPropertyName = nameof(MusicPlayerSettingsJsonContext.Default.ListString)
+)]
 [Settings<double>(Name = "Volume", DefaultValue = "0.72")]
 [Settings<bool>(Name = "IsMuted", DefaultValue = "false")]
 [Settings<string>(Name = "PlaybackMode", DefaultValue = "Sequence")]
 [Settings<string>(Name = "VisualizerMode", DefaultValue = "MirrorBars")]
+[Settings<string>(Name = "LastSource", DefaultValue = "wuwa")]
 [Settings<long>(Name = "LastTrackId", DefaultValue = "0")]
 [Settings<int>(Name = "LastAlbumId", DefaultValue = "0")]
 public partial class MusicPlayerSettings : SettingBase
@@ -30,4 +37,5 @@ public partial class MusicPlayerSettings : SettingBase
 }
 
 [JsonSerializable(typeof(List<long>))]
+[JsonSerializable(typeof(List<string>))]
 public partial class MusicPlayerSettingsJsonContext : JsonSerializerContext { }

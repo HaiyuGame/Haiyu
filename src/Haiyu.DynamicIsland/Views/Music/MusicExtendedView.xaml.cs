@@ -46,29 +46,8 @@ public sealed partial class MusicExtendedView : UserControl
         }
     }
 
-    private void CategoryButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: Category category } && ViewModel is not null)
-        {
-            ViewModel.SelectCategoryCommand.Execute(category);
-        }
-    }
-
-    private void TrackListView_ItemClick(object sender, ItemClickEventArgs e)
-    {
-        if (e.ClickedItem is MusicTrackItem track && ViewModel is not null)
-        {
-            ViewModel.SelectTrackCommand.Execute(track);
-        }
-    }
-
-    private void TrackLikeButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is FrameworkElement { Tag: MusicTrackItem track } && ViewModel is not null)
-        {
-            ViewModel.ToggleLikeTrackCommand.Execute(track);
-        }
-    }
+    public static ImageSource CreateSourceGameIcon(bool isPunish) =>
+        DynamicIslandGameIconCache.Get(isPunish ? MusicSourceId.Punish : MusicSourceId.Wuwa);
 
     public static SolidColorBrush CreateAccentBrush(Color color) => DynamicIslandBrushCache.Get(color);
 
@@ -79,6 +58,54 @@ public sealed partial class MusicExtendedView : UserControl
                 : Color.FromArgb(0x99, 0x94, 0xA3, 0xB8)
         );
 
+    public SolidColorBrush CreateSourceTabBackground(bool selected, bool isPunish)
+    {
+        if (!selected)
+        {
+            return DynamicIslandBrushCache.Get(Colors.Transparent);
+        }
+
+        return DynamicIslandBrushCache.Get(
+            isPunish
+                ? MusicSourceRegistry.PunishDefaultAccent
+                : MusicSourceRegistry.WuwaDefaultAccent
+        );
+    }
+
+    public SolidColorBrush CreateSourceTabForeground(bool selected)
+    {
+        if (selected)
+        {
+            return DynamicIslandBrushCache.Get(Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
+        }
+
+        return DynamicIslandBrushCache.Get(
+            ActualTheme == ElementTheme.Light
+                ? Color.FromArgb(0xCC, 0x0F, 0x17, 0x2A)
+                : Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF)
+        );
+    }
+
+    public SolidColorBrush CreateAllTracksChipBackground(bool active)
+    {
+        if (active)
+        {
+            return DynamicIslandBrushCache.Get(MusicSourceRegistry.PunishDefaultAccent);
+        }
+
+        return GetDefaultChipBackground();
+    }
+
+    public SolidColorBrush CreateAllTracksChipForeground(bool active)
+    {
+        if (active)
+        {
+            return DynamicIslandBrushCache.Get(Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
+        }
+
+        return GetDefaultChipForeground();
+    }
+
     public SolidColorBrush CreateFavoritesChipBackground(bool active)
     {
         if (active)
@@ -86,12 +113,7 @@ public sealed partial class MusicExtendedView : UserControl
             return DynamicIslandBrushCache.Get(Color.FromArgb(0xFF, 0xF4, 0x3F, 0x5E));
         }
 
-        // 与 DynamicIsland.xaml 中深浅色主题的 DynamicIslandChipBackgroundBrush 保持一致。
-        return DynamicIslandBrushCache.Get(
-            ActualTheme == ElementTheme.Light
-                ? Color.FromArgb(0x14, 0x0F, 0x17, 0x2A)
-                : Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF)
-        );
+        return GetDefaultChipBackground();
     }
 
     public SolidColorBrush CreateFavoritesChipForeground(bool active)
@@ -101,10 +123,21 @@ public sealed partial class MusicExtendedView : UserControl
             return DynamicIslandBrushCache.Get(Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF));
         }
 
-        return DynamicIslandBrushCache.Get(
+        return GetDefaultChipForeground();
+    }
+
+    // 与 DynamicIsland.xaml 中深浅色主题的 DynamicIslandChipBackgroundBrush / PrimaryForegroundBrush 保持一致。
+    private SolidColorBrush GetDefaultChipBackground() =>
+        DynamicIslandBrushCache.Get(
+            ActualTheme == ElementTheme.Light
+                ? Color.FromArgb(0x14, 0x0F, 0x17, 0x2A)
+                : Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF)
+        );
+
+    private SolidColorBrush GetDefaultChipForeground() =>
+        DynamicIslandBrushCache.Get(
             ActualTheme == ElementTheme.Light
                 ? Color.FromArgb(0xFF, 0x0F, 0x17, 0x2A)
                 : Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF)
         );
-    }
 }

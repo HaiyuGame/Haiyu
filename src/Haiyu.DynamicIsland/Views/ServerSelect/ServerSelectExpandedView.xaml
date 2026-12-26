@@ -3,7 +3,9 @@
     x:Class="Haiyu.DynamicIsland.Views.ServerSelect.ServerSelectExpandedView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:behaviors="using:Haiyu.DynamicIsland.Behaviors"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:model="using:Haiyu.DynamicIsland.Models"
     mc:Ignorable="d">
@@ -86,13 +88,15 @@
             Grid.Row="1"
             HorizontalAlignment="Center"
             IsItemClickEnabled="True"
-            ItemClick="OnServerCardClick"
             ItemsSource="{x:Bind ViewModel.ServerOptions, Mode=OneWay}"
             ScrollViewer.HorizontalScrollBarVisibility="Auto"
             ScrollViewer.HorizontalScrollMode="Enabled"
             ScrollViewer.VerticalScrollBarVisibility="Disabled"
             ScrollViewer.VerticalScrollMode="Disabled"
             SelectionMode="None">
+            <i:Interaction.Behaviors>
+                <behaviors:ItemClickCommandBehavior Command="{x:Bind ViewModel.SelectServerCommand, Mode=OneWay}" />
+            </i:Interaction.Behaviors>
             <GridView.ItemContainerStyle>
                 <Style TargetType="GridViewItem">
                     <Setter Property="Padding" Value="0" />
@@ -111,10 +115,10 @@
                         Width="192"
                         Height="98"
                         Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
-                        CornerRadius="8"
-                        PointerCanceled="OnCardPointerExited"
-                        PointerEntered="OnCardPointerEntered"
-                        PointerExited="OnCardPointerExited">
+                        CornerRadius="8">
+                        <i:Interaction.Behaviors>
+                            <behaviors:HoverImageScaleBehavior HoverScale="1.45" />
+                        </i:Interaction.Behaviors>
                         <Grid.Clip>
                             <RectangleGeometry Rect="0,0,192,98" />
                         </Grid.Clip>

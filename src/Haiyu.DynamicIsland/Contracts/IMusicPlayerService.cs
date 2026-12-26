@@ -26,7 +26,15 @@ public interface IMusicPlayerService : IAsyncDisposable, IDisposable
 
     MusicVisualizerMode VisualizerMode { get; set; }
 
+    MusicSourceId LastSource { get; }
+
+    MusicSourceId CurrentSource { get; }
+
+    string CurrentTrackKey { get; }
+
     IReadOnlyCollection<long> FavoriteTrackIds { get; }
+
+    IReadOnlyCollection<string> FavoriteTrackKeys { get; }
 
     long LastTrackId { get; }
 
@@ -58,13 +66,29 @@ public interface IMusicPlayerService : IAsyncDisposable, IDisposable
 
     Task InitClientAsync();
 
+    MusicSchema? GetCachedSchema(MusicSourceId source);
+
     Task<MusicSchema?> GetMusicSchema();
+
+    Task<MusicSchema?> GetMusicSchemaAsync(
+        MusicSourceId source,
+        bool forceRefresh = false,
+        CancellationToken cancellationToken = default
+    );
 
     ObservableCollection<MusicTrack> GetTracks();
 
+    IReadOnlyList<long> GetFavoriteTrackIds(MusicSourceId source);
+
     bool IsFavorite(long trackId);
 
+    bool IsFavorite(MusicSourceId source, long trackId);
+
+    bool IsFavorite(MusicTrack track);
+
     Task<bool> ToggleFavoriteAsync(long trackId);
+
+    Task<bool> ToggleFavoriteAsync(MusicSourceId source, long trackId);
 
     void AddMusicPlayerItem(MusicTrack musicTrack);
 
