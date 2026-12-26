@@ -14,7 +14,7 @@ using ZLinq;
 namespace Haiyu.Services;
 
 /// <summary>
-/// 使用V3版本，此类专门为游戏核心创建一个档案入口，云鸣潮档案入口后续迁移至此
+/// 管理鸣潮本地和云端的 V3 抽卡档案。
 /// </summary>
 public class WavesRecordManager
 {
@@ -125,13 +125,13 @@ public class WavesRecordManager
     /// </summary>
     /// <param name="session">云鸣潮登录信息</param>
     /// <returns></returns>
-    public async Task CreateCloudRecordAsync(
+    public async Task<string> CreateCloudRecordAsync(
         CloudGameLoginSession session,
         string recordName,
         CancellationToken token = default
     )
     {
-        var record = await WavesCloudGameService.GetRecordAsync(session);
+        var record = await WavesCloudGameService.GetRecordAsync(session, token);
         ArgumentNullException.ThrowIfNull(record);
         ArgumentNullException.ThrowIfNull(record.Data);
         WavesAnalysisPlayerCard cards = await CacheService.LoadAsync(
@@ -158,7 +158,8 @@ public class WavesRecordManager
                 session,
                 record.Data.RecordId,
                 record.Data.PlayerId.ToString(),
-                (int)item
+                (int)item,
+                token
             );
             if (resources?.Data != null)
             {
@@ -171,7 +172,9 @@ public class WavesRecordManager
                 );
             }
         }
+        token.ThrowIfCancellationRequested();
         await this.CacheService.SaveAsync(cards);
+        return cards.SessionId;
     }
 
     public async Task<List<WavesAnalysisPlayerCard>> GetLocalWavesRecordsAsync(

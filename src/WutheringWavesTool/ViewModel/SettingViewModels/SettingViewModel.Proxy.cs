@@ -9,9 +9,9 @@ partial class SettingViewModel
 {
     public ObservableCollection<ProxySettingItem> ProxyItems { get; } =
     [
-        new("AppUpdate", "应用更新代理"),
-        new("GameDownload", "游戏下载代理"),
-        new("Default", "普通请求代理"),
+        new("AppUpdate", LanguageService.GetString("ProxyAppUpdalte")),
+        new("GameDownload", LanguageService.GetString("ProxyGameDownloadName")),
+        new("Default", LanguageService.GetString("ProxyDefaultName")),
     ];
 
     [ObservableProperty]
@@ -28,8 +28,6 @@ partial class SettingViewModel
     public bool CanEditProxySettings => ProxySettingsLoaded && !ProxySettingsBusy;
     public bool CanLoadProxySettings => !ProxySettingsBusy;
 
-    [ObservableProperty]
-    public partial string ProxyStatus { get; set; } = "";
 
     [RelayCommand(CanExecute = nameof(CanLoadProxySettings))]
     private Task LoadProxySettings() => RunWhileAliveAsync(async token =>
@@ -48,11 +46,9 @@ partial class SettingViewModel
             ProxyItems[1].Load(gameEnabled, game);
             ProxyItems[2].Load(defaultEnabled, defaults);
             ProxySettingsLoaded = true;
-            ProxyStatus = "代理配置已读取，保存后对后续请求生效。";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            if (IsAlive) ProxyStatus = $"读取失败：{ex.Message}";
         }
         finally
         {
@@ -76,7 +72,6 @@ partial class SettingViewModel
             if (endpoint is not null && (string.IsNullOrWhiteSpace(endpoint.Host)
                 || endpoint.Port is < 1 or > 65535))
             {
-                ProxyStatus = $"{item.Title}：请输入主机地址及 1–65535 的端口。";
                 return;
             }
         }
@@ -90,11 +85,9 @@ partial class SettingViewModel
             await SystemProxySettings.SetGameDownloadProxyEnableAsync(values[1].Enabled, token);
             await SystemProxySettings.SetDefaultProxyConfigAsync(values[2].Config, token);
             await SystemProxySettings.SetDefaultProxyEnableAsync(values[2].Enabled, token);
-            if (IsAlive) ProxyStatus = "代理配置已保存。";
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            if (IsAlive) ProxyStatus = $"保存失败：{ex.Message}";
         }
         finally
         {

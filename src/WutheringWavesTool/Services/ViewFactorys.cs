@@ -4,8 +4,6 @@ using Haiyu.Models.Options;
 using Haiyu.Pages.Communitys;
 using Haiyu.Pages.Toolkits;
 using Haiyu.Pages.WavesRecord;
-using Waves.Api.Models.CloudGame;
-using Waves.Core.Models.CloudGame;
 
 namespace Haiyu.Services;
 
@@ -57,18 +55,6 @@ public class ViewFactorys : IViewFactorys
         IsExtendWindowTitle = true,
     };
 
-    private static readonly WindowsOption WindowsOptionAnalysisRecord = new()
-    {
-        Width = 1200,
-        Height = 750,
-        MaxWidth = 1200,
-        MaxHeight = 750,
-        IsResizable = false,
-        IsMaximizable = false,
-        CenterOnScreen = true,
-        IsExtendWindowTitle = true,
-    };
-
     private static readonly WindowsOption WindowsOptionAutoToken = new()
     {
         Width = 900,
@@ -80,18 +66,6 @@ public class ViewFactorys : IViewFactorys
         CenterOnScreen = true,
         IsExtendWindowTitle = true,
     };
-    private static readonly WindowsOption WavesRecordManagerOption = new()
-    {
-        Width = 900,
-        Height = 650,
-        MinWidth = 900,
-        MinHeight = 650,
-        IsResizable = true,
-        IsMaximizable = true,
-        CenterOnScreen = true,
-        IsExtendWindowTitle = true,
-    };
-
     public ViewFactorys(IAppContext<App> appContext)
     {
         AppContext = appContext;
@@ -124,19 +98,6 @@ public class ViewFactorys : IViewFactorys
                 WindowConfig = DeviceInfoWindowOption,
                 Key = "KuroDevice",
                 Parameter = null,
-            },
-            WindowNative.GetWindowHandle(AppContext.WindowManager.Shell.GetWindow())
-        );
-    }
-
-    public void ShowAnalysisRecordV2(CloudGameLoginSession selectLogin)
-    {
-        this.AppContext.WindowManager.CreateWindowBase<WavesAnalysisRecordPage>(
-            new Models.Options.WindowManagerOption()
-            {
-                WindowConfig = WindowsOptionAnalysisRecord,
-                Key = $"{selectLogin.GetId()}:CloudWaves",
-                Parameter = selectLogin,
             },
             WindowNative.GetWindowHandle(AppContext.WindowManager.Shell.GetWindow())
         );
@@ -186,14 +147,21 @@ public class ViewFactorys : IViewFactorys
         );
     }
 
-    public void ShowWavesRecordManagerWindow()
+    public void ShowWavesRecordManagerWindow(string? sessionId = null)
     {
-        AppContext.WindowManager.CreateWindow<WavesRecordManagerPage>(
-            new WindowManagerOption()
-            {
-                Key = "WavesRecordManager",
-                WindowConfig = WavesRecordManagerOption,
-            }
-        );
+        var overlay = AppContext.WindowManager.Shell.OverlayLayer;
+        if (overlay.IsShow()) return;
+        var (scope, page) = Instance.CreateScopedService<WavesRecordManagerPage>();
+        try
+        {
+            page.ViewModel.InitialSessionId = sessionId;
+            if (overlay.TryShow(page, scope)) return;
+        }
+        catch
+        {
+            scope.Dispose();
+            throw;
+        }
+        scope.Dispose();
     }
 }

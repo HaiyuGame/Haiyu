@@ -8,12 +8,18 @@ namespace Haiyu.Pages;
 public sealed partial class ShellPage : Page, IDisposable
 {
     private bool _disposed;
+    private readonly IOverlayLayer overlay;
+    private Control? previousFocus;
 
     public ShellPage(ShellViewModel viewModel)
     {
         this.InitializeComponent();
         this.ViewModel = viewModel;
         this.Loaded += ShellPage_Loaded;
+        overlay = viewModel.WindowManager.Shell.OverlayLayer;
+        overlay.OwnerControl = overlayHost;
+        overlay.Changed += OverlayChanged;
+        navigationView.ItemInvoked += OverlayNavigationInvoked;
         this.ViewModel.WindowManager.Shell.NavigationService.Navigated +=
             HomeNavigationService_Navigated;
         this.ViewModel.WindowManager.Shell.NavigationService.RegisterView(this.frame);
@@ -27,29 +33,49 @@ public sealed partial class ShellPage : Page, IDisposable
             shell.MainTitle = this.titlebar;
         }
         this.ViewModel.AppContext.WallpaperService.RegisterMediaHost(mediaControl);
+        dynamicIsland.InteractiveWidthChanged += OnDynamicIslandInteractiveWidthChanged;
+    }
+
+    private void OnDynamicIslandInteractiveWidthChanged(double width)
+    {
+        titlebar.SetCenterExclusionWidth(width);
     }
 
     private void HomeNavigationService_Navigated(object sender, NavigationEventArgs e)
     {
-        if (
-            e.SourcePageType == typeof(PunishV2GamePage)
-            || e.SourcePageType == typeof(WavesV2GamePage)
-            || e.SourcePageType == typeof(WavesCloudGamePage)
-        )
-        {
-            To0.Start();
-            this.titlebar.UpDate();
-            mediaControl.SetNavigationPaused(false);
-        }
-        else
-        {
-            To8.Start();
-            this.titlebar.UpDate();
-            mediaControl.SetNavigationPaused(true);
-        }
+        if (overlay.IsShow()) overlay.Back();
+        else ApplyPageBackdrop(e.SourcePageType);
         ViewModel.SetSelectItem(e.SourcePageType);
         this.ViewModel.WindowManager.Shell.NavigationService.ClearHistory();
         GC.Collect();
+    }
+
+    private void OverlayNavigationInvoked(NavigationView sender, NavigationViewItemInvokedEventArgs args) =>
+        overlay.Back();
+
+    private void OverlayChanged(object? sender, EventArgs e)
+    {
+        var visible = overlay.IsShow();
+        if (visible && XamlRoot != null)
+            previousFocus = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) as Control;
+        frame.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
+        ApplyPageBackdrop(visible ? null : frame.Content?.GetType());
+        if (!visible)
+        {
+            if (previousFocus?.IsLoaded == true) previousFocus.Focus(FocusState.Programmatic);
+            previousFocus = null;
+        }
+    }
+
+    private void ApplyPageBackdrop(Type? pageType)
+    {
+        bool useWallpaper = pageType == typeof(PunishV2GamePage)
+            || pageType == typeof(WavesV2GamePage)
+            || pageType == typeof(WavesCloudGamePage);
+        if (useWallpaper) To0.Start();
+        else To8.Start();
+        titlebar.UpDate();
+        mediaControl.SetNavigationPaused(!useWallpaper);
     }
 
     public ShellViewModel ViewModel { get; }
@@ -81,6 +107,10 @@ public sealed partial class ShellPage : Page, IDisposable
             return;
         }
         _disposed = true;
+        navigationView.ItemInvoked -= OverlayNavigationInvoked;
+        overlay.Changed -= OverlayChanged;
+        overlay.OwnerControl = null;
+        previousFocus = null;
         ViewModel.RuntimeStatus.Stop();
         Loaded -= ShellPage_Loaded;
         ViewModel.WindowManager.Shell.NavigationService.Navigated -=
@@ -90,6 +120,12 @@ public sealed partial class ShellPage : Page, IDisposable
         ViewModel.WindowManager.Shell.TipShow.Owner = null;
         ViewModel.WindowManager.Shell.DialogManager.UnRegisterRoot();
         ViewModel.AppContext.WallpaperService.UnregisterMediaHost(mediaControl);
+        dynamicIsland.InteractiveWidthChanged -= OnDynamicIslandInteractiveWidthChanged;
+        dynamicIsland.ItemsSource = null;
+        dynamicIsland.SelectedItem = null;
+        dynamicIsland.IdleDotCommand = null;
+        ViewModel.DynamicIsland.Dispose();
+        titlebar.SetCenterExclusionWidth(0);
         Bindings.StopTracking();
     }
 

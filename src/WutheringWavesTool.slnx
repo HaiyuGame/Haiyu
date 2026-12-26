@@ -64,11 +64,6 @@
       <BuildType Solution="All|*" Project="Debug" />
     </Project>
   </Folder>
-  <Folder Name="/Extensions/Scoring/">
-    <Project Path="Extensions/ScoringService/ScoringService.csproj" Id="1af5ad06-a7ec-4feb-bcb0-5275ba1f7b47">
-      <BuildType Solution="All|*" Project="Debug" />
-    </Project>
-  </Folder>
   <Folder Name="/Extensions/Server/">
     <Project Path="Haiyu.Mcp/Haiyu.Mcp.csproj" Id="662a8373-64b3-4055-a1c0-c9b273b281b1">
       <BuildType Solution="All|*" Project="Debug" />
@@ -96,9 +91,6 @@
     <Project Path="Tests/KuroGameDownloadProgram/KuroGameDownloadProgram.csproj" Id="3d00fcfd-9df9-4241-b422-ce04accdfa6f">
       <BuildType Solution="All|*" Project="Debug" />
     </Project>
-    <Project Path="Tests/ScoringService.Tests/ScoringService.Tests.csproj">
-      <BuildType Solution="All|*" Project="Debug" />
-    </Project>
   </Folder>
   <Project Path="Haiyu.Charts.WinUI/Haiyu.Charts.WinUI.csproj">
     <BuildType Solution="All|*" Project="Debug" />
@@ -108,6 +100,10 @@
     <BuildType Solution="All|Any CPU" Project="Release" />
     <BuildType Solution="All|x64" Project="Debug" />
     <BuildType Solution="All|x86" Project="Debug" />
+    <Platform Project="x64" />
+  </Project>
+  <Project Path="Haiyu.DynamicIsland/Haiyu.DynamicIsland.csproj" Id="0029b927-b3db-4e28-a3f2-66dae67bf0a9">
+    <BuildType Solution="All|*" Project="Debug" />
     <Platform Project="x64" />
   </Project>
   <Project Path="Haiyu.Pickers/Haiyu.Pickers.csproj">

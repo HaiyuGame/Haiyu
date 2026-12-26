@@ -4,10 +4,9 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
-    xmlns:conver="using:Haiyu.Converter"
     xmlns:cui="using:CommunityToolkit.WinUI.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:helper="using:Haiyu.Helpers"
+    xmlns:helper="using:Haiyu.Controls"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:local="using:Haiyu.Pages"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -71,30 +70,6 @@
                     Padding="12,8"
                     HorizontalAlignment="Right"
                     Command="{x:Bind ViewModel.ShowAutoKuroTokenCommand}"
-                    Style="{ThemeResource TitleBarButtonStyle}">
-                    <StackPanel Orientation="Horizontal" Spacing="4">
-                        <FontIcon
-                            FontFamily="Segoe Fluent Icons"
-                            FontSize="13"
-                            Glyph="&#xE8A7;" />
-                        <TextBlock FontSize="13" Text="{x:Bind helper:LanguageService.GetString('Display_Open')}" />
-                    </StackPanel>
-                </Button>
-            </cui:SettingsCard>
-            <cui:SettingsCard
-                Description="{x:Bind helper:LanguageService.GetString('Display_SortingSubtitle')}"
-                Header="{x:Bind helper:LanguageService.GetString('Tool_SortingHeader')}"
-                Style="{ThemeResource HaiyuSettingsCardStyle}"
-                Visibility="{x:Bind ViewModel.SortingGrayKey, Mode=OneWay, Converter={StaticResource GrayUIToVisiblityConverter}}">
-                <cui:SettingsCard.HeaderIcon>
-                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF1AD;" />
-                </cui:SettingsCard.HeaderIcon>
-                <Button
-                    Grid.Row="2"
-                    Grid.Column="2"
-                    Padding="12,8"
-                    HorizontalAlignment="Right"
-                    Command="{x:Bind ViewModel.OpenSortingCommand}"
                     Style="{ThemeResource TitleBarButtonStyle}">
                     <StackPanel Orientation="Horizontal" Spacing="4">
                         <FontIcon
@@ -232,8 +207,7 @@
             <cui:SettingsCard
                 Description="{x:Bind helper:LanguageService.GetString('ToolPage_RecordSubtitle')}"
                 Header="{x:Bind helper:LanguageService.GetString('ToolPage_RecordHeader')}"
-                Style="{ThemeResource HaiyuSettingsCardStyle}"
-                Visibility="{x:Bind ViewModel.WavesRecordKey, Converter={StaticResource GrayUIToVisiblityConverter}}">
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
                 <cui:SettingsCard.HeaderIcon>
                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF272;" />
                 </cui:SettingsCard.HeaderIcon>

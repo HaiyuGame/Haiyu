@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="Haiyu.DynamicIsland.Views.Status.StatusCompactView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid
+        Height="36"
+        MinWidth="172"
+        Padding="12,0,12,0"
+        Background="Transparent"
+        ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <Ellipse
+            Width="8"
+            Height="8"
+            VerticalAlignment="Center"
+            Fill="{x:Bind CreateAccentBrush(ViewModel.AccentColor), Mode=OneWay}" />
+
+        <TextBlock
+            Grid.Column="1"
+            VerticalAlignment="Center"
+            FontSize="12.5"
+            FontWeight="SemiBold"
+            Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+            Text="{x:Bind ViewModel.StatusHeadline, Mode=OneWay}" />
+
+        <TextBlock
+            Grid.Column="2"
+            VerticalAlignment="Center"
+            FontSize="12"
+            FontWeight="SemiBold"
+            Foreground="{x:Bind CreateAccentBrush(ViewModel.AccentColor), Mode=OneWay}"
+            Text="{x:Bind ViewModel.ProgressText, Mode=OneWay}" />
+    </Grid>
+</UserControl>

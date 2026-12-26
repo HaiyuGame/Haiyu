@@ -1,5 +1,4 @@
 using Haiyu.Common.Contracts;
-using Haiyu.Helpers;
 using Waves.Api.Models.QRLogin;
 
 namespace Haiyu.ViewModel;

@@ -1,6 +1,4 @@
 using Haiyu.Models.Enums;
-using Waves.Api.Models.CloudGame;
-using Waves.Core.Models.CloudGame;
 
 namespace Haiyu.Services.Contracts;
 
@@ -16,8 +14,6 @@ public interface IViewFactorys
 
     public void ShowAdminDevice();
 
-    public void ShowAnalysisRecordV2(CloudGameLoginSession selectLogin);
-
     #region Tool
 
     public void ShowAutoKruoTokenWindow();
@@ -25,7 +21,7 @@ public interface IViewFactorys
     public void ShowMoniterSettingWindow();
     public void ShowMonitorToolWindow(PostionType postion = PostionType.TopCenter);
 
-    public void ShowWavesRecordManagerWindow();
+    public void ShowWavesRecordManagerWindow(string? sessionId = null);
     #endregion
 
 

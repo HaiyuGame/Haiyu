@@ -21,8 +21,8 @@
                 x:Key="TitleBarButtonShadow"
                 BlurRadius="12"
                 CornerRadius="8"
-                Offset="0,3,0"
                 Opacity="0.14"
+                Offset="0,3,0"
                 Color="#FF000000" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
@@ -40,8 +40,8 @@
                 x:Key="TitleBarButtonShadow"
                 BlurRadius="12"
                 CornerRadius="8"
-                Offset="0,3,0"
                 Opacity="0.24"
+                Offset="0,3,0"
                 Color="#FF000000" />
         </ResourceDictionary>
         <ResourceDictionary x:Key="HighContrast">
@@ -59,8 +59,8 @@
                 x:Key="TitleBarButtonShadow"
                 BlurRadius="0"
                 CornerRadius="8"
-                Offset="0,0,0"
                 Opacity="0"
+                Offset="0,0,0"
                 Color="#00000000" />
         </ResourceDictionary>
     </ResourceDictionary.ThemeDictionaries>

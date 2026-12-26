@@ -8,7 +8,7 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:ext="using:Haiyu.Plugin.Extensions"
     xmlns:gamer="using:Waves.Api.Models.Communitys"
-    xmlns:helper="using:Haiyu.Helpers"
+    xmlns:helper="using:Haiyu.Controls"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:item="using:Haiyu.Models"
     xmlns:local="using:Haiyu.Pages"
@@ -18,6 +18,7 @@
     xmlns:ui="using:CommunityToolkit.WinUI.Controls"
     xmlns:wr="using:Haiyu.Models.Wrapper"
     xmlns:wui="using:Haiyu.Controls"
+    Margin="0,30"
     mc:Ignorable="d">
     <ScrollView Padding="25,0" HorizontalScrollBarVisibility="Hidden">
         <StackPanel HorizontalAlignment="Stretch">

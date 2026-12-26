@@ -103,9 +103,9 @@
     <PackageReference Include="CommunityToolkit.WinUI.Extensions" Version="8.3.261208" />
     <PackageReference Include="CommunityToolkit.WinUI.Helpers" Version="8.3.261208" />
     <PackageReference Include="CommunityToolkit.WinUI.Media" Version="8.3.261208" />
+	  <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="MemoryPack" Version="1.22.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
@@ -136,9 +136,9 @@
     <ProjectReference Include="..\Haiyu.KuroClient\Haiyu.KuroClient.csproj" />
     <ProjectReference Include="..\KuroAndroidMonitoring\ChromeCDPSharp.csproj" />
     <ProjectReference Include="..\Waves.Core\Waves.Core.csproj" />
-    <ProjectReference Include="..\Extensions\ScoringService\ScoringService.csproj" />
     <ProjectReference Include="..\Waves.Settings\Waves.Settings.csproj" />
     <ProjectReference Include="..\Haiyu.Controls\Haiyu.Controls.csproj" />
+    <ProjectReference Include="..\Haiyu.DynamicIsland\Haiyu.DynamicIsland.csproj" />
     <ProjectReference Include="..\Haiyu.Charts.WinUI\Haiyu.Charts.WinUI.csproj" />
     <ProjectReference Include="..\Haiyu.Pickers\Haiyu.Pickers.csproj" />
   </ItemGroup>
@@ -295,6 +295,9 @@
     <None Update="Assets\HpatchzResource\hpatchz.exe">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <Page Update="Controls\OverlayLayerHeaderControl.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Update="Pages\Dialogs\WavesRecords\RenameRecordDialog.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
@@ -320,9 +323,6 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Update="Pages\Dialogs\KuroGameSettingDialog.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </Page>
-    <Page Update="Pages\WavesAnalysisRecordPage.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Update="WindowModels\CloudGameWindows.xaml">
@@ -368,8 +368,6 @@
   <ItemGroup>
     <Folder Include="Assets\GameAssets\Punish\" />
     <Folder Include="Assets\Languages\" />
-    <Folder Include="Contracts\Services\" />
-    <Folder Include="Model\" />
     <Folder Include="Pages\WavesRecord\" />
     <Folder Include="Services\DialogServices\" />
   </ItemGroup>
@@ -400,6 +398,7 @@
     <PRIResource Remove="Themes\**" />
   </ItemGroup>
   <ItemGroup>
+    <None Remove="Controls\OverlayLayerHeaderControl.xaml" />
     <None Remove="Pages\Dialogs\CloudSelectNodeDialog.xaml" />
     <None Remove="Pages\Dialogs\GameSettings\CloudGameSettingDialog.xaml" />
     <None Remove="Pages\Dialogs\KuroGameSettingDialog.xaml" />
@@ -407,7 +406,6 @@
     <None Remove="Pages\GamePages\WavesCloudGamePage.xaml" />
     <None Remove="Pages\ToolkitPage.xaml" />
     <None Remove="Pages\Toolkits\AutoKuroTokenPage.xaml" />
-    <None Remove="Pages\WavesAnalysisRecordPage.xaml" />
     <None Remove="WindowModels\CloudGameWindows.xaml" />
   </ItemGroup>
 	<Target Name="CopyXamlResourcesForAot" AfterTargets="Publish" Condition="'$(PublishAot)' == 'true' and '$(WindowsPackageType)' != 'MSIX'">

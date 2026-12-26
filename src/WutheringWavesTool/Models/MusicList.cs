@@ -1,4 +1,4 @@
-﻿namespace Haiyu.Models;
+namespace Haiyu.Models;
 
 public class MusicList
 {

@@ -150,15 +150,16 @@
             <StackPanel VerticalAlignment="Center">
                 <TextBlock Text="{Binding Status}" />
                 <ProgressBar
-                    Width="360"
+                    Width="320"
                     Height="5"
                     Margin="0,8,0,0"
                     HorizontalAlignment="Left"
                     Maximum="100"
                     Value="{Binding Progress}" />
             </StackPanel>
+            <ui:FluentButton Grid.Column="1" HorizontalAlignment="Right" Margin="0,0,162,0" Content="上传与发布" IsEnabled="{Binding CanBuild}" Click="OpenUpload" />
             <ui:FluentButton
-                Grid.Column="1"
+                Grid.Column="1" HorizontalAlignment="Right"
                 MinWidth="150"
                 Command="{Binding BuildCommand}"
                 Content="&#x5F00;&#x59CB;&#x81EA;&#x52A8;&#x53D1;&#x5E03;"

@@ -35,6 +35,10 @@
     <PackageReference Include="WinUIEx" Version="2.9.3" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Extensions\LanguageEditer.Model\LanguageEditer.Model.csproj" />
+    <ProjectReference Include="..\Waves.Settings\Waves.Settings.csproj" />
+  </ItemGroup>
+  <ItemGroup>
     <Folder Include="Controls\Colors\" />
   </ItemGroup>
 </Project>

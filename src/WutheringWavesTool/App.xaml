@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:control="using:Haiyu.Controls"
     xmlns:converter="using:Haiyu.Converter"
+    xmlns:islandStyles="using:Haiyu.DynamicIsland.Styles"
     xmlns:local="using:Haiyu"
     xmlns:media="using:CommunityToolkit.WinUI.Media"
     xmlns:property="using:Haiyu.Controls.Propertys"
@@ -36,6 +37,8 @@
                 <ResourceDictionary Source="ms-appx:///Haiyu.Controls/Controls/Styles/LoadingCard.xaml" />
                 <ResourceDictionary Source="ms-appx:///Haiyu.Controls/Controls/Styles/StorageRing.xaml" />
                 <ResourceDictionary Source="ms-appx:///Haiyu.Controls/Controls/Styles/SettingsCardStyle.xaml" />
+                <ResourceDictionary Source="ms-appx:///Haiyu.DynamicIsland/Styles/DynamicIsland.xaml" />
+                <islandStyles:DynamicIslandTemplates />
                 <ResourceDictionary Source="ms-appx:///CommunityToolkit.WinUI.Controls.Segmented/Segmented/Segmented.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <converter:BoolReversalConvert x:Key="BoolReversalConvert" />
@@ -55,8 +58,8 @@
                 x:Key="HaiyuShadowMetadataAnchor"
                 BlurRadius="8"
                 CornerRadius="8"
-                Offset="0,2,0"
                 Opacity="0.1"
+                Offset="0,2,0"
                 Color="#FF000000" />
         </ResourceDictionary>
     </tool:ClientApplication.Resources>

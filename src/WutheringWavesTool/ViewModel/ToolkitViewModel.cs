@@ -11,12 +11,6 @@ namespace Haiyu.ViewModel;
 
 public sealed partial class ToolkitViewModel : ViewModelBase
 {
-    [RelayCommand]
-    private void OpenSorting() =>
-        Instance
-            .Host.Services.GetRequiredService<Haiyu.Contracts.Services.SortingViewFactory>()
-            .ShowManager();
-
     public ToolkitViewModel(
         IViewFactorys viewFactorys,
         ITaskManager taskManager,
@@ -35,12 +29,6 @@ public sealed partial class ToolkitViewModel : ViewModelBase
     {
         WeakReferenceMessenger.Default.Register<SendTaskMessager>(this, SendTaskMethod);
     }
-
-    #region GrayId
-    public uint SortingGrayKey => (uint)GrayConfigId.SoringTesing;
-
-    public uint WavesRecordKey => (uint)GrayConfigId.WavesRecordManager;
-    #endregion
 
     public IViewFactorys ViewFactorys { get; }
 

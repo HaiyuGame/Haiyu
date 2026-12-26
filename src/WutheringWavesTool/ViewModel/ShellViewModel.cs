@@ -1,5 +1,6 @@
 using Haiyu.Common.WindowContext;
 using Haiyu.Pages.GamePages;
+using Haiyu.DynamicIsland.ViewModels;
 using Haiyu.ViewModel.GameViewModels;
 using Haiyu.ViewModel.GameViewModels.GameContexts;
 using Microsoft.UI.Xaml.Input;
@@ -28,7 +29,8 @@ public sealed partial class ShellViewModel : ViewModelBase
         IKuroAccountService kuroAccountService,
         SystemEventPublisher systemEventPublisher,
         ITaskManager taskManager,
-        RuntimeStatusViewModel runtimeStatus
+        RuntimeStatusViewModel runtimeStatus,
+        DynamicIslandHostViewModel dynamicIsland
     )
     {
         AppContext = appContext;
@@ -40,6 +42,7 @@ public sealed partial class ShellViewModel : ViewModelBase
         SystemEventPublisher = systemEventPublisher;
         TaskManager = taskManager;
         RuntimeStatus = runtimeStatus;
+        DynamicIsland = dynamicIsland;
         RegisterMessanger();
     }
 
@@ -69,6 +72,8 @@ public sealed partial class ShellViewModel : ViewModelBase
     public partial Visibility LoginBthVisibility { get; set; } = Visibility.Collapsed;
 
     public RuntimeStatusViewModel RuntimeStatus { get; }
+
+    public DynamicIslandHostViewModel DynamicIsland { get; }
 
     [ObservableProperty]
     public partial Visibility GamerRoleListsVisibility { get; set; } = Visibility.Collapsed;

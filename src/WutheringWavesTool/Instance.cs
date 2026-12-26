@@ -1,14 +1,17 @@
 using Cacheing;
 using GrayExtension;
 using Haiyu.Common.Contracts;
-using Haiyu.Helpers;
+using Haiyu.DynamicIsland.Contracts;
+using Haiyu.DynamicIsland.Services;
+using Haiyu.DynamicIsland.ViewModels;
+using Haiyu.DynamicIsland.Views.Music.Services;
+using Haiyu.DynamicIsland.Views.ServerSelect.Services;
 using Haiyu.Pages.Communitys;
 using Haiyu.Pages.Dialogs.WavesRecords;
 using Haiyu.Pages.Toolkits;
 using Haiyu.Pages.WavesRecord;
 using Haiyu.Plugin.Common;
 using Haiyu.Plugin.Contracts;
-using Haiyu.Plugin.Services;
 using Haiyu.ServiceHost;
 using Haiyu.ServiceHost.Contracts;
 using Haiyu.ServiceHost.Services;
@@ -19,7 +22,6 @@ using Haiyu.ViewModel.DialogViewModels.WavesRecords;
 using Haiyu.ViewModel.GameViewModels;
 using Haiyu.ViewModel.GameViewModels.GameContexts;
 using Haiyu.ViewModel.OOBEViewModels;
-using Haiyu.ViewModel.SortingViewModels;
 using Haiyu.ViewModel.ToolkitsViewModel;
 using Haiyu.ViewModel.WavesRecordManagerVM;
 using Haiyu.ViewModel.WikiViewModels;
@@ -118,16 +120,6 @@ public static class InstanceBuilderExtensions
                 Service.AddSingleton<App>();
                 #region View and ViewModel
                 Service
-                    .AddSingleton<SortingWorkspace>()
-                    .AddSingleton<KuroSortingService>()
-                    #region Sorting
-                    .AddSingleton<Haiyu.Contracts.Services.SortingViewFactory>()
-                    .AddTransient<Haiyu.Pages.SortingView.SortingManagerPage>()
-                    .AddTransient<Haiyu.Pages.SortingView.SortingTemplatePage>()
-                    .AddTransient<Haiyu.Pages.SortingView.SortingEntryDialog>()
-                    .AddTransient<SortingManagerViewModel>()
-                    .AddTransient<SortingTemplateViewModel>()
-                    #endregion
                     .AddSingleton<RpcService>(
                         (s) =>
                         {
@@ -143,9 +135,32 @@ public static class InstanceBuilderExtensions
                     )
                     .AddHostedService<RpcService>(s => s.GetRequiredService<RpcService>())
                     .AddSingleton<IRuntimeStatusService, RuntimeStatusService>()
+                    .AddDynamicIsland(island =>
+                    {
+                        island.AddLazyCapsule<MusicIslandItemViewModel, IMusicPlayerService, MusicPlayerService>(
+                            id: "music",
+                            kind: "music",
+                            priority: 10,
+                            isPreloaded: false
+                        );
+                        island.AddLazyCapsule<StatusIslandItemViewModel>(
+                            id: "status-demo",
+                            kind: "status",
+                            priority: 20,
+                            isPreloaded: false
+                        );
+                        island.AddLazyCapsule<ServerSelectIslandItemViewModel, IServerSelectService, ServerSelectService>(
+                            id: ServerSelectCapsuleCoordinator.CapsuleId,
+                            kind: "server-select",
+                            priority: 30,
+                            isPreloaded: false
+                        );
+                        island.AddCoordinator<ServerSelectCapsuleCoordinator>();
+                    })
                     .AddTransient<RuntimeStatusViewModel>()
                     .AddSingleton<AppSettings>()
                     .AddSingleton<RpcSettings>()
+                    .AddSingleton<MusicPlayerSettings>()
                     .AddTransient<IAppActivation, AppActivation>()
                     #region XBox
                     .AddSingleton<XBoxConfig>()
@@ -156,8 +171,6 @@ public static class InstanceBuilderExtensions
                     .AddTransient<OOBEPage>()
                     .AddTransient<OOBEViewModel>()
                     #region WavesRecord
-                    .AddTransient<WavesAnalysisRecordPage>()
-                    .AddTransient<WavesAnalysisRecordViewModel>()
                     .AddTransient<WavesRecordManagerPage>()
                     .AddTransient<WavesRecordManagerViewModel>()
                     #endregion
@@ -236,6 +249,7 @@ public static class InstanceBuilderExtensions
                     .AddSingleton<IWavesCloudGameService, WavesCloudGameService>()
                     .AddKeyedSingleton<IUpdateService, GithubUpdateService>("GitHub")
                     .AddKeyedSingleton<IUpdateService, MirrorUpdateService>("Mirror")
+                    .AddKeyedTransient<IUpdateService, CloudflareUpdateService>("Cloudflare")
                     .AddSingleton<GrayOpenService>()
                     .AddSingleton<WavesRecordManager>()
                     #endregion
@@ -274,6 +288,7 @@ public static class InstanceBuilderExtensions
                     #region Navigation
                     //作用域
                     .AddScoped<INavigationService, ShellNavigationService>()
+                    .AddScoped<IOverlayLayer, OverlayLayer>()
                     .AddScoped<INavigationViewService, ShellNavigationViewService>()
                     .AddKeyedTransient<INavigationService, GameWikiNavigationService>(
                         nameof(GameWikiNavigationService)

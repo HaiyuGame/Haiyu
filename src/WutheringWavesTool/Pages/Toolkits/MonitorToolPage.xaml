@@ -7,7 +7,7 @@
     xmlns:controls="using:Haiyu.Controls"
     xmlns:converter="using:Haiyu.Converter"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:helper="using:Haiyu.Helpers"
+    xmlns:helper="using:Haiyu.Controls"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:local="using:Haiyu.Pages.Toolkits"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"

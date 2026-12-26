@@ -2,7 +2,6 @@ using System.Diagnostics.Contracts;
 using System.Diagnostics.Metrics;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
-using Haiyu.Helpers;
 using Haiyu.Models.Wrapper.Wiki;
 using Cacheing.Contracts;
 using Waves.Api.Models.GameWikiiClient;

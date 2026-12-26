@@ -13,6 +13,15 @@ public sealed partial class UpdateAppViewModel : DialogViewModelBase
     private DisplayVersionInfo _info;
 
     [ObservableProperty]
+    public partial string Changelog { get; set; } = "";
+
+    [ObservableProperty]
+    public partial Visibility NotesVisibility { get; set; } = Visibility.Collapsed;
+
+    [ObservableProperty]
+    public partial string DownloadLabel { get; set; } = "";
+
+    [ObservableProperty]
     public partial string Version { get; set; }
 
     [ObservableProperty]
@@ -24,7 +33,7 @@ public sealed partial class UpdateAppViewModel : DialogViewModelBase
     [ObservableProperty]
     public partial Visibility SkipVisiblity { get; set; }
 
-    public IUpdateService UpdateService { get; }
+    public IUpdateService UpdateService { get; private set; }
     public IAppContext<App> AppContext { get; }
 
     public UpdateAppViewModel(DialogSession dialogSession, IAppContext<App> appContext)
@@ -49,6 +58,12 @@ public sealed partial class UpdateAppViewModel : DialogViewModelBase
     internal void SetInfo(DisplayVersionInfo info)
     {
         this._info = info;
+        Changelog = info.Changelog?.Trim() ?? "";
+        NotesVisibility = Changelog.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        DownloadLabel = LanguageService.GetString(
+            info.UpdateSource == null ? "Display_UpdatesInstall" : "Display_Downloads"
+        );
+        UpdateService = info.UpdateSource ?? UpdateService;
         this.Version = _info.Version;
         this.Size = $"{ByteConversion.BytesToMegabytes(_info.Size, 2)}Mib";
         this.SkipVisiblity =
@@ -74,12 +89,26 @@ public sealed partial class UpdateAppViewModel : DialogViewModelBase
                 Progress = s;
             });
         });
-        var path = await UpdateService.DownloadProgramInfoAsync(progress, this.CTS.Token);
+        string? path;
+        try
+        {
+            path = await UpdateService.DownloadProgramInfoAsync(progress, this.CTS.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (System.IO.IOException)
+        {
+            path = null;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            path = null;
+        }
         if (path == null)
         {
-            LegacyMessageBox.ShowError(
-                LanguageService.GetString("AppUpdate_DownloadFailed")
-            );
+            LegacyMessageBox.ShowError(LanguageService.GetString("AppUpdate_DownloadFailed"));
             return;
         }
         ProcessStartInfo info = new ProcessStartInfo(path);

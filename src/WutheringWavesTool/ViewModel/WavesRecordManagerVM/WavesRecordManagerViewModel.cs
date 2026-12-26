@@ -5,15 +5,13 @@ namespace Haiyu.ViewModel.WavesRecordManagerVM;
 public partial class WavesRecordManagerViewModel : WindowViewModelBase
 {
     public WavesRecordManagerViewModel(
-        WindowSession session,
         Haiyu.Services.WavesRecordManager wavesRecordManager
     )
     {
-        this.WinSession = session;
         WavesRecordManager = wavesRecordManager;
     }
 
-    public WindowSession WinSession { get; internal set; }
+    private Haiyu.Common.WindowContext.ShellWindowContext Shell => AppContext.WindowManager.Shell;
     public Services.WavesRecordManager WavesRecordManager { get; }
 
     [ObservableProperty]
@@ -21,6 +19,8 @@ public partial class WavesRecordManagerViewModel : WindowViewModelBase
 
     [ObservableProperty]
     public partial WavesRecordDisplayWrapper SelectFile { get; set; }
+
+    internal string? InitialSessionId { get; set; }
 
     private List<WavesAnalysisPlayerCard> playerCards = new();
 
@@ -41,7 +41,7 @@ public partial class WavesRecordManagerViewModel : WindowViewModelBase
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            await this.WinSession.Context.TipShow.ShowMessageAsync(ex.Message, Symbol.Clear);
+            await this.Shell.TipShow.ShowMessageAsync(ex.Message, Symbol.Clear);
         }
     }
 
@@ -59,7 +59,7 @@ public partial class WavesRecordManagerViewModel : WindowViewModelBase
     }
 
     [RelayCommand]
-    Task MergeLocalHaiyuV2RecordAsync() => ImportIntoSelectedRecordAsync(false);
+    Task ImportLegacyRecordAsync() => ImportIntoSelectedRecordAsync(false);
 
     [RelayCommand]
     Task ImportWutheringWavesToolAsync() => ImportIntoSelectedRecordAsync(true);
@@ -72,27 +72,27 @@ public partial class WavesRecordManagerViewModel : WindowViewModelBase
             var cards = await WavesRecordManager.GetLocalWavesRecordsAsync(CTS.Token);
             if (cards.Count == 0)
             {
-                await this.WinSession.Context.TipShow.ShowMessageAsync(
+                await this.Shell.TipShow.ShowMessageAsync(
                     "暂无本地档案可导出",
                     Symbol.Clear
                 );
                 return;
             }
 
-            var file = await WinSession.Context.PickersService.GetFileSavePicker(
+            var file = await Shell.PickersService.GetFileSavePicker(
                 [".xlsx"],
                 $"Haiyu-全部抽卡记录-{DateTime.Now:yyyyMMdd-HHmmss}.xlsx"
             );
             if (file == null)
                 return;
 
-            await this.WinSession.Context.TipShow.ShowMessageAsync(
+            await this.Shell.TipShow.ShowMessageAsync(
                 "正在导出全部抽卡记录",
                 Symbol.Message
             );
             var result = await WavesRecordManager.ExportAllRecordsAsync(file.Path, CTS.Token);
 
-            await this.WinSession.Context.TipShow.ShowMessageAsync(
+            await this.Shell.TipShow.ShowMessageAsync(
                 $"已导出 {result.Archives} 个档案、{result.Records} 条抽卡记录至：{file.Path}",
                 Symbol.Message
             );
@@ -100,7 +100,7 @@ public partial class WavesRecordManagerViewModel : WindowViewModelBase
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            await this.WinSession.Context.TipShow.ShowMessageAsync(
+            await this.Shell.TipShow.ShowMessageAsync(
                 $"导出失败：{ex.Message}",
                 Symbol.Clear
             );
@@ -113,8 +113,8 @@ public partial class WavesRecordManagerViewModel : WindowViewModelBase
         var targetSessionId = selected?.SessionId;
         if (string.IsNullOrWhiteSpace(targetSessionId))
         {
-            await this.WinSession.Context.TipShow.ShowMessageAsync(
-                $"请先在左侧选择要合并到的目标档案。",
+            await this.Shell.TipShow.ShowMessageAsync(
+                $"请先在顶部选择要合并到的目标档案。",
                 Symbol.Clear
             );
             return;
@@ -124,23 +124,23 @@ public partial class WavesRecordManagerViewModel : WindowViewModelBase
             var request = new Haiyu.Models.Dialogs.WavesRecordMergeRequest(
                 targetSessionId,
                 selected!.DisplayName,
-                WinSession.Context.GetWindow().GetWindowHandle()
+                Shell.GetWindow().GetWindowHandle()
             );
             var merged = isExcel
-                ? await WinSession.Context.DialogManager.ShowWutheringWavesToolImportAsync(request)
-                : await WinSession.Context.DialogManager.ShowWavesRecordMergeAsync(request);
+                ? await Shell.DialogManager.ShowWutheringWavesToolImportAsync(request)
+                : await Shell.DialogManager.ShowWavesRecordMergeAsync(request);
             if (!merged)
                 return;
             playerCards = await WavesRecordManager.GetLocalWavesRecordsAsync();
             await RefreshViewModelAsync();
-            await this.WinSession.Context.TipShow.ShowMessageAsync(
+            await this.Shell.TipShow.ShowMessageAsync(
                 $"抽卡记录已合并，原文件已保留。",
                 Symbol.Clear
             );
         }
         catch (Exception ex)
         {
-            await this.WinSession.Context.TipShow.ShowMessageAsync(
+            await this.Shell.TipShow.ShowMessageAsync(
                 $"合并抽卡记录失败：{ex.Message}",
                 Symbol.Clear
             );
@@ -150,15 +150,27 @@ public partial class WavesRecordManagerViewModel : WindowViewModelBase
     [RelayCommand]
     async Task Loaded()
     {
-        playerCards = await WavesRecordManager.GetLocalWavesRecordsAsync();
+        if (!IsAlive) return;
+        var selectedId = SelectFile?.SessionId ?? InitialSessionId;
+        try
+        {
+            playerCards = await WavesRecordManager.GetLocalWavesRecordsAsync(LifetimeToken);
+        }
+        catch (OperationCanceledException) { return; }
+        catch (Exception ex)
+        {
+            if (IsAlive) await Shell.TipShow.ShowMessageAsync(ex.Message, Symbol.Clear);
+            return;
+        }
+        if (!IsAlive) return;
         LocalFiles = playerCards
             .Select(x => new WavesRecordDisplayWrapper()
             {
-                DisplayName = x.RecordName,
+                DisplayName = string.IsNullOrWhiteSpace(x.RecordName) ? "未命名档案" : x.RecordName,
                 SessionId = x.SessionId,
             })
             .ToObservableCollection();
-        SelectFile = LocalFiles.FirstOrDefault();
+        SelectFile = LocalFiles.FirstOrDefault(x => x.SessionId == selectedId) ?? LocalFiles.FirstOrDefault();
     }
 }
 

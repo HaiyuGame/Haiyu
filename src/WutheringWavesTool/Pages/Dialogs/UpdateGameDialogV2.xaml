@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:charts="using:Haiyu.Charts.WinUI"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:helper="using:Haiyu.Helpers"
+    xmlns:helper="using:Haiyu.Controls"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:local="using:Haiyu.Pages.Dialogs"
     xmlns:m="using:Haiyu.Models"
@@ -58,16 +58,14 @@
                 IsClosable="False"
                 IsOpen="{x:Bind ViewModel.NeedsPackageTypeConfirmation, Mode=OneWay}"
                 Message="{x:Bind helper:LanguageService.GetString('ResourceQuantityUpdateTipMessage')}"
-                Severity="Warning"
-                Visibility="{x:Bind ViewModel.SupportsPackageTypeId, Mode=OneWay, Converter={StaticResource GrayUIToVisiblityConverter}}" />
+                Severity="Warning" />
             <ComboBox
                 Margin="0,16,0,0"
                 HorizontalAlignment="Stretch"
                 AutomationProperties.AutomationId="UpdateGameDialogV2_PackageType"
                 Header="{x:Bind helper:LanguageService.GetString('ResourceQuantity')}"
                 IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay, Converter={StaticResource BoolReversalConvert}}"
-                SelectedIndex="{x:Bind ViewModel.SelectedPackageIndex, Mode=TwoWay}"
-                Visibility="{x:Bind ViewModel.SupportsPackageTypeId, Mode=OneWay, Converter={StaticResource GrayUIToVisiblityConverter}}">
+                SelectedIndex="{x:Bind ViewModel.SelectedPackageIndex, Mode=TwoWay}">
                 <ComboBoxItem Content="{x:Bind helper:LanguageService.GetString('ResourceFull')}" />
                 <ComboBoxItem Content="{x:Bind helper:LanguageService.GetString('ResourceStreamlined')}" />
             </ComboBox>

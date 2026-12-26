@@ -9,9 +9,6 @@ namespace Haiyu.ViewModel.DialogViewModels;
 
 public sealed partial class SelectDownloadGameViewModelV2 : DialogViewModelBase
 {
-    public uint? SupportsPackageTypeId =>
-        GameContext is { IsBunle: true, GameType: GameType.Waves }
-            ? (uint)GrayConfigId.SupportsPackageType : null;
 
     public SelectDownloadGameViewModelV2(
         DialogSession dialogSession,
@@ -131,7 +128,6 @@ public sealed partial class SelectDownloadGameViewModelV2 : DialogViewModelBase
         {
             var name = type.Name;
             this.GameContext = Instance.Host.Services.GetRequiredKeyedService<IGameContextV2>(name);
-            OnPropertyChanged(nameof(SupportsPackageTypeId));
         }
     }
 

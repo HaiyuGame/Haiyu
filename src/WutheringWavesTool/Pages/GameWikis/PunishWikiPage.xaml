@@ -6,7 +6,7 @@
     xmlns:ani="using:CommunityToolkit.WinUI.Animations"
     xmlns:converter="using:Haiyu.Converter"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:helper="using:Haiyu.Helpers"
+    xmlns:helper="using:Haiyu.Controls"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:labs="using:CommunityToolkit.WinUI.Controls"
     xmlns:local="using:Haiyu.Pages.GameWikis"

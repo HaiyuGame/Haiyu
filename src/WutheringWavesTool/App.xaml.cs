@@ -1,5 +1,4 @@
 using System.Globalization;
-using Haiyu.Helpers;
 using Haiyu.Plugin.Common.LegacyMessageBox;
 using Microsoft.Extensions.Hosting;
 using Microsoft.UI.Xaml.Settings;
@@ -26,7 +25,7 @@ public partial class App : ClientApplication
     private IScreenCaptureService? _screenCaptureService;
     private bool _launchStarted;
 
-    public static string AppVersion => "1.5.3";
+    public static string AppVersion => "1.6.0";
 
     public AppSettings AppSettings { get; private set; }
 
@@ -39,7 +38,6 @@ public partial class App : ClientApplication
             "Haiyu_Main"
         );
         mainInstance.Activated += MainInstance_Activated;
-        
     }
 
     private async void MainInstance_Activated(object? sender, AppActivationArguments e)
@@ -59,8 +57,6 @@ public partial class App : ClientApplication
         Directory.CreateDirectory(AppSettings.LocalUserFolder);
         Directory.CreateDirectory(Path.GetDirectoryName(AppSettings.LogPath)!);
         Directory.CreateDirectory(AppSettings.CloudFolderPath);
-        Directory.CreateDirectory(AppSettings.SortingGroupFolder);
-        Directory.CreateDirectory(AppSettings.SortingItemFolder);
     }
 
     private void App_UnhandledException(
@@ -88,7 +84,10 @@ public partial class App : ClientApplication
             Instance
                 .Host.Services.GetRequiredKeyedService<LoggerService>("AppLog")
                 .WriteError($"{e.Exception}\n{e.Exception.StackTrace}");
-            LegacyMessageBox.ShowError(e.Message + e.Exception.StackTrace,LanguageService.GetString("App_ShowErrorWarning"));
+            LegacyMessageBox.ShowError(
+                e.Message + e.Exception.StackTrace,
+                LanguageService.GetString("App_ShowErrorWarning")
+            );
         }
         catch (Exception ex)
         {
@@ -134,7 +133,7 @@ public partial class App : ClientApplication
 
         Instance.Host.Services.GetKeyedService<LoggerService>("AppLog").WriteInfo("启动程序中……");
 
-        await LanguageService.InitAsync();
+        await LanguageService.InitAsync(Instance.Host.Services.GetRequiredService<AppSettings>());
         await Instance.Host.Services.GetRequiredService<IAppContext<App>>().LauncherAsync(this);
         await SetTheme();
         _screenCaptureService = Instance.Host.Services.GetRequiredService<IScreenCaptureService>();
@@ -158,7 +157,9 @@ public partial class App : ClientApplication
         {
             try
             {
-                await Instance.Host.Services.GetRequiredService<IWindowManager>().CloseAllWindowsAsync();
+                await Instance
+                    .Host.Services.GetRequiredService<IWindowManager>()
+                    .CloseAllWindowsAsync();
             }
             finally
             {

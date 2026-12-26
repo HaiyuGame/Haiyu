@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using System.Web;
 using ABI.System;
 using Haiyu.Common.Contracts;
+using Haiyu.DynamicIsland.Views.ServerSelect.Services;
 
 namespace Haiyu.ViewModel.DialogViewModels.WavesRecords;
 
@@ -54,7 +55,7 @@ public partial class CreateForGameContextViewModel : DialogViewModelBase
                 this.ContextName
             );
         }
-        Servers = ServerDisplay.GetWavesV2Games;
+        Servers = ServerSelectService.GetWavesV2Games;
         if (string.IsNullOrWhiteSpace(ContextName))
         {
             return;

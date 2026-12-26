@@ -11,8 +11,9 @@
     xmlns:control="using:Haiyu.Controls"
     xmlns:cui="using:CommunityToolkit.WinUI"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:helper="using:Haiyu.Helpers"
+    xmlns:helper="using:Haiyu.Controls"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
+    xmlns:island="using:Haiyu.DynamicIsland.Controls"
     xmlns:local="using:Haiyu.Pages"
     xmlns:m="using:Waves.Api.Models"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -458,6 +459,10 @@
                 </NavigationView.PaneFooter>
                 <Grid>
                     <Frame x:Name="frame" />
+                    <Grid
+                        x:Name="overlayHost"
+                        Margin="8,0,8,4"
+                        CornerRadius="8" />
                 </Grid>
             </NavigationView>
             <SplitView
@@ -539,5 +544,21 @@
                 </SplitView.Pane>
             </SplitView>
         </Grid>
+
+        <!--  顶层灵动岛悬浮层：与标题栏布局高度及内容页面解耦  -->
+        <island:DynamicIslandControl
+            x:Name="dynamicIsland"
+            Grid.RowSpan="2"
+            AccentColor="{x:Bind ViewModel.DynamicIsland.AccentColor, Mode=OneWay}"
+            CanExtend="{x:Bind ViewModel.DynamicIsland.CanExtend, Mode=OneWay}"
+            Canvas.ZIndex="20"
+            CompactTemplateSelector="{StaticResource DynamicIslandCompactSelector}"
+            ExpandedTemplateSelector="{StaticResource DynamicIslandExpandedSelector}"
+            ExtendedTemplateSelector="{StaticResource DynamicIslandExtendedSelector}"
+            IdleDotCommand="{x:Bind ViewModel.DynamicIsland.OpenMusicCapsuleCommand}"
+            ItemsSource="{x:Bind ViewModel.DynamicIsland.ActiveItems, Mode=OneWay}"
+            SelectedItem="{x:Bind ViewModel.DynamicIsland.CurrentItem, Mode=TwoWay}"
+            ShowIdleDot="{x:Bind ViewModel.DynamicIsland.ShowMusicIdleDot, Mode=OneWay}"
+            State="{x:Bind ViewModel.DynamicIsland.CurrentState, Mode=TwoWay}" />
     </Grid>
 </Page>

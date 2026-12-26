@@ -1,6 +1,4 @@
-﻿using Haiyu.ViewModel.WikiViewModels;
-
-using Haiyu.Helpers;
+using Haiyu.ViewModel.WikiViewModels;
 
 namespace Haiyu.ViewModel;
 

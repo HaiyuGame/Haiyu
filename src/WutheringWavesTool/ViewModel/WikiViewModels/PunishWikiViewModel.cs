@@ -1,4 +1,3 @@
-using Haiyu.Helpers;
 using Haiyu.Models.Wrapper.Wiki;
 using Waves.Api.Models.GameWikiiClient;
 
