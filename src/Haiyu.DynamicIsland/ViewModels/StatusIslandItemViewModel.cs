@@ -1,15 +1,9 @@
 using Haiyu.DynamicIsland.Contracts;
 using Haiyu.DynamicIsland.Controls;
+using Haiyu.DynamicIsland.Models;
 using Microsoft.UI.Dispatching;
 
 namespace Haiyu.DynamicIsland.ViewModels;
-
-public sealed class StatusLogEntry
-{
-    public required string Time { get; init; }
-    public required string Step { get; init; }
-    public required string Detail { get; init; }
-}
 
 /// <summary>
 /// 第二个示例胶囊 ViewModel，用于验证多胶囊切换及内部 UI 展开/收起时的纯自动高度弹簧形变。
@@ -114,7 +108,7 @@ public sealed partial class StatusIslandItemViewModel : ObservableObject, IDynam
         }
     }
 
-    public bool IsPreloaded => true;
+    public bool IsPreloaded => false;
 
     public void OnActivated() => SetActiveFlag(true);
 

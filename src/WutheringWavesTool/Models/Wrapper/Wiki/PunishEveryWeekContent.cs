@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Text;
 using System.Text.Json;
-using Haiyu.Plugin.Services;
 using Waves.Api.Models.GameWikiiClient;
 using WinUIEx.Messaging;
 

@@ -3,268 +3,358 @@
     x:Class="Haiyu.DynamicIsland.Views.Music.MusicExpandedView"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:control="using:Haiyu.DynamicIsland.Controls">
-    <Grid
-        Width="386"
-        Padding="18,16,18,16"
-        Background="Transparent"
-        RowSpacing="13">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+    xmlns:control="using:Haiyu.DynamicIsland.Controls"
+    xmlns:helper="using:Haiyu.Controls">
+    <Grid Width="386" Background="Transparent">
+        <control:MusicSpectrumBackground
+            HorizontalAlignment="Stretch"
+            VerticalAlignment="Stretch"
+            AccentColor="{x:Bind ResolveAccentColor(ViewModel.AccentColor), Mode=OneWay}"
+            BlurAmount="5"
+            IsHitTestVisible="False"
+            IsPlaying="{x:Bind ViewModel.IsPlaying, Mode=OneWay}"
+            Mode="{x:Bind ViewModel.VisualizerMode, Mode=OneWay}"
+            SpectrumSource="{x:Bind ViewModel.PlayerService, Mode=OneWay}" />
 
-        <!--  头部：封面图标、标题/艺术家、音柱与操作按钮  -->
-        <Grid ColumnSpacing="12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+        <Grid
+            Padding="18,16,18,15"
+            Background="Transparent"
+            RowSpacing="11">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-            <Border
-                Width="52"
-                Height="52"
-                Background="{x:Bind CreateAccentBrush(ViewModel.AccentColor), Mode=OneWay}"
-                CornerRadius="14">
-                <FontIcon
-                    FontFamily="Segoe Fluent Icons"
-                    FontSize="22"
-                    Foreground="#FFFFFFFF"
-                    Glyph="{x:Bind ViewModel.CurrentGlyph, Mode=OneWay}" />
-            </Border>
+            <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-            <StackPanel
-                Grid.Column="1"
-                VerticalAlignment="Center"
-                Spacing="3">
+                <Grid Width="52" Height="52">
+                    <Border Background="{x:Bind CreateAccentBrush(ViewModel.AccentColor), Mode=OneWay}" CornerRadius="14">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="22"
+                            Foreground="#FFFFFFFF"
+                            Glyph="{x:Bind ViewModel.CurrentGlyph, Mode=OneWay}" />
+                    </Border>
+                    <ProgressRing
+                        Width="22"
+                        Height="22"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Foreground="#FFFFFFFF"
+                        IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}"
+                        Visibility="{x:Bind ViewModel.LoadingVisibility, Mode=OneWay}" />
+                </Grid>
+
+                <StackPanel
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Spacing="3">
+                    <TextBlock
+                        FontSize="14.5"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+                        Text="{x:Bind ViewModel.Title, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                        FontSize="12"
+                        Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                        Text="{x:Bind ViewModel.Artist, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+
+
+                <StackPanel
+                    Grid.Column="3"
+                    VerticalAlignment="Top"
+                    Orientation="Horizontal"
+                    Spacing="2">
+
+                    <Button
+                        Width="28"
+                        Height="28"
+                        Padding="0"
+                        CornerRadius="14"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('MusicCopyrightMessage')}">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="11"
+                            Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                            Glyph="&#xE8C9;" />
+                    </Button>
+                    <Button
+                        Width="28"
+                        Height="28"
+                        Padding="0"
+                        Command="{x:Bind ViewModel.CycleCapsuleCommand, Mode=OneWay}"
+                        CornerRadius="14"
+                        Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('SwitchCapsulesMessage')}"
+                        Visibility="{x:Bind ViewModel.HasMultipleActive, Mode=OneWay}">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="11"
+                            Glyph="&#xE8AB;" />
+                    </Button>
+                    <Button
+                        Width="28"
+                        Height="28"
+                        Padding="0"
+                        Command="{x:Bind ViewModel.CollapseCommand, Mode=OneWay}"
+                        CornerRadius="14"
+                        Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('CollapseCapsulesMessage')}">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="11"
+                            Glyph="&#xE70E;" />
+                    </Button>
+                    <Button
+                        Width="28"
+                        Height="28"
+                        Padding="0"
+                        Command="{x:Bind ViewModel.CloseCommand, Mode=OneWay}"
+                        CornerRadius="14"
+                        Foreground="{ThemeResource DynamicIslandTertiaryForegroundBrush}"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('CloseMusicCapsulesMessage')}">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="10"
+                            Glyph="&#xE711;" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <Grid Grid.Row="1" ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
                 <TextBlock
-                    FontSize="14.5"
-                    FontWeight="SemiBold"
-                    Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
-                    Text="{x:Bind ViewModel.Title, Mode=OneWay}"
-                    TextTrimming="CharacterEllipsis" />
+                    MinWidth="34"
+                    VerticalAlignment="Center"
+                    FontSize="11"
+                    Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                    Text="{x:Bind ViewModel.PositionText, Mode=OneWay}" />
+                <Slider
+                    x:Name="SeekSlider"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    IsThumbToolTipEnabled="False"
+                    Maximum="100"
+                    Minimum="0"
+                    StepFrequency="0.1"
+                    Style="{ThemeResource MusicSliderStyle}"
+                    ValueChanged="SeekSlider_ValueChanged"
+                    Value="{x:Bind ViewModel.ProgressPercent, Mode=TwoWay}" />
                 <TextBlock
-                    FontSize="12"
+                    Grid.Column="2"
+                    MinWidth="34"
+                    VerticalAlignment="Center"
+                    FontSize="11"
                     Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
-                    Text="{x:Bind ViewModel.Artist, Mode=OneWay}"
-                    TextTrimming="CharacterEllipsis" />
-            </StackPanel>
+                    HorizontalTextAlignment="End"
+                    Text="{x:Bind ViewModel.DurationText, Mode=OneWay}" />
+            </Grid>
 
-            <control:AudioVisualizerBars
-                Grid.Column="2"
-                Height="20"
-                Margin="0,0,2,0"
-                BarBrush="{x:Bind CreateAccentBrush(ViewModel.AccentColor), Mode=OneWay}"
-                BarCount="5"
-                BarSpacing="2.5"
-                BarWidth="3"
-                IsActive="{x:Bind ViewModel.IsPlaying, Mode=OneWay}" />
+            <!--  播放控制栏  -->
+            <Grid Grid.Row="2">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
 
-            <StackPanel
-                Grid.Column="3"
-                VerticalAlignment="Top"
-                Orientation="Horizontal"
-                Spacing="2">
-                <Button
-                    Width="28"
-                    Height="28"
-                    Padding="0"
-                    Command="{x:Bind ViewModel.CycleCapsuleCommand, Mode=OneWay}"
-                    CornerRadius="14"
-                    Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
-                    Style="{ThemeResource TransparentButtonStyle}"
-                    ToolTipService.ToolTip="切换胶囊"
-                    Visibility="{x:Bind ViewModel.HasMultipleActive, Mode=OneWay}">
-                    <FontIcon
-                        FontFamily="Segoe Fluent Icons"
-                        FontSize="11"
-                        Glyph="&#xE8AB;" />
-                </Button>
-                <Button
-                    Width="28"
-                    Height="28"
-                    Padding="0"
-                    Command="{x:Bind ViewModel.CollapseCommand, Mode=OneWay}"
-                    CornerRadius="14"
-                    Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
-                    Style="{ThemeResource TransparentButtonStyle}"
-                    ToolTipService.ToolTip="收起为胶囊">
-                    <FontIcon
-                        FontFamily="Segoe Fluent Icons"
-                        FontSize="11"
-                        Glyph="&#xE70E;" />
-                </Button>
-                <Button
-                    Width="28"
-                    Height="28"
-                    Padding="0"
-                    Command="{x:Bind ViewModel.CloseCommand, Mode=OneWay}"
-                    CornerRadius="14"
-                    Foreground="{ThemeResource DynamicIslandTertiaryForegroundBrush}"
-                    Style="{ThemeResource TransparentButtonStyle}"
-                    ToolTipService.ToolTip="关闭音乐胶囊">
-                    <FontIcon
-                        FontFamily="Segoe Fluent Icons"
-                        FontSize="10"
-                        Glyph="&#xE711;" />
-                </Button>
-            </StackPanel>
-        </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                    <Button
+                        Width="30"
+                        Height="30"
+                        Padding="0"
+                        Command="{x:Bind ViewModel.ToggleLikeCurrentTrackCommand, Mode=OneWay}"
+                        CornerRadius="15"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.CurrentTrackLikeToolTip, Mode=OneWay}">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="13"
+                            Foreground="{x:Bind CreateLikeBrush(ViewModel.IsCurrentTrackLiked), Mode=OneWay}"
+                            Glyph="{x:Bind ViewModel.CurrentTrackLikeGlyph, Mode=OneWay}" />
+                    </Button>
+                    <Button
+                        Width="30"
+                        Height="30"
+                        Padding="0"
+                        Command="{x:Bind ViewModel.CyclePlaybackModeCommand, Mode=OneWay}"
+                        CornerRadius="15"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.PlaybackModeToolTip, Mode=OneWay}">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="13"
+                            Foreground="{x:Bind CreateToggleBrush(ViewModel.IsPlaybackModeHighlighted, ViewModel.AccentColor), Mode=OneWay}"
+                            Glyph="{x:Bind ViewModel.PlaybackModeGlyph, Mode=OneWay}" />
+                    </Button>
+                </StackPanel>
 
-        <!--  播放进度条  -->
-        <Grid Grid.Row="1" ColumnSpacing="10">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+                <StackPanel
+                    Grid.Column="1"
+                    HorizontalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="12">
+                    <Button
+                        Width="34"
+                        Height="34"
+                        Padding="0"
+                        Command="{x:Bind ViewModel.PreviousTrackCommand, Mode=OneWay}"
+                        CornerRadius="17"
+                        Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('MusicCapsules_Previous')}">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="14"
+                            Glyph="&#xE892;" />
+                    </Button>
+                    <Button
+                        Width="40"
+                        Height="40"
+                        Padding="0"
+                        Background="{ThemeResource DynamicIslandPlayButtonBackgroundBrush}"
+                        BorderThickness="0"
+                        Command="{x:Bind ViewModel.TogglePlayPauseCommand, Mode=OneWay}"
+                        CornerRadius="20"
+                        ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('MusicCapsules_StartPause')}">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="15"
+                            Foreground="{ThemeResource DynamicIslandPlayButtonForegroundBrush}"
+                            Glyph="{x:Bind ViewModel.PlayPauseGlyph, Mode=OneWay}" />
+                    </Button>
+                    <Button
+                        Width="34"
+                        Height="34"
+                        Padding="0"
+                        Command="{x:Bind ViewModel.NextTrackCommand, Mode=OneWay}"
+                        CornerRadius="17"
+                        Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('MusicCapsules_Next')}">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="14"
+                            Glyph="&#xE893;" />
+                    </Button>
+                </StackPanel>
+
+                <StackPanel
+                    Grid.Column="2"
+                    Orientation="Horizontal"
+                    Spacing="2">
+                    <Button
+                        Width="28"
+                        Height="28"
+                        Padding="0"
+                        Command="{x:Bind ViewModel.CycleVisualizerModeCommand, Mode=OneWay}"
+                        CornerRadius="14"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.VisualizerModeToolTip, Mode=OneWay}">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="11.5"
+                            Foreground="{x:Bind CreateToggleBrush(ViewModel.IsVisualizerEnabled, ViewModel.AccentColor), Mode=OneWay}"
+                            Glyph="&#xE9D2;" />
+                    </Button>
+                    <Button
+                        Width="30"
+                        Height="30"
+                        Padding="0"
+                        CornerRadius="15"
+                        Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('MusicCapsules_Volume')}">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="13"
+                            Glyph="{x:Bind ViewModel.MuteGlyph, Mode=OneWay}" />
+                        <Button.Flyout>
+                            <Flyout Placement="Bottom">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button
+                                        Width="28"
+                                        Height="28"
+                                        Padding="0"
+                                        Command="{x:Bind ViewModel.ToggleMuteCommand, Mode=OneWay}"
+                                        CornerRadius="14"
+                                        Style="{ThemeResource TransparentButtonStyle}"
+                                        ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('MusicCapsules_VolumeSilent')}">
+                                        <FontIcon
+                                            FontFamily="Segoe Fluent Icons"
+                                            FontSize="13"
+                                            Glyph="{x:Bind ViewModel.MuteGlyph, Mode=OneWay}" />
+                                    </Button>
+                                    <Slider
+                                        Width="120"
+                                        VerticalAlignment="Center"
+                                        IsThumbToolTipEnabled="False"
+                                        Maximum="100"
+                                        Minimum="0"
+                                        Style="{ThemeResource MusicSliderStyle}"
+                                        Value="{x:Bind ViewModel.Volume, Mode=TwoWay}" />
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
+                    <Button
+                        Width="30"
+                        Height="30"
+                        Padding="0"
+                        Command="{x:Bind ViewModel.RefreshCatalogCommand, Mode=OneWay}"
+                        CornerRadius="15"
+                        Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('MusicCapsules_RefreshMusic')}">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="12.5"
+                            Glyph="&#xE72C;" />
+                    </Button>
+                    <Button
+                        Width="30"
+                        Height="30"
+                        Padding="0"
+                        Command="{x:Bind ViewModel.ToggleExtendCommand, Mode=OneWay}"
+                        CornerRadius="15"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('MusicCapsules_ExpandMusicList')}">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="13"
+                            Foreground="{x:Bind CreateToggleBrush(ViewModel.IsExtended, ViewModel.AccentColor), Mode=OneWay}"
+                            Glyph="&#xE90B;" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
             <TextBlock
-                VerticalAlignment="Center"
+                Grid.Row="3"
                 FontSize="11"
-                Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
-                Text="{x:Bind ViewModel.PositionText, Mode=OneWay}" />
-            <ProgressBar
-                Grid.Column="1"
-                Height="4"
-                VerticalAlignment="Center"
-                Background="{ThemeResource DynamicIslandTrackBackgroundBrush}"
-                CornerRadius="2"
-                Foreground="{x:Bind CreateAccentBrush(ViewModel.AccentColor), Mode=OneWay}"
-                Maximum="100"
-                Value="{x:Bind ViewModel.ProgressPercent, Mode=OneWay}" />
-            <TextBlock
-                Grid.Column="2"
-                VerticalAlignment="Center"
-                FontSize="11"
-                Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
-                Text="{x:Bind ViewModel.DurationText, Mode=OneWay}" />
-        </Grid>
-
-        <!--  播放控制栏  -->
-        <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-
-            <StackPanel Orientation="Horizontal" Spacing="2">
-                <Button
-                    Width="30"
-                    Height="30"
-                    Padding="0"
-                    Command="{x:Bind ViewModel.ToggleLikeCommand, Mode=OneWay}"
-                    CornerRadius="15"
-                    Style="{ThemeResource TransparentButtonStyle}"
-                    ToolTipService.ToolTip="收藏">
-                    <FontIcon
-                        FontFamily="Segoe Fluent Icons"
-                        FontSize="13"
-                        Foreground="{x:Bind CreateLikeBrush(ViewModel.IsLiked), Mode=OneWay}"
-                        Glyph="{x:Bind ViewModel.LikeGlyph, Mode=OneWay}" />
-                </Button>
-                <Button
-                    Width="30"
-                    Height="30"
-                    Padding="0"
-                    Command="{x:Bind ViewModel.ToggleShuffleCommand, Mode=OneWay}"
-                    CornerRadius="15"
-                    Style="{ThemeResource TransparentButtonStyle}"
-                    ToolTipService.ToolTip="随机播放">
-                    <FontIcon
-                        FontFamily="Segoe Fluent Icons"
-                        FontSize="13"
-                        Foreground="{x:Bind CreateToggleBrush(ViewModel.IsShuffle, ViewModel.AccentColor), Mode=OneWay}"
-                        Glyph="&#xE8B1;" />
-                </Button>
-            </StackPanel>
-
-            <StackPanel
-                Grid.Column="1"
-                HorizontalAlignment="Center"
-                Orientation="Horizontal"
-                Spacing="12">
-                <Button
-                    Width="34"
-                    Height="34"
-                    Padding="0"
-                    Command="{x:Bind ViewModel.PreviousTrackCommand, Mode=OneWay}"
-                    CornerRadius="17"
-                    Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
-                    Style="{ThemeResource TransparentButtonStyle}"
-                    ToolTipService.ToolTip="上一首">
-                    <FontIcon
-                        FontFamily="Segoe Fluent Icons"
-                        FontSize="14"
-                        Glyph="&#xE892;" />
-                </Button>
-                <Button
-                    Width="40"
-                    Height="40"
-                    Padding="0"
-                    Background="{ThemeResource DynamicIslandPlayButtonBackgroundBrush}"
-                    BorderThickness="0"
-                    Command="{x:Bind ViewModel.TogglePlayPauseCommand, Mode=OneWay}"
-                    CornerRadius="20"
-                    ToolTipService.ToolTip="播放 / 暂停">
-                    <FontIcon
-                        FontFamily="Segoe Fluent Icons"
-                        FontSize="15"
-                        Foreground="{ThemeResource DynamicIslandPlayButtonForegroundBrush}"
-                        Glyph="{x:Bind ViewModel.PlayPauseGlyph, Mode=OneWay}" />
-                </Button>
-                <Button
-                    Width="34"
-                    Height="34"
-                    Padding="0"
-                    Command="{x:Bind ViewModel.NextTrackCommand, Mode=OneWay}"
-                    CornerRadius="17"
-                    Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
-                    Style="{ThemeResource TransparentButtonStyle}"
-                    ToolTipService.ToolTip="下一首">
-                    <FontIcon
-                        FontFamily="Segoe Fluent Icons"
-                        FontSize="14"
-                        Glyph="&#xE893;" />
-                </Button>
-            </StackPanel>
-
-            <StackPanel
-                Grid.Column="2"
-                Orientation="Horizontal"
-                Spacing="2">
-                <Button
-                    Width="30"
-                    Height="30"
-                    Padding="0"
-                    Command="{x:Bind ViewModel.ToggleMuteCommand, Mode=OneWay}"
-                    CornerRadius="15"
-                    Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
-                    Style="{ThemeResource TransparentButtonStyle}"
-                    ToolTipService.ToolTip="静音">
-                    <FontIcon
-                        FontFamily="Segoe Fluent Icons"
-                        FontSize="13"
-                        Glyph="{x:Bind ViewModel.MuteGlyph, Mode=OneWay}" />
-                </Button>
-                <Button
-                    Width="30"
-                    Height="30"
-                    Padding="0"
-                    Command="{x:Bind ViewModel.ToggleExtendCommand, Mode=OneWay}"
-                    CornerRadius="15"
-                    Style="{ThemeResource TransparentButtonStyle}"
-                    ToolTipService.ToolTip="展开播放队列">
-                    <FontIcon
-                        FontFamily="Segoe Fluent Icons"
-                        FontSize="13"
-                        Foreground="{x:Bind CreateToggleBrush(ViewModel.IsExtended, ViewModel.AccentColor), Mode=OneWay}"
-                        Glyph="&#xE90B;" />
-                </Button>
-            </StackPanel>
+                Foreground="#FFF87171"
+                Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis"
+                Visibility="{x:Bind ViewModel.StatusVisibility, Mode=OneWay}" />
         </Grid>
     </Grid>
 </UserControl>

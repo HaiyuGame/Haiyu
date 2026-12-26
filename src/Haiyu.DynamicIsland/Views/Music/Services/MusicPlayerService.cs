@@ -1,0 +1,1744 @@
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using Haiyu.DynamicIsland.Contracts;
+using Haiyu.DynamicIsland.Models.Music;
+using Waves.Core.Services;
+using Waves.Settings;
+using Windows.Media;
+using Windows.Media.Audio;
+using Windows.Media.Core;
+using Windows.Media.Playback;
+using Windows.Media.Render;
+
+namespace Haiyu.DynamicIsland.Views.Music.Services;
+
+/// <summary>
+/// 基于常驻 <see cref="AudioGraph"/> 的音乐后台播放服务。
+/// 保留一个不加载音频源的休眠 <see cref="MediaPlayer"/> 仅用于系统 SMTC 媒体键与曲目信息联动；
+/// 频谱帧捕获仅在“正在播放 + 可视化开启 + 展开视图存活”时启动，其余场景零开销。
+/// </summary>
+public sealed class MusicPlayerService : IMusicPlayerService
+{
+    private const string DefaultBaseUrl = "https://fast.haiyu.party/music";
+
+    private readonly LoggerService _loggerService;
+    private readonly AppSettings _appSettings;
+    private readonly SystemProxySettings _systemProxySettings;
+    private readonly MusicPlayerSettings _musicPlayerSettings;
+    private readonly AudioSpectrumAnalyzer _spectrumAnalyzer = new();
+    private readonly SemaphoreSlim _graphLock = new(1, 1);
+    private readonly object _initLock = new();
+    private readonly object _playlistLock = new();
+    private readonly List<MusicTrack> _playlist = new();
+    private readonly Dictionary<string, MusicTrack> _trackMap = new(StringComparer.Ordinal);
+    private readonly Dictionary<int, Album> _albumMap = new();
+    private readonly Stack<long> _playHistory = new();
+    private readonly HashSet<long> _favoriteTrackIds = new();
+    private readonly List<long> _favoriteTrackOrder = new();
+    private readonly string _cacheDirectory;
+
+    private HttpClient? _httpClient;
+    private MediaPlayer? _smtcPlayer;
+    private SystemMediaTransportControls? _smtc;
+    private AudioGraph? _audioGraph;
+    private AudioDeviceOutputNode? _deviceOutputNode;
+    private AudioFrameOutputNode? _frameOutputNode;
+    private MediaSourceAudioInputNode? _mediaInputNode;
+    private MediaSource? _currentMediaSource;
+    private CancellationTokenSource? _loadCts;
+    private CancellationTokenSource? _volumeSaveCts;
+
+    private int _sampleRate = 48000;
+    private int _channelCount = 2;
+    private int _quantumCounter;
+    private int _isProcessingQuantum;
+    private int _trackSwitchCount;
+    private long _playVersion;
+    private long _lastTrackId;
+    private int _lastAlbumId;
+    private bool _isPlaying;
+    private bool _isLoading;
+    private bool _isMuted;
+    private bool _preferencesLoaded;
+    private bool _hasPendingVolumeSave;
+    private int _spectrumConsumerCount;
+    private bool _spectrumConsumerActive;
+    private bool _captureSpectrumActive;
+    private volatile bool _stoppingGraph;
+    private double _volume = 0.72;
+    private double _pendingVolume = 0.72;
+    private MusicPlaybackMode _playbackMode = MusicPlaybackMode.Sequence;
+    private MusicVisualizerMode _visualizerMode = MusicVisualizerMode.MirrorBars;
+    private bool _disposed;
+
+    public MusicPlayerService(
+        [FromKeyedServices("AppLog")] LoggerService loggerService,
+        AppSettings appSettings,
+        SystemProxySettings systemProxySettings,
+        MusicPlayerSettings musicPlayerSettings
+    )
+    {
+        _loggerService = loggerService ?? throw new ArgumentNullException(nameof(loggerService));
+        _appSettings = appSettings ?? throw new ArgumentNullException(nameof(appSettings));
+        _systemProxySettings = systemProxySettings ?? throw new ArgumentNullException(nameof(systemProxySettings));
+        _musicPlayerSettings = musicPlayerSettings ?? throw new ArgumentNullException(nameof(musicPlayerSettings));
+        _cacheDirectory = System.IO.Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Haiyu",
+            "Cache",
+            "Music"
+        );
+    }
+
+    public string MusicSechemaUrl => $"{DefaultBaseUrl}/catalog.json";
+
+    public MediaPlayer? MediaPlayer => _smtcPlayer;
+
+    public MusicSchema? CurrentSchema { get; private set; }
+
+    public MusicTrack? CurrentTrack { get; private set; }
+
+    public long CurrentPlayerId { get; private set; }
+
+    public bool IsPlaying => _isPlaying;
+
+    public bool IsLoading => _isLoading;
+
+    public bool IsShuffle
+    {
+        get => _playbackMode == MusicPlaybackMode.Shuffle;
+        set =>
+            PlaybackMode = value
+                ? MusicPlaybackMode.Shuffle
+                : (
+                    _playbackMode == MusicPlaybackMode.Shuffle
+                        ? MusicPlaybackMode.Sequence
+                        : _playbackMode
+                );
+    }
+
+    public MusicPlaybackMode PlaybackMode
+    {
+        get => _playbackMode;
+        set
+        {
+            if (_playbackMode == value)
+            {
+                return;
+            }
+
+            _playbackMode = value;
+            PlaybackModeChanged?.Invoke(this, value);
+            if (!_disposed)
+            {
+                _ = RunBackgroundAsync(
+                    () => _musicPlayerSettings.SetPlaybackModeAsync(value.ToString())
+                );
+            }
+        }
+    }
+
+    public MusicVisualizerMode VisualizerMode
+    {
+        get => _visualizerMode;
+        set
+        {
+            if (_visualizerMode == value)
+            {
+                return;
+            }
+
+            _visualizerMode = value;
+            UpdateFrameOutputState();
+            VisualizerModeChanged?.Invoke(this, value);
+            if (!_disposed)
+            {
+                _ = RunBackgroundAsync(
+                    () => _musicPlayerSettings.SetVisualizerModeAsync(value.ToString())
+                );
+            }
+        }
+    }
+
+    public IReadOnlyCollection<long> FavoriteTrackIds
+    {
+        get
+        {
+            lock (_playlistLock)
+            {
+                return _favoriteTrackOrder.ToArray();
+            }
+        }
+    }
+
+    public long LastTrackId => _lastTrackId;
+
+    public int LastAlbumId => _lastAlbumId;
+
+    public bool IsMuted
+    {
+        get => _isMuted;
+        set
+        {
+            bool changed = _isMuted != value;
+            _isMuted = value;
+            ApplyOutputGain();
+
+            if (changed && !_disposed)
+            {
+                _ = RunBackgroundAsync(() => _musicPlayerSettings.SetIsMutedAsync(value));
+            }
+        }
+    }
+
+    public double Volume
+    {
+        get => _volume;
+        set
+        {
+            double clamped = double.IsFinite(value) ? Math.Clamp(value, 0.0, 1.0) : _volume;
+            bool changed = Math.Abs(_volume - clamped) > 0.0005;
+            _volume = clamped;
+            ApplyOutputGain();
+
+            if (changed && !_disposed)
+            {
+                ScheduleVolumeSave(clamped);
+            }
+        }
+    }
+
+    public TimeSpan Position => _mediaInputNode?.Position ?? TimeSpan.Zero;
+
+    public TimeSpan Duration
+    {
+        get
+        {
+            var nodeDuration = _mediaInputNode?.Duration ?? TimeSpan.Zero;
+            if (nodeDuration > TimeSpan.Zero)
+            {
+                return nodeDuration;
+            }
+
+            return CurrentTrack is { DurationSeconds: > 0 }
+                ? TimeSpan.FromSeconds(CurrentTrack.DurationSeconds)
+                : TimeSpan.Zero;
+        }
+    }
+
+    public event EventHandler<MusicTrack?>? CurrentTrackChanged;
+
+    public event EventHandler<bool>? PlaybackStateChanged;
+
+    public event EventHandler? PlaylistChanged;
+
+    public event EventHandler<string>? PlaybackError;
+
+    public event EventHandler<MusicPlaybackMode>? PlaybackModeChanged;
+
+    public event EventHandler<MusicVisualizerMode>? VisualizerModeChanged;
+
+    public event EventHandler? FavoritesChanged;
+
+    public event EventHandler? PreferencesChanged;
+
+    public async Task InitClientAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        EnsureHttpClient();
+        EnsureSmtcBridge();
+        CleanupStaleTempFiles();
+        await LoadPreferencesAsync();
+    }
+
+    public void SetSpectrumConsumerActive(bool active)
+    {
+        lock (_initLock)
+        {
+            _spectrumConsumerCount = active
+                ? _spectrumConsumerCount + 1
+                : Math.Max(0, _spectrumConsumerCount - 1);
+            _spectrumConsumerActive = _spectrumConsumerCount > 0;
+        }
+        UpdateFrameOutputState();
+    }
+
+    public bool TryCopySpectrumBands(Span<float> destination)
+    {
+        if (!_captureSpectrumActive)
+        {
+            destination.Clear();
+            return false;
+        }
+
+        return _spectrumAnalyzer.TryCopyBands(destination);
+    }
+
+    private void UpdateFrameOutputState()
+    {
+        bool shouldCapture = !_disposed
+            && !_stoppingGraph
+            && _isPlaying
+            && _spectrumConsumerActive
+            && _visualizerMode != MusicVisualizerMode.Off
+            && _frameOutputNode is not null;
+
+        if (_captureSpectrumActive == shouldCapture)
+        {
+            return;
+        }
+
+        _captureSpectrumActive = shouldCapture;
+        var frameNode = _frameOutputNode;
+        if (frameNode is null)
+        {
+            if (!shouldCapture)
+            {
+                _spectrumAnalyzer.Reset();
+            }
+            return;
+        }
+
+        try
+        {
+            if (shouldCapture)
+            {
+                frameNode.Start();
+            }
+            else
+            {
+                frameNode.Stop();
+                _spectrumAnalyzer.Reset();
+            }
+        }
+        catch { }
+    }
+
+    private void CleanupStaleTempFiles()
+    {
+        try
+        {
+            if (!Directory.Exists(_cacheDirectory))
+            {
+                return;
+            }
+
+            var thresholdUtc = DateTime.UtcNow.AddMinutes(-10);
+            foreach (string file in Directory.EnumerateFiles(_cacheDirectory, "*.tmp"))
+            {
+                try
+                {
+                    if (File.GetLastWriteTimeUtc(file) < thresholdUtc)
+                    {
+                        File.Delete(file);
+                    }
+                }
+                catch { }
+            }
+        }
+        catch { }
+    }
+
+    private async Task LoadPreferencesAsync()
+    {
+        if (_disposed || _preferencesLoaded)
+        {
+            return;
+        }
+
+        try
+        {
+            double volume = await _musicPlayerSettings.GetVolumeAsync();
+            if (!double.IsFinite(volume))
+            {
+                volume = 0.72;
+            }
+            volume = Math.Clamp(volume, 0.0, 1.0);
+
+            bool isMuted = await _musicPlayerSettings.GetIsMutedAsync();
+            string modeRaw = await _musicPlayerSettings.GetPlaybackModeAsync();
+            var playbackMode = Enum.TryParse<MusicPlaybackMode>(modeRaw, ignoreCase: true, out var parsedMode)
+                ? parsedMode
+                : MusicPlaybackMode.Sequence;
+
+            string visualizerRaw = await _musicPlayerSettings.GetVisualizerModeAsync();
+            var visualizerMode = Enum.TryParse<MusicVisualizerMode>(visualizerRaw, ignoreCase: true, out var parsedVisualizer)
+                ? parsedVisualizer
+                : MusicVisualizerMode.MirrorBars;
+
+            var likedList = await _musicPlayerSettings.GetLikeSongListAsync();
+            long lastTrackId = await _musicPlayerSettings.GetLastTrackIdAsync();
+            int lastAlbumId = await _musicPlayerSettings.GetLastAlbumIdAsync();
+
+            if (_disposed)
+            {
+                return;
+            }
+
+            _volume = volume;
+            _isMuted = isMuted;
+            _playbackMode = playbackMode;
+            _visualizerMode = visualizerMode;
+            _lastTrackId = lastTrackId;
+            _lastAlbumId = lastAlbumId;
+            ApplyOutputGain();
+            UpdateFrameOutputState();
+
+            lock (_playlistLock)
+            {
+                _favoriteTrackIds.Clear();
+                _favoriteTrackOrder.Clear();
+                if (likedList is { Count: > 0 })
+                {
+                    foreach (long id in likedList)
+                    {
+                        if (id > 0 && _favoriteTrackIds.Add(id))
+                        {
+                            _favoriteTrackOrder.Add(id);
+                        }
+                    }
+                }
+            }
+
+            _preferencesLoaded = true;
+            PreferencesChanged?.Invoke(this, EventArgs.Empty);
+            PlaybackModeChanged?.Invoke(this, playbackMode);
+            VisualizerModeChanged?.Invoke(this, visualizerMode);
+            FavoritesChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            _loggerService.WriteError($"音乐播放器偏好设置读取失败：{ex.Message}");
+        }
+    }
+
+    public bool IsFavorite(long trackId)
+    {
+        lock (_playlistLock)
+        {
+            return _favoriteTrackIds.Contains(trackId);
+        }
+    }
+
+    public async Task<bool> ToggleFavoriteAsync(long trackId)
+    {
+        if (_disposed || trackId <= 0)
+        {
+            return false;
+        }
+
+        bool isLiked;
+        List<long> snapshot;
+        lock (_playlistLock)
+        {
+            if (_favoriteTrackIds.Contains(trackId))
+            {
+                _favoriteTrackIds.Remove(trackId);
+                _favoriteTrackOrder.Remove(trackId);
+                isLiked = false;
+            }
+            else
+            {
+                _favoriteTrackIds.Add(trackId);
+                _favoriteTrackOrder.Add(trackId);
+                isLiked = true;
+            }
+
+            snapshot = new List<long>(_favoriteTrackOrder);
+        }
+
+        FavoritesChanged?.Invoke(this, EventArgs.Empty);
+
+        try
+        {
+            await _musicPlayerSettings.SetLikeSongListAsync(snapshot);
+        }
+        catch (Exception ex)
+        {
+            _loggerService.WriteError($"音乐喜欢列表保存失败：{ex.Message}");
+        }
+
+        return isLiked;
+    }
+
+    public async Task<MusicSchema?> GetMusicSchema()
+    {
+        if (_disposed)
+        {
+            return null;
+        }
+
+        try
+        {
+            var client = EnsureHttpClient();
+            var schema = await client.GetFromJsonAsync(
+                MusicSechemaUrl,
+                MusicSchemaJsonContext.Default.MusicSchema
+            );
+            if (schema is not null && !_disposed)
+            {
+                CurrentSchema = schema;
+                lock (_playlistLock)
+                {
+                    _albumMap.Clear();
+                    foreach (var album in schema.Albums)
+                    {
+                        _albumMap[album.Id] = album;
+                    }
+                }
+            }
+            return schema;
+        }
+        catch (Exception ex)
+        {
+            _loggerService.WriteError($"音乐播放器媒体清单获取失败：{ex.Message}");
+            RaiseError($"媒体清单获取失败：{ex.Message}");
+            return null;
+        }
+    }
+
+    public ObservableCollection<MusicTrack> GetTracks()
+    {
+        lock (_playlistLock)
+        {
+            var result = new ObservableCollection<MusicTrack>(_playlist);
+            foreach (var item in result)
+            {
+                item.IsSelect = item.Id == CurrentPlayerId;
+            }
+            return result;
+        }
+    }
+
+    public void AddMusicPlayerItem(MusicTrack musicTrack)
+    {
+        ArgumentNullException.ThrowIfNull(musicTrack);
+        if (_disposed)
+        {
+            return;
+        }
+
+        bool changed;
+        lock (_playlistLock)
+        {
+            changed = AddTrackLocked(musicTrack);
+        }
+
+        if (changed)
+        {
+            PlaylistChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public void AddMusicPlayerItems(IEnumerable<MusicTrack> tracks, bool clearExisting = false)
+    {
+        ArgumentNullException.ThrowIfNull(tracks);
+        if (_disposed)
+        {
+            return;
+        }
+
+        bool changed = false;
+        bool stopCurrent = false;
+
+        lock (_playlistLock)
+        {
+            if (clearExisting && (_playlist.Count > 0 || CurrentTrack is not null))
+            {
+                _playlist.Clear();
+                _trackMap.Clear();
+                _playHistory.Clear();
+                changed = true;
+                stopCurrent = CurrentTrack is not null;
+            }
+
+            foreach (var track in tracks)
+            {
+                if (track is not null && AddTrackLocked(track))
+                {
+                    changed = true;
+                }
+            }
+        }
+
+        if (stopCurrent)
+        {
+            StopAndClearSource();
+        }
+
+        if (changed)
+        {
+            PlaylistChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public void RemoveMusicPlayerItem(string trackId)
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(trackId))
+        {
+            return;
+        }
+
+        bool removed = false;
+        bool wasCurrent = false;
+
+        lock (_playlistLock)
+        {
+            if (_trackMap.Remove(trackId, out var existing))
+            {
+                _playlist.RemoveAll(t => t.Id == existing.Id);
+                removed = true;
+                wasCurrent = existing.Id == CurrentPlayerId;
+            }
+        }
+
+        if (wasCurrent)
+        {
+            StopAndClearSource();
+        }
+
+        if (removed)
+        {
+            PlaylistChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public void ClearPlaylist()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        bool hadItems;
+        lock (_playlistLock)
+        {
+            hadItems = _playlist.Count > 0 || CurrentTrack is not null;
+            _playlist.Clear();
+            _trackMap.Clear();
+            _playHistory.Clear();
+        }
+
+        StopAndClearSource();
+
+        if (hadItems)
+        {
+            PlaylistChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public async Task PlayTrackAsync(long trackId, CancellationToken cancellationToken = default)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        MusicTrack? track;
+        lock (_playlistLock)
+        {
+            _trackMap.TryGetValue(trackId.ToString(), out track);
+        }
+
+        if (track is null)
+        {
+            var schema = CurrentSchema ?? await GetMusicSchema();
+            track = schema?.Tracks.FirstOrDefault(t => t.Id == trackId);
+        }
+
+        if (track is null)
+        {
+            RaiseError($"未找到曲目：{trackId}");
+            return;
+        }
+
+        await PlayTrackAsync(track, cancellationToken);
+    }
+
+    public async Task PlayTrackAsync(MusicTrack track, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(track);
+        if (_disposed)
+        {
+            return;
+        }
+
+        bool added;
+        lock (_playlistLock)
+        {
+            if (CurrentPlayerId > 0 && CurrentPlayerId != track.Id)
+            {
+                _playHistory.Push(CurrentPlayerId);
+            }
+            added = AddTrackLocked(track);
+        }
+
+        if (added)
+        {
+            PlaylistChanged?.Invoke(this, EventArgs.Empty);
+        }
+
+        long version = Interlocked.Increment(ref _playVersion);
+        var linkedCts = ResetLoadCts(cancellationToken);
+        var token = linkedCts.Token;
+
+        _isLoading = true;
+        MediaSource? mediaSource = null;
+        try
+        {
+            string localPath = await EnsureTrackCachedAsync(track, token);
+            if (_disposed || token.IsCancellationRequested || Volatile.Read(ref _playVersion) != version)
+            {
+                return;
+            }
+
+            bool graphReady = await EnsureAudioGraphAsync(token);
+            if (!graphReady || _disposed || token.IsCancellationRequested || Volatile.Read(ref _playVersion) != version)
+            {
+                return;
+            }
+
+            EnsureSmtcBridge();
+            var graph = _audioGraph;
+            var deviceOutput = _deviceOutputNode;
+            var frameOutput = _frameOutputNode;
+            if (graph is null || deviceOutput is null || frameOutput is null)
+            {
+                return;
+            }
+
+            mediaSource = MediaSource.CreateFromUri(new Uri(localPath));
+            var inputResult = await graph.CreateMediaSourceAudioInputNodeAsync(mediaSource);
+            if (inputResult.Status != MediaSourceAudioInputNodeCreationStatus.Success || inputResult.Node is null)
+            {
+                mediaSource.Reset();
+                mediaSource.Dispose();
+                mediaSource = null;
+                _loggerService.WriteError($"AudioGraph 加载音频失败 ({track.Title}): {inputResult.Status}");
+                RaiseError($"音频解码失败：{inputResult.Status}");
+                return;
+            }
+
+            if (_disposed || token.IsCancellationRequested || Volatile.Read(ref _playVersion) != version)
+            {
+                inputResult.Node.Dispose();
+                mediaSource.Reset();
+                mediaSource.Dispose();
+                mediaSource = null;
+                return;
+            }
+
+            bool hadPrevious;
+            await _graphLock.WaitAsync(token);
+            try
+            {
+                if (_disposed || token.IsCancellationRequested || Volatile.Read(ref _playVersion) != version)
+                {
+                    inputResult.Node.Dispose();
+                    mediaSource.Reset();
+                    mediaSource.Dispose();
+                    mediaSource = null;
+                    return;
+                }
+
+                hadPrevious = TeardownInputNodeLocked();
+
+                var newNode = inputResult.Node;
+                newNode.MediaSourceCompleted += OnMediaInputCompleted;
+                newNode.AddOutgoingConnection(deviceOutput);
+                newNode.AddOutgoingConnection(frameOutput);
+
+                _currentMediaSource = mediaSource;
+                _mediaInputNode = newNode;
+                mediaSource = null;
+
+                ApplyOutputGain();
+                _spectrumAnalyzer.Reset();
+                graph.Start();
+                newNode.Start();
+            }
+            finally
+            {
+                _graphLock.Release();
+            }
+
+            UpdateCurrentTrack(track);
+            _lastTrackId = track.Id;
+            _lastAlbumId = track.AlbumId;
+            _ = RunBackgroundAsync(async () =>
+            {
+                await _musicPlayerSettings.SetLastTrackIdAsync(track.Id);
+                await _musicPlayerSettings.SetLastAlbumIdAsync(track.AlbumId);
+            });
+
+            SetIsPlaying(true);
+            UpdateSmtcMetadata(track);
+            UpdateSmtcPlaybackStatus(MediaPlaybackStatus.Playing);
+            UpdateFrameOutputState();
+
+            if (hadPrevious)
+            {
+                _trackSwitchCount++;
+                if (_trackSwitchCount % 2 == 0)
+                {
+                    // 轻量非阻塞回收，及时释放已卸载 MediaSource 对应的原生缓冲。
+                    GC.Collect(2, GCCollectionMode.Optimized, blocking: false);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            if (mediaSource is not null)
+            {
+                mediaSource.Reset();
+                mediaSource.Dispose();
+            }
+        }
+        catch (Exception ex)
+        {
+            if (mediaSource is not null)
+            {
+                mediaSource.Reset();
+                mediaSource.Dispose();
+            }
+
+            if (!_disposed && Volatile.Read(ref _playVersion) == version)
+            {
+                _loggerService.WriteError($"音乐播放失败 ({track.Title}): {ex.Message}");
+                RaiseError($"播放失败：{ex.Message}");
+            }
+        }
+        finally
+        {
+            if (Volatile.Read(ref _playVersion) == version)
+            {
+                _isLoading = false;
+            }
+        }
+    }
+
+    public async Task PlayTask()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (_audioGraph is { } graph && _mediaInputNode is { } inputNode)
+        {
+            graph.Start();
+            inputNode.Start();
+            SetIsPlaying(true);
+            UpdateSmtcPlaybackStatus(MediaPlaybackStatus.Playing);
+            UpdateFrameOutputState();
+            return;
+        }
+
+        if (CurrentTrack is { } current)
+        {
+            await PlayTrackAsync(current);
+            return;
+        }
+
+        MusicTrack? firstTrack;
+        lock (_playlistLock)
+        {
+            firstTrack = _lastTrackId > 0
+                ? _playlist.FirstOrDefault(t => t.Id == _lastTrackId) ?? _playlist.FirstOrDefault()
+                : _playlist.FirstOrDefault();
+        }
+
+        if (firstTrack is not null)
+        {
+            await PlayTrackAsync(firstTrack);
+            return;
+        }
+
+        var schema = CurrentSchema ?? await GetMusicSchema();
+        if (schema is null || schema.Tracks.Count == 0)
+        {
+            RaiseError("暂无可播放曲目");
+            return;
+        }
+
+        var defaultTracks = schema.Tracks
+            .Where(t => t.AlbumId == schema.DefaultAlbumId)
+            .ToList();
+        var seed = defaultTracks.Count > 0 ? defaultTracks : schema.Tracks;
+        AddMusicPlayerItems(seed, clearExisting: false);
+        await PlayTrackAsync(seed[0]);
+    }
+
+    public Task PauseTask()
+    {
+        if (_disposed)
+        {
+            return Task.CompletedTask;
+        }
+
+        _mediaInputNode?.Stop();
+        _audioGraph?.Stop();
+        SetIsPlaying(false);
+        UpdateSmtcPlaybackStatus(MediaPlaybackStatus.Paused);
+        UpdateFrameOutputState();
+        return Task.CompletedTask;
+    }
+
+    public async Task NextAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        MusicTrack? nextTrack;
+        lock (_playlistLock)
+        {
+            if (_playlist.Count == 0)
+            {
+                return;
+            }
+
+            int currentIndex = _playlist.FindIndex(t => t.Id == CurrentPlayerId);
+            if (_playbackMode == MusicPlaybackMode.Shuffle && _playlist.Count > 1)
+            {
+                int offset = Random.Shared.Next(1, _playlist.Count);
+                int nextIndex = currentIndex >= 0
+                    ? (currentIndex + offset) % _playlist.Count
+                    : Random.Shared.Next(0, _playlist.Count);
+                nextTrack = _playlist[nextIndex];
+            }
+            else
+            {
+                int nextIndex = currentIndex >= 0 ? (currentIndex + 1) % _playlist.Count : 0;
+                nextTrack = _playlist[nextIndex];
+            }
+        }
+
+        await PlayTrackAsync(nextTrack);
+    }
+
+    public async Task PreviousAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        if (Position.TotalSeconds > 4.0 && _mediaInputNode is { } inputNode && _audioGraph is { } graph)
+        {
+            inputNode.Seek(TimeSpan.Zero);
+            graph.Start();
+            inputNode.Start();
+            SetIsPlaying(true);
+            UpdateSmtcPlaybackStatus(MediaPlaybackStatus.Playing);
+            UpdateFrameOutputState();
+            return;
+        }
+
+        MusicTrack? previousTrack = null;
+        lock (_playlistLock)
+        {
+            if (_playlist.Count == 0)
+            {
+                return;
+            }
+
+            if (_playbackMode == MusicPlaybackMode.Shuffle)
+            {
+                while (_playHistory.Count > 0)
+                {
+                    long prevId = _playHistory.Pop();
+                    var candidate = _playlist.FirstOrDefault(t => t.Id == prevId);
+                    if (candidate is not null && candidate.Id != CurrentPlayerId)
+                    {
+                        previousTrack = candidate;
+                        break;
+                    }
+                }
+            }
+
+            if (previousTrack is null)
+            {
+                int currentIndex = _playlist.FindIndex(t => t.Id == CurrentPlayerId);
+                int prevIndex = currentIndex >= 0
+                    ? (currentIndex - 1 + _playlist.Count) % _playlist.Count
+                    : 0;
+                previousTrack = _playlist[prevIndex];
+            }
+        }
+
+        await PlayTrackAsync(previousTrack);
+    }
+
+    public void Seek(TimeSpan position)
+    {
+        if (_disposed || _mediaInputNode is not { } inputNode)
+        {
+            return;
+        }
+
+        var max = inputNode.Duration;
+        if (max <= TimeSpan.Zero)
+        {
+            return;
+        }
+
+        var target = position < TimeSpan.Zero ? TimeSpan.Zero : position;
+        if (target > max)
+        {
+            target = max;
+        }
+
+        inputNode.Seek(target);
+    }
+
+    private async Task<bool> EnsureAudioGraphAsync(CancellationToken cancellationToken)
+    {
+        if (_audioGraph is not null && _deviceOutputNode is not null && _frameOutputNode is not null)
+        {
+            return true;
+        }
+
+        await _graphLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (_disposed)
+            {
+                return false;
+            }
+
+            if (_audioGraph is not null && _deviceOutputNode is not null && _frameOutputNode is not null)
+            {
+                return true;
+            }
+
+            var settings = new AudioGraphSettings(AudioRenderCategory.Media);
+            var graphResult = await AudioGraph.CreateAsync(settings);
+            if (graphResult.Status != AudioGraphCreationStatus.Success || graphResult.Graph is null)
+            {
+                _loggerService.WriteError($"AudioGraph 创建失败：{graphResult.Status}");
+                RaiseError($"音频引擎初始化失败：{graphResult.Status}");
+                return false;
+            }
+
+            var graph = graphResult.Graph;
+            var outputResult = await graph.CreateDeviceOutputNodeAsync();
+            if (outputResult.Status != AudioDeviceNodeCreationStatus.Success || outputResult.DeviceOutputNode is null)
+            {
+                graph.Dispose();
+                _loggerService.WriteError($"AudioGraph 输出设备创建失败：{outputResult.Status}");
+                RaiseError($"音频输出设备初始化失败：{outputResult.Status}");
+                return false;
+            }
+
+            var frameOutput = graph.CreateFrameOutputNode();
+            frameOutput.Stop();
+
+            _stoppingGraph = false;
+            _sampleRate = (int)graph.EncodingProperties.SampleRate;
+            _channelCount = Math.Max(1, (int)graph.EncodingProperties.ChannelCount);
+            _audioGraph = graph;
+            _deviceOutputNode = outputResult.DeviceOutputNode;
+            _frameOutputNode = frameOutput;
+            _audioGraph.QuantumStarted += OnQuantumStarted;
+
+            ApplyOutputGain();
+            return true;
+        }
+        finally
+        {
+            _graphLock.Release();
+        }
+    }
+
+    private bool TeardownInputNodeLocked()
+    {
+        bool hadPrevious = _mediaInputNode is not null || _currentMediaSource is not null;
+        if (!hadPrevious)
+        {
+            return false;
+        }
+
+        var prevNode = _mediaInputNode;
+        var prevSource = _currentMediaSource;
+        _mediaInputNode = null;
+        _currentMediaSource = null;
+
+        if (prevNode is not null)
+        {
+            prevNode.MediaSourceCompleted -= OnMediaInputCompleted;
+            try
+            {
+                prevNode.Stop();
+            }
+            catch { }
+
+            if (_deviceOutputNode is not null)
+            {
+                try
+                {
+                    prevNode.RemoveOutgoingConnection(_deviceOutputNode);
+                }
+                catch { }
+            }
+            if (_frameOutputNode is not null)
+            {
+                try
+                {
+                    prevNode.RemoveOutgoingConnection(_frameOutputNode);
+                }
+                catch { }
+            }
+            prevNode.Dispose();
+        }
+
+        if (prevSource is not null)
+        {
+            prevSource.Reset();
+            prevSource.Dispose();
+        }
+
+        return true;
+    }
+
+    private void ApplyOutputGain()
+    {
+        if (_deviceOutputNode is { } output)
+        {
+            output.OutgoingGain = _isMuted ? 0.0 : _volume;
+        }
+    }
+
+    private void EnsureSmtcBridge()
+    {
+        if (_smtcPlayer is not null)
+        {
+            return;
+        }
+
+        lock (_initLock)
+        {
+            if (_smtcPlayer is not null)
+            {
+                return;
+            }
+
+            // 休眠 MediaPlayer 不加载任何媒体源，仅用于系统 SMTC 媒体键与卡片信息。
+            var player = new MediaPlayer
+            {
+                AutoPlay = false,
+            };
+            player.CommandManager.IsEnabled = false;
+
+            var smtc = player.SystemMediaTransportControls;
+            smtc.IsEnabled = true;
+            smtc.IsPlayEnabled = true;
+            smtc.IsPauseEnabled = true;
+            smtc.IsNextEnabled = true;
+            smtc.IsPreviousEnabled = true;
+            smtc.PlaybackStatus = MediaPlaybackStatus.Stopped;
+            smtc.ButtonPressed += OnSmtcButtonPressed;
+
+            _smtcPlayer = player;
+            _smtc = smtc;
+        }
+    }
+
+    private void UpdateSmtcMetadata(MusicTrack track)
+    {
+        var smtc = _smtc;
+        if (smtc is null || _disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            string albumName = string.Empty;
+            lock (_playlistLock)
+            {
+                if (_albumMap.TryGetValue(track.AlbumId, out var album))
+                {
+                    albumName = album.Name;
+                }
+            }
+
+            var updater = smtc.DisplayUpdater;
+            updater.Type = MediaPlaybackType.Music;
+            updater.MusicProperties.Title = track.Title;
+            updater.MusicProperties.AlbumTitle = albumName;
+            updater.MusicProperties.Artist = string.IsNullOrWhiteSpace(track.LanguageLabel)
+                ? albumName
+                : $"{albumName} · {track.LanguageLabel}".Trim(' ', '·');
+            updater.Update();
+        }
+        catch { }
+    }
+
+    private void UpdateSmtcPlaybackStatus(MediaPlaybackStatus status)
+    {
+        if (_smtc is { } smtc && !_disposed)
+        {
+            try
+            {
+                smtc.PlaybackStatus = status;
+            }
+            catch { }
+        }
+    }
+
+    private void OnSmtcButtonPressed(
+        SystemMediaTransportControls sender,
+        SystemMediaTransportControlsButtonPressedEventArgs args
+    )
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        switch (args.Button)
+        {
+            case SystemMediaTransportControlsButton.Play:
+                _ = RunBackgroundAsync(PlayTask);
+                break;
+            case SystemMediaTransportControlsButton.Pause:
+                _ = RunBackgroundAsync(PauseTask);
+                break;
+            case SystemMediaTransportControlsButton.Next:
+                _ = RunBackgroundAsync(NextAsync);
+                break;
+            case SystemMediaTransportControlsButton.Previous:
+                _ = RunBackgroundAsync(PreviousAsync);
+                break;
+        }
+    }
+
+    private void OnQuantumStarted(AudioGraph sender, object args)
+    {
+        if (!_captureSpectrumActive || _disposed || _stoppingGraph)
+        {
+            return;
+        }
+
+        var frameNode = _frameOutputNode;
+        if (frameNode is null)
+        {
+            return;
+        }
+
+        // 每 3 个 quantum 采样一次（约 30ms / ~33Hz），与 30 FPS 渲染定时器匹配。
+        if (Interlocked.Increment(ref _quantumCounter) % 3 != 0)
+        {
+            return;
+        }
+
+        if (Interlocked.Exchange(ref _isProcessingQuantum, 1) == 1)
+        {
+            return;
+        }
+
+        try
+        {
+            if (_captureSpectrumActive && !_stoppingGraph && !_disposed)
+            {
+                using var frame = frameNode.GetFrame();
+                _spectrumAnalyzer.ProcessFrame(frame, _channelCount, _sampleRate);
+            }
+        }
+        catch { }
+        finally
+        {
+            Interlocked.Exchange(ref _isProcessingQuantum, 0);
+        }
+    }
+
+    private void OnMediaInputCompleted(MediaSourceAudioInputNode sender, object args)
+    {
+        if (_disposed || !ReferenceEquals(sender, _mediaInputNode))
+        {
+            return;
+        }
+
+        if (_playbackMode == MusicPlaybackMode.SingleLoop)
+        {
+            if (_audioGraph is { } graph)
+            {
+                sender.Seek(TimeSpan.Zero);
+                graph.Start();
+                sender.Start();
+                SetIsPlaying(true);
+                UpdateSmtcPlaybackStatus(MediaPlaybackStatus.Playing);
+                UpdateFrameOutputState();
+            }
+            return;
+        }
+
+        _ = RunBackgroundAsync(NextAsync);
+    }
+
+    private bool AddTrackLocked(MusicTrack track)
+    {
+        string key = track.Id.ToString();
+        if (_trackMap.ContainsKey(key))
+        {
+            return false;
+        }
+
+        _trackMap[key] = track;
+        _playlist.Add(track);
+        return true;
+    }
+
+    private HttpClient EnsureHttpClient()
+    {
+        if (_httpClient is not null)
+        {
+            return _httpClient;
+        }
+
+        lock (_initLock)
+        {
+            _httpClient ??= new HttpClient(
+                new SettingsProxyHandler(_systemProxySettings, ProxyCategory.Default)
+            )
+            {
+                Timeout = TimeSpan.FromSeconds(30),
+            };
+            return _httpClient;
+        }
+    }
+
+    private void StopAndClearSource()
+    {
+        Interlocked.Increment(ref _playVersion);
+        CancelLoadCts();
+
+        _graphLock.Wait();
+        try
+        {
+            _audioGraph?.Stop();
+            TeardownInputNodeLocked();
+        }
+        finally
+        {
+            _graphLock.Release();
+        }
+
+        _spectrumAnalyzer.Reset();
+        UpdateCurrentTrack(null);
+        SetIsPlaying(false);
+        UpdateSmtcPlaybackStatus(MediaPlaybackStatus.Stopped);
+        UpdateFrameOutputState();
+    }
+
+    private void UpdateCurrentTrack(MusicTrack? track)
+    {
+        CurrentTrack = track;
+        CurrentPlayerId = track?.Id ?? 0;
+
+        lock (_playlistLock)
+        {
+            foreach (var item in _playlist)
+            {
+                item.IsSelect = item.Id == CurrentPlayerId;
+            }
+        }
+
+        CurrentTrackChanged?.Invoke(this, track);
+    }
+
+    private void SetIsPlaying(bool playing)
+    {
+        if (_isPlaying == playing)
+        {
+            return;
+        }
+
+        _isPlaying = playing;
+        PlaybackStateChanged?.Invoke(this, playing);
+    }
+
+    private async Task<string> EnsureTrackCachedAsync(MusicTrack track, CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(_cacheDirectory);
+
+        string extension = string.IsNullOrWhiteSpace(track.Format)
+            ? "opus"
+            : track.Format.Trim().TrimStart('.').ToLowerInvariant();
+        string cachePath = System.IO.Path.Combine(_cacheDirectory, $"{track.Id}.{extension}");
+
+        if (IsCacheFileValid(cachePath, track.SizeBytes))
+        {
+            return cachePath;
+        }
+
+        Uri sourceUri = ResolveTrackUri(track);
+        string tempPath = $"{cachePath}.{Guid.NewGuid():N}.tmp";
+
+        try
+        {
+            var client = EnsureHttpClient();
+            using var response = await client.GetAsync(
+                sourceUri,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken
+            );
+            response.EnsureSuccessStatusCode();
+
+            await using (var remoteStream = await response.Content.ReadAsStreamAsync(cancellationToken))
+            await using (var localStream = new FileStream(
+                tempPath,
+                FileMode.Create,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 81920,
+                useAsync: true
+            ))
+            {
+                await remoteStream.CopyToAsync(localStream, cancellationToken);
+            }
+
+            if (!string.IsNullOrWhiteSpace(track.Sha256) && track.Sha256.Length == 64)
+            {
+                await using var verifyStream = File.OpenRead(tempPath);
+                byte[] hashBytes = await SHA256.HashDataAsync(verifyStream, cancellationToken);
+                string actualHash = Convert.ToHexString(hashBytes);
+                if (!string.Equals(actualHash, track.Sha256, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException($"音频哈希校验失败：{track.Title}");
+                }
+            }
+
+            File.Move(tempPath, cachePath, overwrite: true);
+            return cachePath;
+        }
+        catch
+        {
+            TryDeleteFile(tempPath);
+            throw;
+        }
+    }
+
+    private static bool IsCacheFileValid(string path, long expectedSize)
+    {
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        var info = new FileInfo(path);
+        if (info.Length <= 0)
+        {
+            return false;
+        }
+
+        return expectedSize <= 0 || info.Length == expectedSize;
+    }
+
+    private Uri ResolveTrackUri(MusicTrack track)
+    {
+        if (Uri.TryCreate(track.Path, UriKind.Absolute, out var absoluteUri))
+        {
+            return absoluteUri;
+        }
+
+        string baseUrl = string.IsNullOrWhiteSpace(CurrentSchema?.BaseUrl)
+            ? DefaultBaseUrl
+            : CurrentSchema.BaseUrl;
+        string combined = $"{baseUrl.TrimEnd('/')}/{track.Path.TrimStart('/')}";
+        return new Uri(combined, UriKind.Absolute);
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch { }
+    }
+
+    private CancellationTokenSource ResetLoadCts(CancellationToken externalToken)
+    {
+        CancelLoadCts();
+        var next = CancellationTokenSource.CreateLinkedTokenSource(externalToken);
+        _loadCts = next;
+        return next;
+    }
+
+    private void CancelLoadCts()
+    {
+        var cts = Interlocked.Exchange(ref _loadCts, null);
+        if (cts is null)
+        {
+            return;
+        }
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException) { }
+        cts.Dispose();
+    }
+
+    private async Task RunBackgroundAsync(Func<Task> action)
+    {
+        try
+        {
+            await action();
+        }
+        catch (Exception ex)
+        {
+            _loggerService.WriteError($"音乐后台任务异常：{ex.Message}");
+        }
+    }
+
+    private void RaiseError(string message)
+    {
+        PlaybackError?.Invoke(this, message);
+    }
+
+    private void ScheduleVolumeSave(double volume)
+    {
+        CancellationTokenSource nextCts;
+        lock (_initLock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _pendingVolume = volume;
+            _hasPendingVolumeSave = true;
+
+            var old = _volumeSaveCts;
+            nextCts = new CancellationTokenSource();
+            _volumeSaveCts = nextCts;
+            if (old is not null)
+            {
+                try
+                {
+                    old.Cancel();
+                }
+                catch (ObjectDisposedException) { }
+                old.Dispose();
+            }
+        }
+
+        _ = DebouncedSaveVolumeAsync(volume, nextCts);
+    }
+
+    private async Task DebouncedSaveVolumeAsync(double volume, CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(300, cts.Token).ConfigureAwait(false);
+            if (_disposed)
+            {
+                return;
+            }
+
+            lock (_initLock)
+            {
+                if (!ReferenceEquals(_volumeSaveCts, cts))
+                {
+                    return;
+                }
+                _hasPendingVolumeSave = false;
+            }
+
+            await _musicPlayerSettings.SetVolumeAsync(volume).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            _loggerService.WriteError($"音乐音量设置保存失败：{ex.Message}");
+        }
+        finally
+        {
+            lock (_initLock)
+            {
+                if (ReferenceEquals(_volumeSaveCts, cts))
+                {
+                    _volumeSaveCts = null;
+                }
+            }
+            cts.Dispose();
+        }
+    }
+
+    private void CancelVolumeSaveCts(out bool shouldFlush, out double pendingVolume)
+    {
+        CancellationTokenSource? cts;
+        lock (_initLock)
+        {
+            cts = _volumeSaveCts;
+            _volumeSaveCts = null;
+            shouldFlush = _hasPendingVolumeSave;
+            pendingVolume = _pendingVolume;
+            _hasPendingVolumeSave = false;
+        }
+
+        if (cts is not null)
+        {
+            try
+            {
+                cts.Cancel();
+            }
+            catch (ObjectDisposedException) { }
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _stoppingGraph = true;
+        _captureSpectrumActive = false;
+        _spectrumConsumerCount = 0;
+        _spectrumConsumerActive = false;
+        Interlocked.Increment(ref _playVersion);
+        CancelLoadCts();
+        CancelVolumeSaveCts(out bool shouldFlushVolume, out double pendingVolume);
+
+        if (shouldFlushVolume)
+        {
+            _ = _musicPlayerSettings.SetVolumeAsync(pendingVolume);
+        }
+
+        DisposeCore();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+        _stoppingGraph = true;
+        _captureSpectrumActive = false;
+        _spectrumConsumerCount = 0;
+        _spectrumConsumerActive = false;
+        Interlocked.Increment(ref _playVersion);
+        CancelLoadCts();
+        CancelVolumeSaveCts(out bool shouldFlushVolume, out double pendingVolume);
+
+        if (shouldFlushVolume)
+        {
+            try
+            {
+                await _musicPlayerSettings.SetVolumeAsync(pendingVolume).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _loggerService.WriteError($"释放时保存音乐音量失败：{ex.Message}");
+            }
+        }
+
+        DisposeCore();
+    }
+
+    private void DisposeCore()
+    {
+        AudioGraph? graph;
+        AudioFrameOutputNode? frameNode;
+        AudioDeviceOutputNode? deviceNode;
+        MediaSourceAudioInputNode? inputNode;
+        MediaSource? source;
+        MediaPlayer? smtcPlayer;
+        SystemMediaTransportControls? smtc;
+        HttpClient? client;
+
+        lock (_initLock)
+        {
+            graph = _audioGraph;
+            _audioGraph = null;
+            frameNode = _frameOutputNode;
+            _frameOutputNode = null;
+            deviceNode = _deviceOutputNode;
+            _deviceOutputNode = null;
+            inputNode = _mediaInputNode;
+            _mediaInputNode = null;
+            source = _currentMediaSource;
+            _currentMediaSource = null;
+            smtcPlayer = _smtcPlayer;
+            _smtcPlayer = null;
+            smtc = _smtc;
+            _smtc = null;
+            client = _httpClient;
+            _httpClient = null;
+        }
+
+        if (graph is not null)
+        {
+            graph.QuantumStarted -= OnQuantumStarted;
+            try
+            {
+                graph.Stop();
+            }
+            catch { }
+        }
+
+        // 有界等待正在执行的 FFT quantum 结束（最多 ~50ms），避免 Dispose 并发踩踏。
+        long deadline = Environment.TickCount64 + 50;
+        var spinWait = new SpinWait();
+        while (Interlocked.CompareExchange(ref _isProcessingQuantum, 0, 0) == 1 && Environment.TickCount64 < deadline)
+        {
+            spinWait.SpinOnce();
+        }
+
+        if (inputNode is not null)
+        {
+            inputNode.MediaSourceCompleted -= OnMediaInputCompleted;
+            inputNode.Dispose();
+        }
+
+        source?.Reset();
+        source?.Dispose();
+        frameNode?.Dispose();
+        deviceNode?.Dispose();
+        graph?.Dispose();
+
+        if (smtc is not null)
+        {
+            smtc.ButtonPressed -= OnSmtcButtonPressed;
+            smtc.IsEnabled = false;
+        }
+        smtcPlayer?.Dispose();
+        client?.Dispose();
+
+        _spectrumAnalyzer.Reset();
+        _graphLock.Dispose();
+
+        lock (_playlistLock)
+        {
+            _playlist.Clear();
+            _trackMap.Clear();
+            _albumMap.Clear();
+            _playHistory.Clear();
+            _favoriteTrackIds.Clear();
+            _favoriteTrackOrder.Clear();
+        }
+
+        CurrentTrack = null;
+        CurrentPlayerId = 0;
+        _isPlaying = false;
+        _isLoading = false;
+    }
+}

@@ -1,6 +1,7 @@
 using System.Collections;
 
 using Haiyu.Controls;
+using Haiyu.DynamicIsland.Helpers;
 
 namespace Haiyu.DynamicIsland.Controls;
 
@@ -344,7 +345,7 @@ public partial class DynamicIslandControl : Control
             nameof(MaxIslandWidth),
             typeof(double),
             typeof(DynamicIslandControl),
-            new PropertyMetadata(520.0, OnGeometryPropertyChanged)
+            new PropertyMetadata(900.0, OnGeometryPropertyChanged)
         );
 
     public double MaxIslandHeight
@@ -358,7 +359,7 @@ public partial class DynamicIslandControl : Control
             nameof(MaxIslandHeight),
             typeof(double),
             typeof(DynamicIslandControl),
-            new PropertyMetadata(440.0, OnGeometryPropertyChanged)
+            new PropertyMetadata(560.0, OnGeometryPropertyChanged)
         );
 
     public bool IsLightDismissEnabled
@@ -549,7 +550,7 @@ public partial class DynamicIslandControl : Control
         }
 
         AttachTemplateEvents();
-        SyncAllSlotHosts();
+        SyncActiveSlotHost(State);
         SetupContentClip();
         SetupAuraVisual();
         UpdateIdleDotThemeBrushes();
@@ -689,6 +690,9 @@ public partial class DynamicIslandControl : Control
         _contentClip = null;
         _clipGeometry?.Dispose();
         _clipGeometry = null;
+        ClearSlotHost(_compactHost);
+        ClearSlotHost(_expandedHost);
+        ClearSlotHost(_extendedHost);
     }
 
     private static void OnStateChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -704,7 +708,7 @@ public partial class DynamicIslandControl : Control
     {
         if (d is DynamicIslandControl control)
         {
-            control.SyncAllSlotHosts();
+            control.SyncActiveSlotHost(control.State);
             control._contentPanel?.InvalidateMeasure();
         }
     }
@@ -713,16 +717,61 @@ public partial class DynamicIslandControl : Control
     {
         if (d is DynamicIslandControl control)
         {
-            control.SyncAllSlotHosts();
+            control.SyncActiveSlotHost(control.State);
             control._contentPanel?.InvalidateMeasure();
         }
     }
 
-    private void SyncAllSlotHosts()
+    private static void ClearSlotHost(ContentPresenter? host)
     {
-        SyncSlotHost(_compactHost, CompactContent ?? SelectedItem, CompactTemplate, CompactTemplateSelector);
-        SyncSlotHost(_expandedHost, ExpandedContent ?? SelectedItem, ExpandedTemplate, ExpandedTemplateSelector);
-        SyncSlotHost(_extendedHost, ExtendedContent ?? SelectedItem, ExtendedTemplate, ExtendedTemplateSelector);
+        if (host is null)
+        {
+            return;
+        }
+
+        host.Content = null;
+        host.ContentTemplate = null;
+    }
+
+    private void SyncActiveSlotHost(DynamicIslandState state)
+    {
+        if (state == DynamicIslandState.Hidden)
+        {
+            if (_shadowHost is null || _shadowHost.Visibility == Visibility.Collapsed)
+            {
+                ClearSlotHost(_compactHost);
+                ClearSlotHost(_expandedHost);
+                ClearSlotHost(_extendedHost);
+            }
+            return;
+        }
+
+        if (state == DynamicIslandState.Compact)
+        {
+            SyncSlotHost(_compactHost, CompactContent ?? SelectedItem, CompactTemplate, CompactTemplateSelector);
+        }
+        else if (_compactHost?.Visibility == Visibility.Collapsed)
+        {
+            ClearSlotHost(_compactHost);
+        }
+
+        if (state == DynamicIslandState.Expanded)
+        {
+            SyncSlotHost(_expandedHost, ExpandedContent ?? SelectedItem, ExpandedTemplate, ExpandedTemplateSelector);
+        }
+        else if (_expandedHost?.Visibility == Visibility.Collapsed)
+        {
+            ClearSlotHost(_expandedHost);
+        }
+
+        if (state == DynamicIslandState.Extended)
+        {
+            SyncSlotHost(_extendedHost, ExtendedContent ?? SelectedItem, ExtendedTemplate, ExtendedTemplateSelector);
+        }
+        else if (_extendedHost?.Visibility == Visibility.Collapsed)
+        {
+            ClearSlotHost(_extendedHost);
+        }
     }
 
     private static void SyncSlotHost(
@@ -809,7 +858,7 @@ public partial class DynamicIslandControl : Control
                 }
             }
 
-            control.SyncAllSlotHosts();
+            control.SyncActiveSlotHost(control.State);
             control._contentPanel?.InvalidateMeasure();
         }
     }
@@ -874,7 +923,7 @@ public partial class DynamicIslandControl : Control
 
         SyncPipsPager(immediate: false);
         UpdateInteractiveWidthForState();
-        SyncAllSlotHosts();
+        SyncActiveSlotHost(State);
     }
 
     private static void OnPagerPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -912,11 +961,33 @@ public partial class DynamicIslandControl : Control
 
     private static void OnShowIdleDotChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is DynamicIslandControl control && control.State == DynamicIslandState.Hidden)
+        if (d is DynamicIslandControl control)
         {
+            control.UpdateIdleDotPlacement(control.State);
             control.UpdateIdleDotVisibility(show: control.ShowIdleDot, immediate: false);
-            control.IsHitTestVisible = control.ShowIdleDot;
-            control.EmitInteractiveWidth(control.ShowIdleDot ? 42.0 : 0.0);
+            control.IsHitTestVisible = control.State != DynamicIslandState.Hidden || control.ShowIdleDot;
+            control.UpdateInteractiveWidthForState();
+        }
+    }
+
+    private void UpdateIdleDotPlacement(DynamicIslandState state)
+    {
+        if (_idleDot is null)
+        {
+            return;
+        }
+
+        if (state == DynamicIslandState.Hidden)
+        {
+            Grid.SetColumn(_idleDot, 1);
+            _idleDot.HorizontalAlignment = HorizontalAlignment.Center;
+            _idleDot.Margin = new Thickness(0, 3, 0, 0);
+        }
+        else
+        {
+            Grid.SetColumn(_idleDot, 2);
+            _idleDot.HorizontalAlignment = HorizontalAlignment.Left;
+            _idleDot.Margin = new Thickness(8, 3, 0, 0);
         }
     }
 
@@ -1034,7 +1105,7 @@ public partial class DynamicIslandControl : Control
         {
             _pressedInCompact = false;
         }
-        bool showIdle = state == DynamicIslandState.Hidden && ShowIdleDot;
+        bool showIdle = ShowIdleDot;
         IsHitTestVisible = state != DynamicIslandState.Hidden || showIdle;
 
         if (_lightDismissLayer is not null)
@@ -1044,6 +1115,7 @@ public partial class DynamicIslandControl : Control
             _lightDismissLayer.IsHitTestVisible = showDismiss;
         }
 
+        UpdateIdleDotPlacement(state);
         UpdateIdleDotVisibility(show: showIdle, immediate: immediate);
 
         if (state == DynamicIslandState.Hidden)
@@ -1051,6 +1123,10 @@ public partial class DynamicIslandControl : Control
             UpdatePipsVisibility(show: false, immediate: immediate);
             EmitInteractiveWidth(showIdle ? 42.0 : 0.0);
             _contentPanel.ActiveElement = null;
+            if (SelectedItem is null)
+            {
+                _lastMeasuredSize = Size.Empty;
+            }
 
             if (immediate || previous == DynamicIslandState.Hidden)
             {
@@ -1061,6 +1137,9 @@ public partial class DynamicIslandControl : Control
                 SetPresenterImmediate(_compactHost, false);
                 SetPresenterImmediate(_expandedHost, false);
                 SetPresenterImmediate(_extendedHost, false);
+                ClearSlotHost(_compactHost);
+                ClearSlotHost(_expandedHost);
+                ClearSlotHost(_extendedHost);
                 SetShellOpacityAndScale(0f, 0.86f);
                 return;
             }
@@ -1075,7 +1154,7 @@ public partial class DynamicIslandControl : Control
             return;
         }
 
-        SyncAllSlotHosts();
+        SyncActiveSlotHost(state);
         SyncPipsPager(immediate: immediate);
 
         _isHiding = false;
@@ -1148,11 +1227,18 @@ public partial class DynamicIslandControl : Control
             r = ExtendedCornerRadius;
         }
 
-        w = Math.Clamp(w, 0.0, Math.Max(MinCompactWidth, MaxIslandWidth));
-        h = Math.Clamp(h, 0.0, Math.Max(MinCompactHeight, MaxIslandHeight));
+        double effectiveMaxW = ActualWidth > 160.0
+            ? Math.Min(MaxIslandWidth, ActualWidth - 88.0)
+            : MaxIslandWidth;
+        w = Math.Clamp(w, 0.0, Math.Max(MinCompactWidth, effectiveMaxW));
+        double effectiveMaxH = ActualHeight > 200.0
+            ? Math.Min(MaxIslandHeight, ActualHeight - 72.0)
+            : MaxIslandHeight;
+        h = Math.Clamp(h, 0.0, Math.Max(MinCompactHeight, effectiveMaxH));
         r = Math.Clamp(r, 0.0, Math.Min(w, h) * 0.5);
 
-        EmitInteractiveWidth(ShouldShowPips() ? w + 56.0 : w);
+        bool hasSideChrome = ShouldShowPips() || ShowIdleDot;
+        EmitInteractiveWidth(hasSideChrome ? w + 76.0 : w);
         _spring.SetTarget(w, h, r, immediate);
     }
 
@@ -1166,7 +1252,8 @@ public partial class DynamicIslandControl : Control
 
         if (_spring.TargetWidth > 0.5)
         {
-            EmitInteractiveWidth(ShouldShowPips() ? _spring.TargetWidth + 56.0 : _spring.TargetWidth);
+            bool hasSideChrome = ShouldShowPips() || ShowIdleDot;
+            EmitInteractiveWidth(hasSideChrome ? _spring.TargetWidth + 76.0 : _spring.TargetWidth);
         }
     }
 
@@ -1227,31 +1314,28 @@ public partial class DynamicIslandControl : Control
             _pipsHost.Visibility = Visibility.Visible;
             _pipsHost.IsHitTestVisible = true;
 
-            var fade = compositor.CreateScalarKeyFrameAnimation();
+            using var fade = compositor.CreateScalarKeyFrameAnimation();
             fade.Duration = TimeSpan.FromMilliseconds(220);
             fade.InsertKeyFrame(1f, 1f);
             visual.StartAnimation("Opacity", fade);
 
-            var slide = compositor.CreateVector3KeyFrameAnimation();
+            using var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f));
+            using var slide = compositor.CreateVector3KeyFrameAnimation();
             slide.Duration = TimeSpan.FromMilliseconds(260);
             slide.InsertKeyFrame(0f, new Vector3(10f, 0f, 0f));
-            slide.InsertKeyFrame(
-                1f,
-                Vector3.Zero,
-                compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f))
-            );
+            slide.InsertKeyFrame(1f, Vector3.Zero, ease);
             visual.StartAnimation("Translation", slide);
         }
         else if (_pipsHost.Visibility == Visibility.Visible)
         {
             _pipsHost.IsHitTestVisible = false;
 
-            var fade = compositor.CreateScalarKeyFrameAnimation();
+            using var fade = compositor.CreateScalarKeyFrameAnimation();
             fade.Duration = TimeSpan.FromMilliseconds(140);
             fade.InsertKeyFrame(1f, 0f);
             visual.StartAnimation("Opacity", fade);
 
-            var slide = compositor.CreateVector3KeyFrameAnimation();
+            using var slide = compositor.CreateVector3KeyFrameAnimation();
             slide.Duration = TimeSpan.FromMilliseconds(140);
             slide.InsertKeyFrame(1f, new Vector3(8f, 0f, 0f));
             visual.StartAnimation("Translation", slide);
@@ -1345,14 +1429,11 @@ public partial class DynamicIslandControl : Control
         var compositor = visual.Compositor;
         float offset = direction > 0 ? 3.5f : -3.5f;
 
-        var nudge = compositor.CreateVector3KeyFrameAnimation();
+        using var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f));
+        using var nudge = compositor.CreateVector3KeyFrameAnimation();
         nudge.Duration = TimeSpan.FromMilliseconds(220);
         nudge.InsertKeyFrame(0.0f, new Vector3(0f, offset, 0f));
-        nudge.InsertKeyFrame(
-            1.0f,
-            Vector3.Zero,
-            compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f))
-        );
+        nudge.InsertKeyFrame(1.0f, Vector3.Zero, ease);
         visual.StartAnimation("Translation", nudge);
     }
 
@@ -1395,19 +1476,16 @@ public partial class DynamicIslandControl : Control
             _isIdlePressed = false;
             UpdateIdleDotThemeBrushes();
 
-            var fade = compositor.CreateScalarKeyFrameAnimation();
+            using var fade = compositor.CreateScalarKeyFrameAnimation();
             fade.Duration = TimeSpan.FromMilliseconds(240);
             fade.InsertKeyFrame(1f, 1f);
             visual.StartAnimation("Opacity", fade);
 
-            var scale = compositor.CreateVector3KeyFrameAnimation();
+            using var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f));
+            using var scale = compositor.CreateVector3KeyFrameAnimation();
             scale.Duration = TimeSpan.FromMilliseconds(300);
             scale.InsertKeyFrame(0f, new Vector3(0.55f, 0.55f, 1f));
-            scale.InsertKeyFrame(
-                1f,
-                Vector3.One,
-                compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f))
-            );
+            scale.InsertKeyFrame(1f, Vector3.One, ease);
             visual.StartAnimation("Scale", scale);
 
             StartIdleBreathing();
@@ -1421,12 +1499,12 @@ public partial class DynamicIslandControl : Control
 
             if (_idleDot.Visibility == Visibility.Visible)
             {
-                var fade = compositor.CreateScalarKeyFrameAnimation();
+                using var fade = compositor.CreateScalarKeyFrameAnimation();
                 fade.Duration = TimeSpan.FromMilliseconds(160);
                 fade.InsertKeyFrame(1f, 0f);
                 visual.StartAnimation("Opacity", fade);
 
-                var scale = compositor.CreateVector3KeyFrameAnimation();
+                using var scale = compositor.CreateVector3KeyFrameAnimation();
                 scale.Duration = TimeSpan.FromMilliseconds(160);
                 scale.InsertKeyFrame(1f, new Vector3(0.5f, 0.5f, 1f));
                 visual.StartAnimation("Scale", scale);
@@ -1436,7 +1514,7 @@ public partial class DynamicIslandControl : Control
                     async () =>
                     {
                         await Task.Delay(180);
-                        if (_idleVisibilityVersion == version && !(State == DynamicIslandState.Hidden && ShowIdleDot) && _idleDot is not null)
+                        if (_idleVisibilityVersion == version && !ShowIdleDot && _idleDot is not null)
                         {
                             _idleDot.Visibility = Visibility.Collapsed;
                         }
@@ -1453,30 +1531,23 @@ public partial class DynamicIslandControl : Control
 
         if (_idleHalo is not null)
         {
-            _idleHalo.Fill = new SolidColorBrush(
+            _idleHalo.Fill = DynamicIslandBrushCache.Get(
                 Color.FromArgb((byte)(isLight ? 0x45 : 0x66), accent.R, accent.G, accent.B)
             );
         }
 
         if (_idleRipple is not null)
         {
-            _idleRipple.Stroke = new SolidColorBrush(
+            _idleRipple.Stroke = DynamicIslandBrushCache.Get(
                 Color.FromArgb((byte)(isLight ? 0x88 : 0xB8), accent.R, accent.G, accent.B)
             );
         }
 
         if (_idleInnerDot is not null && !_isIdleHovered)
         {
-            if (Application.Current?.Resources.TryGetValue("DynamicIslandIdleInnerFillBrush", out var brushObj) == true && brushObj is Brush b)
-            {
-                _idleInnerDot.Fill = b;
-            }
-            else
-            {
-                _idleInnerDot.Fill = new SolidColorBrush(
-                    isLight ? Color.FromArgb(0xE6, 0x0F, 0x17, 0x2A) : Color.FromArgb(0xF0, 0xF8, 0xFA, 0xFC)
-                );
-            }
+            _idleInnerDot.Fill = DynamicIslandBrushCache.Get(
+                isLight ? Color.FromArgb(0xE6, 0x0F, 0x17, 0x2A) : Color.FromArgb(0xF0, 0xF8, 0xFA, 0xFC)
+            );
         }
     }
 
@@ -1491,8 +1562,8 @@ public partial class DynamicIslandControl : Control
         innerVisual.CenterPoint = new Vector3(4f, 4f, 0f);
         var ic = innerVisual.Compositor;
 
-        var innerEase = ic.CreateCubicBezierEasingFunction(new Vector2(0.45f, 0f), new Vector2(0.55f, 1f));
-        var innerScale = ic.CreateVector3KeyFrameAnimation();
+        using var innerEase = ic.CreateCubicBezierEasingFunction(new Vector2(0.45f, 0f), new Vector2(0.55f, 1f));
+        using var innerScale = ic.CreateVector3KeyFrameAnimation();
         innerScale.Duration = TimeSpan.FromMilliseconds(2600);
         innerScale.IterationBehavior = AnimationIterationBehavior.Forever;
         innerScale.InsertKeyFrame(0.0f, new Vector3(0.90f, 0.90f, 1f), innerEase);
@@ -1500,7 +1571,7 @@ public partial class DynamicIslandControl : Control
         innerScale.InsertKeyFrame(1.0f, new Vector3(0.90f, 0.90f, 1f), innerEase);
         innerVisual.StartAnimation("Scale", innerScale);
 
-        var innerOpacity = ic.CreateScalarKeyFrameAnimation();
+        using var innerOpacity = ic.CreateScalarKeyFrameAnimation();
         innerOpacity.Duration = TimeSpan.FromMilliseconds(2600);
         innerOpacity.IterationBehavior = AnimationIterationBehavior.Forever;
         innerOpacity.InsertKeyFrame(0.0f, 0.78f, innerEase);
@@ -1512,7 +1583,7 @@ public partial class DynamicIslandControl : Control
         outerVisual.CenterPoint = new Vector3(10f, 10f, 0f);
         var oc = outerVisual.Compositor;
 
-        var outerScale = oc.CreateVector3KeyFrameAnimation();
+        using var outerScale = oc.CreateVector3KeyFrameAnimation();
         outerScale.Duration = TimeSpan.FromMilliseconds(2600);
         outerScale.IterationBehavior = AnimationIterationBehavior.Forever;
         outerScale.InsertKeyFrame(0.0f, new Vector3(0.98f, 0.98f, 1f), innerEase);
@@ -1557,7 +1628,7 @@ public partial class DynamicIslandControl : Control
         {
             var v = ElementCompositionPreview.GetElementVisual(_idleOuterRing);
             v.CenterPoint = new Vector3(10f, 10f, 0f);
-            var spring = v.Compositor.CreateSpringVector3Animation();
+            using var spring = v.Compositor.CreateSpringVector3Animation();
             spring.DampingRatio = 0.58f;
             spring.Period = TimeSpan.FromMilliseconds(60);
             spring.FinalValue = new Vector3(1.28f, 1.28f, 1f);
@@ -1567,11 +1638,11 @@ public partial class DynamicIslandControl : Control
         if (_idleInnerDot is not null)
         {
             var accent = ResolveAccentColor();
-            _idleInnerDot.Fill = new SolidColorBrush(accent);
+            _idleInnerDot.Fill = DynamicIslandBrushCache.Get(accent);
             var v = ElementCompositionPreview.GetElementVisual(_idleInnerDot);
             v.CenterPoint = new Vector3(4f, 4f, 0f);
             v.Opacity = 1f;
-            var spring = v.Compositor.CreateSpringVector3Animation();
+            using var spring = v.Compositor.CreateSpringVector3Animation();
             spring.DampingRatio = 0.55f;
             spring.Period = TimeSpan.FromMilliseconds(55);
             spring.FinalValue = new Vector3(1.18f, 1.18f, 1f);
@@ -1581,7 +1652,7 @@ public partial class DynamicIslandControl : Control
         if (_idleHalo is not null)
         {
             var v = ElementCompositionPreview.GetElementVisual(_idleHalo);
-            var fade = v.Compositor.CreateScalarKeyFrameAnimation();
+            using var fade = v.Compositor.CreateScalarKeyFrameAnimation();
             fade.Duration = TimeSpan.FromMilliseconds(180);
             fade.InsertKeyFrame(1f, 0.55f);
             v.StartAnimation("Opacity", fade);
@@ -1593,17 +1664,14 @@ public partial class DynamicIslandControl : Control
             v.CenterPoint = new Vector3(10f, 10f, 0f);
             var c = v.Compositor;
 
-            var scale = c.CreateVector3KeyFrameAnimation();
+            using var ease = c.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f));
+            using var scale = c.CreateVector3KeyFrameAnimation();
             scale.Duration = TimeSpan.FromMilliseconds(520);
             scale.InsertKeyFrame(0f, new Vector3(0.85f, 0.85f, 1f));
-            scale.InsertKeyFrame(
-                1f,
-                new Vector3(1.75f, 1.75f, 1f),
-                c.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f))
-            );
+            scale.InsertKeyFrame(1f, new Vector3(1.75f, 1.75f, 1f), ease);
             v.StartAnimation("Scale", scale);
 
-            var op = c.CreateScalarKeyFrameAnimation();
+            using var op = c.CreateScalarKeyFrameAnimation();
             op.Duration = TimeSpan.FromMilliseconds(520);
             op.InsertKeyFrame(0f, 0.65f);
             op.InsertKeyFrame(1f, 0f);
@@ -1668,7 +1736,7 @@ public partial class DynamicIslandControl : Control
         {
             var v = ElementCompositionPreview.GetElementVisual(_idleOuterRing);
             v.Properties.InsertVector3("Translation", Vector3.Zero);
-            var spring = v.Compositor.CreateSpringVector3Animation();
+            using var spring = v.Compositor.CreateSpringVector3Animation();
             spring.DampingRatio = 0.72f;
             spring.Period = TimeSpan.FromMilliseconds(70);
             spring.FinalValue = Vector3.One;
@@ -1679,7 +1747,7 @@ public partial class DynamicIslandControl : Control
         {
             var v = ElementCompositionPreview.GetElementVisual(_idleInnerDot);
             v.Properties.InsertVector3("Translation", Vector3.Zero);
-            var spring = v.Compositor.CreateSpringVector3Animation();
+            using var spring = v.Compositor.CreateSpringVector3Animation();
             spring.DampingRatio = 0.72f;
             spring.Period = TimeSpan.FromMilliseconds(70);
             spring.FinalValue = Vector3.One;
@@ -1689,7 +1757,7 @@ public partial class DynamicIslandControl : Control
         if (_idleHalo is not null)
         {
             var v = ElementCompositionPreview.GetElementVisual(_idleHalo);
-            var fade = v.Compositor.CreateScalarKeyFrameAnimation();
+            using var fade = v.Compositor.CreateScalarKeyFrameAnimation();
             fade.Duration = TimeSpan.FromMilliseconds(220);
             fade.InsertKeyFrame(1f, 0f);
             v.StartAnimation("Opacity", fade);
@@ -1718,7 +1786,7 @@ public partial class DynamicIslandControl : Control
         {
             var v = ElementCompositionPreview.GetElementVisual(_idleOuterRing);
             v.CenterPoint = new Vector3(10f, 10f, 0f);
-            var anim = v.Compositor.CreateVector3KeyFrameAnimation();
+            using var anim = v.Compositor.CreateVector3KeyFrameAnimation();
             anim.Duration = TimeSpan.FromMilliseconds(durationMs);
             anim.InsertKeyFrame(1f, new Vector3(outerScale, outerScale, 1f));
             v.StartAnimation("Scale", anim);
@@ -1728,7 +1796,7 @@ public partial class DynamicIslandControl : Control
         {
             var v = ElementCompositionPreview.GetElementVisual(_idleInnerDot);
             v.CenterPoint = new Vector3(4f, 4f, 0f);
-            var anim = v.Compositor.CreateVector3KeyFrameAnimation();
+            using var anim = v.Compositor.CreateVector3KeyFrameAnimation();
             anim.Duration = TimeSpan.FromMilliseconds(durationMs);
             anim.InsertKeyFrame(1f, new Vector3(innerScale, innerScale, 1f));
             v.StartAnimation("Scale", anim);
@@ -1870,7 +1938,7 @@ public partial class DynamicIslandControl : Control
             return;
         }
 
-        var anim = _auraVisual.Compositor.CreateScalarKeyFrameAnimation();
+        using var anim = _auraVisual.Compositor.CreateScalarKeyFrameAnimation();
         anim.Duration = TimeSpan.FromMilliseconds(180);
         anim.InsertKeyFrame(1f, hovered ? 0.30f : 0.16f);
         _auraVisual.StartAnimation("Opacity", anim);
@@ -1915,6 +1983,10 @@ public partial class DynamicIslandControl : Control
             if (immediate)
             {
                 SetPresenterImmediate(host, isTarget);
+                if (!isTarget)
+                {
+                    ClearSlotHost(host);
+                }
                 continue;
             }
 
@@ -1931,39 +2003,32 @@ public partial class DynamicIslandControl : Control
                     0f
                 );
 
-                var fadeIn = compositor.CreateScalarKeyFrameAnimation();
+                using var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f));
+                using var fadeIn = compositor.CreateScalarKeyFrameAnimation();
                 fadeIn.Duration = TimeSpan.FromMilliseconds(220);
                 fadeIn.DelayTime = TimeSpan.FromMilliseconds(55);
                 fadeIn.InsertKeyFrame(0f, 0f);
-                fadeIn.InsertKeyFrame(
-                    1f,
-                    1f,
-                    compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f))
-                );
+                fadeIn.InsertKeyFrame(1f, 1f, ease);
                 visual.Opacity = 0f;
                 visual.StartAnimation("Opacity", fadeIn);
 
-                var scaleIn = compositor.CreateVector3KeyFrameAnimation();
+                using var scaleIn = compositor.CreateVector3KeyFrameAnimation();
                 scaleIn.Duration = TimeSpan.FromMilliseconds(260);
                 scaleIn.DelayTime = TimeSpan.FromMilliseconds(40);
                 scaleIn.InsertKeyFrame(0f, new Vector3(0.95f, 0.95f, 1f));
-                scaleIn.InsertKeyFrame(
-                    1f,
-                    Vector3.One,
-                    compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f))
-                );
+                scaleIn.InsertKeyFrame(1f, Vector3.One, ease);
                 visual.StartAnimation("Scale", scaleIn);
             }
             else if (host.Visibility == Visibility.Visible)
             {
                 host.IsHitTestVisible = false;
 
-                var fadeOut = compositor.CreateScalarKeyFrameAnimation();
+                using var fadeOut = compositor.CreateScalarKeyFrameAnimation();
                 fadeOut.Duration = TimeSpan.FromMilliseconds(120);
                 fadeOut.InsertKeyFrame(1f, 0f);
                 visual.StartAnimation("Opacity", fadeOut);
 
-                var scaleOut = compositor.CreateVector3KeyFrameAnimation();
+                using var scaleOut = compositor.CreateVector3KeyFrameAnimation();
                 scaleOut.Duration = TimeSpan.FromMilliseconds(120);
                 scaleOut.InsertKeyFrame(1f, new Vector3(0.96f, 0.96f, 1f));
                 visual.StartAnimation("Scale", scaleOut);
@@ -1977,6 +2042,7 @@ public partial class DynamicIslandControl : Control
                         if (_slotTransitionVersion == version && !ReferenceEquals(capturedHost, incoming))
                         {
                             capturedHost.Visibility = Visibility.Collapsed;
+                            ClearSlotHost(capturedHost);
                         }
                     }
                 );
@@ -1984,6 +2050,7 @@ public partial class DynamicIslandControl : Control
             else
             {
                 SetPresenterImmediate(host, false);
+                ClearSlotHost(host);
             }
         }
     }
@@ -2014,20 +2081,17 @@ public partial class DynamicIslandControl : Control
         var visual = ElementCompositionPreview.GetElementVisual(_shell);
         var compositor = visual.Compositor;
 
-        var fade = compositor.CreateScalarKeyFrameAnimation();
+        using var fade = compositor.CreateScalarKeyFrameAnimation();
         fade.Duration = TimeSpan.FromMilliseconds(200);
         fade.InsertKeyFrame(0f, 0f);
         fade.InsertKeyFrame(1f, 1f);
         visual.StartAnimation("Opacity", fade);
 
-        var scale = compositor.CreateVector3KeyFrameAnimation();
+        using var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f));
+        using var scale = compositor.CreateVector3KeyFrameAnimation();
         scale.Duration = TimeSpan.FromMilliseconds(280);
         scale.InsertKeyFrame(0f, new Vector3(0.86f, 0.86f, 1f));
-        scale.InsertKeyFrame(
-            1f,
-            Vector3.One,
-            compositor.CreateCubicBezierEasingFunction(new Vector2(0.16f, 1f), new Vector2(0.3f, 1f))
-        );
+        scale.InsertKeyFrame(1f, Vector3.One, ease);
         visual.StartAnimation("Scale", scale);
 
         _ = version;
@@ -2047,12 +2111,12 @@ public partial class DynamicIslandControl : Control
         var visual = ElementCompositionPreview.GetElementVisual(_shell);
         var compositor = visual.Compositor;
 
-        var fade = compositor.CreateScalarKeyFrameAnimation();
+        using var fade = compositor.CreateScalarKeyFrameAnimation();
         fade.Duration = TimeSpan.FromMilliseconds(180);
         fade.InsertKeyFrame(1f, 0f);
         visual.StartAnimation("Opacity", fade);
 
-        var scale = compositor.CreateVector3KeyFrameAnimation();
+        using var scale = compositor.CreateVector3KeyFrameAnimation();
         scale.Duration = TimeSpan.FromMilliseconds(180);
         scale.InsertKeyFrame(1f, new Vector3(0.84f, 0.84f, 1f));
         visual.StartAnimation("Scale", scale);
@@ -2073,6 +2137,9 @@ public partial class DynamicIslandControl : Control
                     SetPresenterImmediate(_compactHost, false);
                     SetPresenterImmediate(_expandedHost, false);
                     SetPresenterImmediate(_extendedHost, false);
+                    ClearSlotHost(_compactHost);
+                    ClearSlotHost(_expandedHost);
+                    ClearSlotHost(_extendedHost);
                 }
             }
         );
@@ -2086,7 +2153,7 @@ public partial class DynamicIslandControl : Control
         }
 
         var visual = ElementCompositionPreview.GetElementVisual(_shell);
-        var anim = visual.Compositor.CreateVector3KeyFrameAnimation();
+        using var anim = visual.Compositor.CreateVector3KeyFrameAnimation();
         anim.Duration = TimeSpan.FromMilliseconds(durationMs);
         anim.InsertKeyFrame(1f, new Vector3(targetScale, targetScale, 1f));
         visual.StartAnimation("Scale", anim);

@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:music="using:Haiyu.DynamicIsland.Views.Music"
     xmlns:selector="using:Haiyu.DynamicIsland.Selectors"
+    xmlns:server="using:Haiyu.DynamicIsland.Views.ServerSelect"
     xmlns:status="using:Haiyu.DynamicIsland.Views.Status"
     xmlns:vm="using:Haiyu.DynamicIsland.ViewModels">
 
@@ -15,9 +16,13 @@
     <DataTemplate x:Key="StatusCompactTemplate" x:DataType="vm:StatusIslandItemViewModel">
         <status:StatusCompactView ViewModel="{x:Bind}" />
     </DataTemplate>
+    <DataTemplate x:Key="ServerSelectCompactTemplate" x:DataType="vm:ServerSelectIslandItemViewModel">
+        <server:ServerSelectCompactView ViewModel="{x:Bind}" />
+    </DataTemplate>
     <selector:DynamicIslandSlotTemplateSelector
         x:Key="DynamicIslandCompactSelector"
         MusicTemplate="{StaticResource MusicCompactTemplate}"
+        ServerSelectTemplate="{StaticResource ServerSelectCompactTemplate}"
         StatusTemplate="{StaticResource StatusCompactTemplate}" />
 
     <!--  展开态槽位模板选择器  -->
@@ -27,9 +32,13 @@
     <DataTemplate x:Key="StatusExpandedTemplate" x:DataType="vm:StatusIslandItemViewModel">
         <status:StatusExpandedView ViewModel="{x:Bind}" />
     </DataTemplate>
+    <DataTemplate x:Key="ServerSelectExpandedTemplate" x:DataType="vm:ServerSelectIslandItemViewModel">
+        <server:ServerSelectExpandedView ViewModel="{x:Bind}" />
+    </DataTemplate>
     <selector:DynamicIslandSlotTemplateSelector
         x:Key="DynamicIslandExpandedSelector"
         MusicTemplate="{StaticResource MusicExpandedTemplate}"
+        ServerSelectTemplate="{StaticResource ServerSelectExpandedTemplate}"
         StatusTemplate="{StaticResource StatusExpandedTemplate}" />
 
     <!--  拓展态槽位模板选择器  -->

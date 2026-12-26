@@ -1,3 +1,4 @@
+using Haiyu.DynamicIsland.Helpers;
 using Haiyu.DynamicIsland.ViewModels;
 
 namespace Haiyu.DynamicIsland.Views.Music;
@@ -28,6 +29,11 @@ public sealed partial class MusicCompactView : UserControl
                 ViewModel = vm;
             }
         };
+        Unloaded += (_, _) =>
+        {
+            Bindings.StopTracking();
+            ViewModel = null;
+        };
     }
 
     private static void OnViewModelChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -38,9 +44,6 @@ public sealed partial class MusicCompactView : UserControl
         }
     }
 
-    public SolidColorBrush CreateAccentBrush(Color? color)
-    {
-        var c = color ?? Color.FromArgb(0xFF, 0x8B, 0x5C, 0xF6);
-        return new SolidColorBrush(c);
-    }
+    public SolidColorBrush CreateAccentBrush(Color? color) =>
+        DynamicIslandBrushCache.Get(color ?? Color.FromArgb(0xFF, 0x8B, 0x5C, 0xF6));
 }

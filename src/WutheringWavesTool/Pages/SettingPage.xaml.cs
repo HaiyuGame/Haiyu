@@ -1,6 +1,5 @@
 using Haiyu.Common.Contracts;
 using Haiyu.Pages.Settings;
-using Haiyu.Plugin.Services;
 
 namespace Haiyu.Pages;
 

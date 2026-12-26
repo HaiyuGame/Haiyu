@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using Haiyu.Plugin.Services;
 using Microsoft.Windows.AppLifecycle;
 using Waves.Core.Services;
 using Windows.ApplicationModel.Activation;

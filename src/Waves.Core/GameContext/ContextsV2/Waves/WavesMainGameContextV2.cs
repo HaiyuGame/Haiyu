@@ -21,6 +21,5 @@ public class WavesMainGameContextV2 : KuroGameContextBaseV2
 
     public override bool SupportsPackageType =>
         IsBunle
-        && GameType == GameType.Waves
-        && GrayOpenService.GetOpen((uint)GrayConfigId.SupportsPackageType, false);
+        && GameType == GameType.Waves;
 }

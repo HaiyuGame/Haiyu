@@ -1,28 +1,45 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices.WindowsRuntime;
-using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Data;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Navigation;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
+using Haiyu.DynamicIsland.ViewModels;
 
-// To learn more about WinUI, the WinUI project structure,
-// and more about our project templates, see: http://aka.ms/winui-project-info.
+namespace Haiyu.DynamicIsland.Views.ServerSelect;
 
-namespace Haiyu.DynamicIsland.Views.ServerSelect
+public sealed partial class ServerSelectCompactView : UserControl
 {
-    public sealed partial class ServerSelectCompactView : UserControl
+    public ServerSelectIslandItemViewModel? ViewModel
     {
-        public ServerSelectCompactView()
+        get => (ServerSelectIslandItemViewModel?)GetValue(ViewModelProperty);
+        set => SetValue(ViewModelProperty, value);
+    }
+
+    public static readonly DependencyProperty ViewModelProperty =
+        DependencyProperty.Register(
+            nameof(ViewModel),
+            typeof(ServerSelectIslandItemViewModel),
+            typeof(ServerSelectCompactView),
+            new PropertyMetadata(null, OnViewModelChanged)
+        );
+
+    public ServerSelectCompactView()
+    {
+        InitializeComponent();
+        DataContextChanged += (_, args) =>
         {
-            InitializeComponent();
+            if (args.NewValue is ServerSelectIslandItemViewModel vm && !ReferenceEquals(ViewModel, vm))
+            {
+                ViewModel = vm;
+            }
+        };
+        Unloaded += (_, _) =>
+        {
+            Bindings.StopTracking();
+            ViewModel = null;
+        };
+    }
+
+    private static void OnViewModelChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is ServerSelectCompactView view)
+        {
+            view.Bindings.Update();
         }
     }
 }

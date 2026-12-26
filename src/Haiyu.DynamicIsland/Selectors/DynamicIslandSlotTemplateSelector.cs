@@ -13,6 +13,8 @@ public partial class DynamicIslandSlotTemplateSelector : DataTemplateSelector
 
     public DataTemplate? StatusTemplate { get; set; }
 
+    public DataTemplate? ServerSelectTemplate { get; set; }
+
     public DataTemplate? FallbackTemplate { get; set; }
 
     /// <summary>
@@ -46,6 +48,7 @@ public partial class DynamicIslandSlotTemplateSelector : DataTemplateSelector
         {
             "music" => MusicTemplate ?? FallbackTemplate,
             "status" => StatusTemplate ?? FallbackTemplate,
+            "server-select" => ServerSelectTemplate ?? FallbackTemplate,
             _ => FallbackTemplate,
         };
     }

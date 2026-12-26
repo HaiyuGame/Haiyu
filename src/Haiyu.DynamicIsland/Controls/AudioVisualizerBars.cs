@@ -1,3 +1,5 @@
+using Haiyu.DynamicIsland.Helpers;
+
 namespace Haiyu.DynamicIsland.Controls;
 
 /// <summary>
@@ -206,7 +208,7 @@ public partial class AudioVisualizerBars : Control
             return Foreground;
         }
 
-        return new SolidColorBrush(Colors.White);
+        return DynamicIslandBrushCache.Get(Colors.White);
     }
 
     private double GetResolvedBarHeight()
@@ -247,7 +249,7 @@ public partial class AudioVisualizerBars : Control
 
             if (!IsActive)
             {
-                var restAnim = compositor.CreateVector3KeyFrameAnimation();
+                using var restAnim = compositor.CreateVector3KeyFrameAnimation();
                 restAnim.Duration = TimeSpan.FromMilliseconds(220);
                 restAnim.InsertKeyFrame(1f, new Vector3(1f, 0.28f, 1f));
                 visual.StartAnimation("Scale", restAnim);
@@ -255,11 +257,11 @@ public partial class AudioVisualizerBars : Control
             }
 
             float[] profile = profiles[i % profiles.Length];
-            var anim = compositor.CreateVector3KeyFrameAnimation();
+            using var anim = compositor.CreateVector3KeyFrameAnimation();
             anim.Duration = TimeSpan.FromMilliseconds(durationsMs[i % durationsMs.Length] + (i * 37 % 140));
             anim.IterationBehavior = AnimationIterationBehavior.Forever;
 
-            var easing = compositor.CreateCubicBezierEasingFunction(
+            using var easing = compositor.CreateCubicBezierEasingFunction(
                 new Vector2(0.45f, 0.0f),
                 new Vector2(0.55f, 1.0f)
             );

@@ -3,7 +3,7 @@
     x:Class="Haiyu.Pages.Dialogs.SelectGameFolderDialogV2"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:helper="using:Haiyu.Plugin.Services"
+    xmlns:helper="using:Haiyu.Controls"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:md="using:Waves.Core.Models"
     xmlns:ui="using:Haiyu.Controls"
@@ -165,8 +165,7 @@
                         AutomationProperties.AutomationId="SelectGameFolderDialogV2_PackageType"
                         Header="{x:Bind helper:LanguageService.GetString('ResourceQuantity')}"
                         PlaceholderText="{x:Bind helper:LanguageService.GetString('ResourceQuantitySelect')}"
-                        SelectedIndex="{x:Bind ViewModel.SelectedPackageIndex, Mode=TwoWay}"
-                        Visibility="{x:Bind ViewModel.SupportsPackageTypeId, Mode=OneWay, Converter={StaticResource GrayUIToVisiblityConverter}}">
+                        SelectedIndex="{x:Bind ViewModel.SelectedPackageIndex, Mode=TwoWay}">
                         <ComboBoxItem Content="{x:Bind helper:LanguageService.GetString('ResourceFull')}" />
                         <ComboBoxItem Content="{x:Bind helper:LanguageService.GetString('ResourceStreamlined')}" />
                     </ComboBox>

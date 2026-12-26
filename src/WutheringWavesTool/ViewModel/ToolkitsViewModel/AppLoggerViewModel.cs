@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using Haiyu.DynamicIsland.Views.ServerSelect.Services;
 using Serilog;
 using Waves.Core.Services;
 
@@ -46,7 +47,7 @@ public sealed partial class AppLoggerViewModel : ViewModelBase
     {
         ServiceProvider = serviceProvider;
         #region 鸣潮日志
-        Display = ServerDisplay.GetPunishV2Games.Concat(ServerDisplay.GetWavesV2Games).ToObservableCollection();
+        Display = ServerSelectService.GetPunishV2Games.Concat(ServerSelectService.GetWavesV2Games).ToObservableCollection();
         #endregion
     }
 

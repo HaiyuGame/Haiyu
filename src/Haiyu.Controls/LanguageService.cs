@@ -1,7 +1,7 @@
 using LanguageEditer.Model;
 using Waves.Settings;
 
-namespace Haiyu.Plugin.Services;
+namespace Haiyu.Controls;
 
 public static class LanguageService
 {

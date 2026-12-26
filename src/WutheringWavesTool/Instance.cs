@@ -4,13 +4,14 @@ using Haiyu.Common.Contracts;
 using Haiyu.DynamicIsland.Contracts;
 using Haiyu.DynamicIsland.Services;
 using Haiyu.DynamicIsland.ViewModels;
+using Haiyu.DynamicIsland.Views.Music.Services;
+using Haiyu.DynamicIsland.Views.ServerSelect.Services;
 using Haiyu.Pages.Communitys;
 using Haiyu.Pages.Dialogs.WavesRecords;
 using Haiyu.Pages.Toolkits;
 using Haiyu.Pages.WavesRecord;
 using Haiyu.Plugin.Common;
 using Haiyu.Plugin.Contracts;
-using Haiyu.Plugin.Services;
 using Haiyu.ServiceHost;
 using Haiyu.ServiceHost.Contracts;
 using Haiyu.ServiceHost.Services;
@@ -136,12 +137,30 @@ public static class InstanceBuilderExtensions
                     .AddSingleton<IRuntimeStatusService, RuntimeStatusService>()
                     .AddDynamicIsland(island =>
                     {
-                        island.AddCapsule<MusicIslandItemViewModel>();
-                        island.AddCapsule<StatusIslandItemViewModel>();
+                        island.AddLazyCapsule<MusicIslandItemViewModel, IMusicPlayerService, MusicPlayerService>(
+                            id: "music",
+                            kind: "music",
+                            priority: 10,
+                            isPreloaded: false
+                        );
+                        island.AddLazyCapsule<StatusIslandItemViewModel>(
+                            id: "status-demo",
+                            kind: "status",
+                            priority: 20,
+                            isPreloaded: false
+                        );
+                        island.AddLazyCapsule<ServerSelectIslandItemViewModel, IServerSelectService, ServerSelectService>(
+                            id: ServerSelectCapsuleCoordinator.CapsuleId,
+                            kind: "server-select",
+                            priority: 30,
+                            isPreloaded: false
+                        );
+                        island.AddCoordinator<ServerSelectCapsuleCoordinator>();
                     })
                     .AddTransient<RuntimeStatusViewModel>()
                     .AddSingleton<AppSettings>()
                     .AddSingleton<RpcSettings>()
+                    .AddSingleton<MusicPlayerSettings>()
                     .AddTransient<IAppActivation, AppActivation>()
                     #region XBox
                     .AddSingleton<XBoxConfig>()

@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using Haiyu.Plugin.Services;
 using Waves.Api.Models.CloudGame;
 
 namespace Haiyu.ViewModel.GameViewModels;

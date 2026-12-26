@@ -1,4 +1,3 @@
-using Haiyu.Plugin.Services;
 using Waves.Api.Models.KuroClient;
 using Waves.Api.Models.KuroClient.Options;
 using Waves.Core.Contracts.Tasks;

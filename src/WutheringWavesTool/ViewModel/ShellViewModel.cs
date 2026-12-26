@@ -11,7 +11,6 @@ using Waves.Core.Models.Enums;
 using Waves.Core.Services;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Security.Credentials.UI;
-using Haiyu.Plugin.Services;
 
 namespace Haiyu.ViewModel;
 

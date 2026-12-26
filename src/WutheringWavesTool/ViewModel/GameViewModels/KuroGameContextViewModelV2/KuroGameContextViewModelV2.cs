@@ -2,8 +2,9 @@ using Cacheing.Contracts;
 using Haiyu.Controls.Models;
 using Haiyu.Models.Dialogs;
 using Haiyu.Models.Enums;
-using Haiyu.Plugin.Services;
+using Haiyu.DynamicIsland.Views.ServerSelect.Services;
 using Waves.Core.Models.Enums;
+using Waves.Core.Models.Messanger;
 using Waves.Core.Models.Options;
 using Waves.Core.Services;
 using Waves.Core.Services.GameResourceProvider;
@@ -62,6 +63,68 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
     private void RegisterMessager()
     {
         this.Messenger.Register<RefreshGamePageMessager>(this, RefreshGamePageMethod);
+        this.Messenger.Register<SwitchGameServerRequestMessage>(this, OnSwitchGameServerRequested);
+        this.Messenger.Register<RequestGameServerStateMessage>(this, OnRequestGameServerState);
+    }
+
+    private async void OnSwitchGameServerRequested(
+        object recipient,
+        SwitchGameServerRequestMessage message
+    )
+    {
+        if (!IsAlive || message.GameType != this.GameType || message.Server is null)
+            return;
+
+        await WindowManager.Shell.TryInvokeAsync(() =>
+        {
+            if (!IsAlive || message.GameType != this.GameType)
+                return Task.CompletedTask;
+
+            var target = this.Servers?.FirstOrDefault(x =>
+                string.Equals(x.Key, message.Server.Key, StringComparison.Ordinal)
+            ) ?? message.Server;
+
+            if (!string.Equals(this.SelectServer?.Key, target.Key, StringComparison.Ordinal))
+            {
+                this.SelectServer = target;
+            }
+            return Task.CompletedTask;
+        });
+    }
+
+    private void OnRequestGameServerState(
+        object recipient,
+        RequestGameServerStateMessage message
+    )
+    {
+        if (!IsAlive || this.Servers is not { Count: > 0 } || this.SelectServer is null)
+            return;
+
+        message.Reply(
+            new GamePageServerContextChangedMessage(
+                IsActive: true,
+                GameType: this.GameType,
+                Servers: this.Servers,
+                CurrentServer: this.SelectServer
+            )
+        );
+    }
+
+    private void PublishServerContextChanged(bool isActive)
+    {
+        WeakReferenceMessenger.Default.Send(
+            isActive
+                ? new GamePageServerContextChangedMessage(
+                    IsActive: true,
+                    GameType: this.GameType,
+                    Servers: this.Servers,
+                    CurrentServer: this.SelectServer
+                )
+                : new GamePageServerContextChangedMessage(
+                    IsActive: false,
+                    GameType: this.GameType
+                )
+        );
     }
 
     private void RefreshGamePageMethod(object recipient, RefreshGamePageMessager message)
@@ -77,8 +140,8 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
         {
             this.Servers =
                 this.GameType == GameType.Waves
-                    ? ServerDisplay.GetWavesV2Games
-                    : ServerDisplay.GetPunishV2Games;
+                    ? ServerSelectService.GetWavesV2Games
+                    : ServerSelectService.GetPunishV2Games;
 
             var openService =
                 this.GameType == GameType.Waves
@@ -87,6 +150,7 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
 
             var selectServer = Servers.Where(x => x.Key == openService).FirstOrDefault();
             this.SelectServer = selectServer == null ? Servers[0] : selectServer;
+            PublishServerContextChanged(isActive: true);
         });
 
     [ObservableProperty]
@@ -202,6 +266,7 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
     {
         if (value is null)
             return;
+        PublishServerContextChanged(isActive: true);
         await SelectGameContextAsync(value.Key, value.ShowCard);
     }
 
@@ -1391,6 +1456,7 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
     protected override void OnDisposing()
     {
         disposedValue = true;
+        PublishServerContextChanged(isActive: false);
         DetachProgress();
         DownloadSpeedPoints?.Clear();
         DownloadSpeedPoints = null;

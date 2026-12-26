@@ -1,6 +1,5 @@
 using System.Globalization;
 using Haiyu.Plugin.Common.LegacyMessageBox;
-using Haiyu.Plugin.Services;
 using Microsoft.Extensions.Hosting;
 using Microsoft.UI.Xaml.Settings;
 using Microsoft.Windows.ApplicationModel.Resources;
@@ -26,7 +25,7 @@ public partial class App : ClientApplication
     private IScreenCaptureService? _screenCaptureService;
     private bool _launchStarted;
 
-    public static string AppVersion => "1.5.2";
+    public static string AppVersion => "1.6.0";
 
     public AppSettings AppSettings { get; private set; }
 

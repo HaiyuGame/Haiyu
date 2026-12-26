@@ -1,5 +1,4 @@
 using Haiyu.ViewModel.WikiViewModels;
-using Haiyu.Plugin.Services;
 
 namespace Haiyu.ViewModel;
 

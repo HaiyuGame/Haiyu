@@ -3,7 +3,7 @@
     x:Class="Haiyu.Pages.Settings.ProxySettingPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:helper="using:Haiyu.Plugin.Services"
+    xmlns:helper="using:Haiyu.Controls"
     xmlns:models="using:Haiyu.Models.Settings"
     xmlns:ui="using:CommunityToolkit.WinUI.Controls"
     Margin="0,30">

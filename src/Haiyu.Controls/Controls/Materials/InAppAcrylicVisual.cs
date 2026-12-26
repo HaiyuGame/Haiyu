@@ -1,8 +1,6 @@
 // C# adaptation of HO-COOH/WinUIEssentials InAppAcrylicVisual and PlacementVisualBase.
 // Copyright (c) 2023 HO-COOH. MIT license: ../../ThirdParty/WinUIEssentials/LICENSE.txt.
 using System.Numerics;
-using Microsoft.Graphics.Canvas;
-using Microsoft.Graphics.Canvas.Effects;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
@@ -24,14 +22,11 @@ public sealed partial class InAppAcrylicVisual : Control, IPointerTrackingListen
 {
     private ElementTheme? appliedTheme;
     private ExternalBackdropLink? link;
-    private WComposition.Compositor? systemCompositor;
+    private SharedAcrylicCompositor? sharedResources;
     private WComposition.CompositionColorBrush? tint;
     private WComposition.CompositionColorBrush? luminosity;
     private WComposition.CompositionBackdropBrush? backdrop;
-    private WComposition.CompositionEffectFactory? factory;
     private WComposition.CompositionEffectBrush? effectBrush;
-    private WComposition.ImplicitAnimationCollection? colorAnimations;
-    private WComposition.ColorKeyFrameAnimation? colorAnimation;
 
     private MComposition.ContainerVisual? rootContainer;
     private MComposition.Visual? placement;
@@ -94,13 +89,13 @@ public sealed partial class InAppAcrylicVisual : Control, IPointerTrackingListen
         Unloaded += (_, _) => Disconnect();
         SizeChanged += (_, _) => UpdateBorderGeometry();
         ActualThemeChanged += (_, _) => UpdateColors();
-        // A reattached control may update its inherited ActualTheme without
-        // raising ActualThemeChanged. Reconcile only when the value differs.
-        LayoutUpdated += (_, _) =>
-        {
-            if (tint is not null && appliedTheme != ActualTheme) UpdateColors();
-        };
         RegisterPropertyChangedCallback(CornerRadiusProperty, (_, _) => UpdateCornerRadius());
+    }
+
+    private void OnLayoutUpdated(object? sender, object e)
+    {
+        // 重新挂接视觉树时继承的 ActualTheme 可能变化而不触发 ActualThemeChanged，仅在差异时同步。
+        if (tint is not null && appliedTheme != ActualTheme) UpdateColors();
     }
 
     private void Connect()
@@ -113,43 +108,14 @@ public sealed partial class InAppAcrylicVisual : Control, IPointerTrackingListen
             link = ExternalBackdropLink.Create(compositor);
             link.ExternalBackdropBorderMode = MComposition.CompositionBorderMode.Soft;
 
-            systemCompositor = new WComposition.Compositor();
+            sharedResources = SharedAcrylicCompositor.Acquire();
+            var systemCompositor = sharedResources.Compositor;
             tint = systemCompositor.CreateColorBrush();
             luminosity = systemCompositor.CreateColorBrush();
+            tint.ImplicitAnimations = sharedResources.ColorAnimations;
+            luminosity.ImplicitAnimations = sharedResources.ColorAnimations;
 
-            colorAnimation = systemCompositor.CreateColorKeyFrameAnimation();
-            var animation = colorAnimation;
-            {
-                animation.Target = "Color";
-                animation.InsertExpressionKeyFrame(1, "this.FinalValue");
-                animation.Duration = TimeSpan.FromMilliseconds(250);
-                colorAnimations = systemCompositor.CreateImplicitAnimationCollection();
-                colorAnimations["Color"] = animation;
-                tint.ImplicitAnimations = colorAnimations;
-                luminosity.ImplicitAnimations = colorAnimations;
-            }
-
-            using var blur = new GaussianBlurEffect
-            {
-                BlurAmount = 30,
-                Optimization = EffectOptimization.Balanced,
-                BorderMode = EffectBorderMode.Hard,
-                Source = new WComposition.CompositionEffectSourceParameter("Backdrop"),
-            };
-            using var luminosityEffect = new BlendEffect
-            {
-                Mode = BlendEffectMode.Color,
-                Background = blur,
-                Foreground = new WComposition.CompositionEffectSourceParameter("Luminosity"),
-            };
-            using var tintEffect = new BlendEffect
-            {
-                Mode = BlendEffectMode.Luminosity,
-                Background = luminosityEffect,
-                Foreground = new WComposition.CompositionEffectSourceParameter("Tint"),
-            };
-            factory = systemCompositor.CreateEffectFactory(tintEffect);
-            effectBrush = factory.CreateBrush();
+            effectBrush = sharedResources.EffectFactory.CreateBrush();
             backdrop = systemCompositor.CreateBackdropBrush();
             effectBrush.SetSourceParameter("Backdrop", backdrop);
             effectBrush.SetSourceParameter("Luminosity", luminosity);
@@ -222,6 +188,7 @@ public sealed partial class InAppAcrylicVisual : Control, IPointerTrackingListen
             UpdateSpotlightConfiguration();
 
             ElementCompositionPreview.SetElementChildVisual(this, rootContainer);
+            LayoutUpdated += OnLayoutUpdated;
         }
         catch
         {
@@ -249,6 +216,7 @@ public sealed partial class InAppAcrylicVisual : Control, IPointerTrackingListen
         if (rootContainer is not null && ElementCompositionPreview.GetElementChildVisual(this) != rootContainer)
         {
             ElementCompositionPreview.SetElementChildVisual(this, rootContainer);
+            LayoutUpdated += OnLayoutUpdated;
         }
     }
 
@@ -447,6 +415,7 @@ public sealed partial class InAppAcrylicVisual : Control, IPointerTrackingListen
 
     private void Disconnect()
     {
+        LayoutUpdated -= OnLayoutUpdated;
         if (pointerHub is not null)
         {
             pointerHub.Unsubscribe(this);
@@ -468,6 +437,9 @@ public sealed partial class InAppAcrylicVisual : Control, IPointerTrackingListen
         placementClip?.StopAnimation("Right");
         placementClip?.StopAnimation("Bottom");
 
+        if (tint is not null) tint.ImplicitAnimations = null;
+        if (luminosity is not null) luminosity.ImplicitAnimations = null;
+
         fadeInAnim?.Dispose(); fadeInAnim = null;
         fadeOutAnim?.Dispose(); fadeOutAnim = null;
         borderShape?.Dispose(); borderShape = null;
@@ -484,13 +456,10 @@ public sealed partial class InAppAcrylicVisual : Control, IPointerTrackingListen
         clip?.Dispose(); clip = null;
         link?.Dispose(); link = null;
         effectBrush?.Dispose(); effectBrush = null;
-        factory?.Dispose(); factory = null;
         backdrop?.Dispose(); backdrop = null;
         tint?.Dispose(); tint = null;
         luminosity?.Dispose(); luminosity = null;
-        colorAnimations?.Dispose(); colorAnimations = null;
-        colorAnimation?.Dispose(); colorAnimation = null;
-        systemCompositor?.Dispose(); systemCompositor = null;
+        sharedResources?.Release(); sharedResources = null;
         appliedTheme = null;
     }
 }

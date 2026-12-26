@@ -6,7 +6,6 @@ using Haiyu.Models.Wrapper.Wiki;
 using Cacheing.Contracts;
 using Waves.Api.Models.GameWikiiClient;
 using Waves.Core.Services;
-using Haiyu.Plugin.Services;
 
 namespace Haiyu.ViewModel.WikiViewModels;
 

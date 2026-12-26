@@ -1,16 +1,20 @@
 using Haiyu.DynamicIsland.Contracts;
 using Haiyu.DynamicIsland.Controls;
+using Haiyu.DynamicIsland.Models;
 
 namespace Haiyu.DynamicIsland.Services;
 
 /// <summary>
 /// 灵动岛默认业务调度服务实现。
+/// 支持急加载实例注册与基于 <see cref="DynamicIslandCapsuleDescriptor"/> 的懒加载（独立子作用域创建、退出时彻底释放内存）。
 /// 启动时默认无活跃胶囊，因此 <see cref="CurrentState"/> 初始为 <see cref="DynamicIslandState.Hidden"/>。
 /// </summary>
 public sealed partial class DynamicIslandService : ObservableObject, IDynamicIslandService, IDisposable
 {
-    private sealed record RegisteredEntry(IDynamicIslandItem Item, int Order);
+    private sealed record RegisteredEntry(IDynamicIslandItem Item, int Order, IServiceScope? OwnedScope);
 
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly Dictionary<string, DynamicIslandCapsuleDescriptor> _descriptors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, RegisteredEntry> _registered = new(StringComparer.Ordinal);
     private readonly ObservableCollection<IDynamicIslandItem> _activeItems = new();
     private readonly ReadOnlyObservableCollection<IDynamicIslandItem> _readOnlyActiveItems;
@@ -20,9 +24,18 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
     private long _transientVersion;
     private bool _disposed;
 
-    public DynamicIslandService()
+    public DynamicIslandService(
+        IServiceScopeFactory scopeFactory,
+        IEnumerable<DynamicIslandCapsuleDescriptor> descriptors
+    )
     {
+        _scopeFactory = scopeFactory ?? throw new ArgumentNullException(nameof(scopeFactory));
         _readOnlyActiveItems = new ReadOnlyObservableCollection<IDynamicIslandItem>(_activeItems);
+
+        foreach (var descriptor in descriptors)
+        {
+            RegisterDescriptor(descriptor);
+        }
     }
 
     public ReadOnlyObservableCollection<IDynamicIslandItem> ActiveItems => _readOnlyActiveItems;
@@ -74,7 +87,9 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
 
     public int SelectedActiveIndex => _currentItem is null ? -1 : _activeItems.IndexOf(_currentItem);
 
-    public bool HasPreloadedItems => _registered.Values.Any(e => e.Item.IsPreloaded);
+    public bool HasPreloadedItems =>
+        _registered.Values.Any(e => e.Item.IsPreloaded)
+        || _descriptors.Values.Any(d => d.IsPreloaded);
 
     public void Register(IDynamicIslandItem item)
     {
@@ -85,7 +100,7 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
             Unregister(item.Id);
         }
 
-        _registered[item.Id] = new RegisteredEntry(item, _nextOrder++);
+        _registered[item.Id] = new RegisteredEntry(item, _nextOrder++, OwnedScope: null);
         OnPropertyChanged(nameof(HasPreloadedItems));
 
         if (item.IsActive)
@@ -102,36 +117,53 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
         }
     }
 
+    public void RegisterDescriptor(DynamicIslandCapsuleDescriptor descriptor)
+    {
+        ArgumentNullException.ThrowIfNull(descriptor);
+        _descriptors[descriptor.Id] = descriptor;
+        OnPropertyChanged(nameof(HasPreloadedItems));
+    }
+
     public void Unregister(string id)
     {
-        if (!_registered.Remove(id, out var entry))
+        ReleaseInternal(id, removeDescriptor: true);
+    }
+
+    public TCapsule? Acquire<TCapsule>(string id)
+        where TCapsule : class, IDynamicIslandItem
+    {
+        if (_disposed || string.IsNullOrEmpty(id))
         {
-            return;
+            return null;
         }
 
-        OnPropertyChanged(nameof(HasPreloadedItems));
+        return EnsureLoaded(id) as TCapsule;
+    }
 
-        bool wasActive = _activeItems.Remove(entry.Item);
-        if (wasActive)
+    public TCapsule? GetLoaded<TCapsule>(string id)
+        where TCapsule : class, IDynamicIslandItem
+    {
+        if (string.IsNullOrEmpty(id))
         {
-            entry.Item.OnDeactivated();
-            NotifyActiveListChanged();
+            return null;
         }
 
-        if (ReferenceEquals(_currentItem, entry.Item))
-        {
-            SelectFallbackOrHide();
-        }
+        return _registered.TryGetValue(id, out var entry) ? entry.Item as TCapsule : null;
     }
 
     public void Activate(string id, DynamicIslandState? targetState = null)
     {
-        if (!_registered.TryGetValue(id, out var entry))
+        if (_disposed || string.IsNullOrEmpty(id))
         {
             return;
         }
 
-        var item = entry.Item;
+        var item = EnsureLoaded(id);
+        if (item is null)
+        {
+            return;
+        }
+
         if (!_activeItems.Contains(item))
         {
             InsertActiveOrdered(item);
@@ -162,6 +194,13 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
             return;
         }
 
+        // 懒加载胶囊（拥有独立子作用域）在停用时直接彻底移除并释放内存。
+        if (entry.OwnedScope is not null)
+        {
+            Release(id);
+            return;
+        }
+
         var item = entry.Item;
         item.OnIslandStateChanged(DynamicIslandState.Hidden);
 
@@ -178,20 +217,31 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
         }
     }
 
+    public void Release(string id)
+    {
+        ReleaseInternal(id, removeDescriptor: false);
+    }
+
     public void SwitchTo(string id, DynamicIslandState? targetState = null)
     {
-        if (!_registered.TryGetValue(id, out var entry))
+        if (_disposed || string.IsNullOrEmpty(id))
         {
             return;
         }
 
-        if (!_activeItems.Contains(entry.Item))
+        var item = EnsureLoaded(id);
+        if (item is null)
         {
-            InsertActiveOrdered(entry.Item);
-            entry.Item.OnActivated();
+            return;
         }
 
-        CurrentItem = entry.Item;
+        if (!_activeItems.Contains(item))
+        {
+            InsertActiveOrdered(item);
+            item.OnActivated();
+        }
+
+        CurrentItem = item;
         if (targetState.HasValue)
         {
             CurrentState = targetState.Value;
@@ -200,7 +250,7 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
         {
             CurrentState = DynamicIslandState.Compact;
         }
-        else if (_currentState == DynamicIslandState.Extended && !entry.Item.CanExtend)
+        else if (_currentState == DynamicIslandState.Extended && !item.CanExtend)
         {
             CurrentState = DynamicIslandState.Expanded;
         }
@@ -234,6 +284,16 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
 
     public void ActivatePreloaded(DynamicIslandState targetState = DynamicIslandState.Expanded)
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        foreach (var descriptor in _descriptors.Values.Where(d => d.IsPreloaded).ToList())
+        {
+            EnsureLoaded(descriptor.Id);
+        }
+
         var preloaded = _registered.Values
             .Where(e => e.Item.IsPreloaded)
             .OrderByDescending(e => e.Item.Priority)
@@ -296,7 +356,14 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
         CancellationToken cancellationToken = default
     )
     {
-        if (!_registered.TryGetValue(id, out var entry))
+        if (_disposed || string.IsNullOrEmpty(id))
+        {
+            return;
+        }
+
+        bool wasAlreadyLoaded = _registered.ContainsKey(id);
+        var item = EnsureLoaded(id);
+        if (item is null)
         {
             return;
         }
@@ -304,7 +371,7 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
         long version = ++_transientVersion;
         var previousItem = _currentItem;
         var previousState = _currentState;
-        bool wasAlreadyActive = _activeItems.Contains(entry.Item);
+        bool wasAlreadyActive = _activeItems.Contains(item);
 
         Activate(id, state == DynamicIslandState.Hidden ? DynamicIslandState.Compact : state);
 
@@ -322,17 +389,24 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
             return;
         }
 
-        if (!ReferenceEquals(_currentItem, entry.Item))
+        if (!ReferenceEquals(_currentItem, item))
         {
             return;
         }
 
         if (!wasAlreadyActive)
         {
-            _activeItems.Remove(entry.Item);
-            entry.Item.OnIslandStateChanged(DynamicIslandState.Hidden);
-            OnPropertyChanged(nameof(ActiveItems));
-            OnPropertyChanged(nameof(HasMultipleActiveItems));
+            if (!wasAlreadyLoaded && _registered.TryGetValue(id, out var tempEntry) && tempEntry.OwnedScope is not null)
+            {
+                Release(id);
+            }
+            else
+            {
+                _activeItems.Remove(item);
+                item.OnIslandStateChanged(DynamicIslandState.Hidden);
+                item.OnDeactivated();
+                NotifyActiveListChanged();
+            }
         }
 
         if (previousItem is not null && _activeItems.Contains(previousItem))
@@ -343,6 +417,82 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
         else
         {
             SelectFallbackOrHide();
+        }
+    }
+
+    private IDynamicIslandItem? EnsureLoaded(string id)
+    {
+        if (_registered.TryGetValue(id, out var existing))
+        {
+            return existing.Item;
+        }
+
+        if (!_descriptors.TryGetValue(id, out var descriptor))
+        {
+            return null;
+        }
+
+        var childScope = _scopeFactory.CreateScope();
+        try
+        {
+            var item = descriptor.Factory(childScope.ServiceProvider, this);
+            _registered[id] = new RegisteredEntry(item, _nextOrder++, childScope);
+            OnPropertyChanged(nameof(HasPreloadedItems));
+            return item;
+        }
+        catch
+        {
+            childScope.Dispose();
+            throw;
+        }
+    }
+
+    private void ReleaseInternal(string id, bool removeDescriptor)
+    {
+        if (removeDescriptor)
+        {
+            _descriptors.Remove(id);
+        }
+
+        if (!_registered.Remove(id, out var entry))
+        {
+            if (removeDescriptor)
+            {
+                OnPropertyChanged(nameof(HasPreloadedItems));
+            }
+            return;
+        }
+
+        OnPropertyChanged(nameof(HasPreloadedItems));
+
+        var item = entry.Item;
+        item.OnIslandStateChanged(DynamicIslandState.Hidden);
+
+        bool wasActive = _activeItems.Remove(item);
+        if (wasActive)
+        {
+            item.OnDeactivated();
+            NotifyActiveListChanged();
+        }
+
+        if (ReferenceEquals(_currentItem, item))
+        {
+            SelectFallbackOrHide();
+        }
+
+        if (entry.OwnedScope is not null)
+        {
+            try
+            {
+                (item as IDisposable)?.Dispose();
+            }
+            finally
+            {
+                entry.OwnedScope.Dispose();
+            }
+
+            // 懒加载胶囊卸载后提示 GC 非阻塞回收已断开的视图、位图与服务资源。
+            GC.Collect(1, GCCollectionMode.Optimized, blocking: false);
         }
     }
 
@@ -423,15 +573,28 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
         _disposed = true;
         _transientVersion++;
 
-        foreach (var item in _activeItems.ToList())
-        {
-            item.OnIslandStateChanged(DynamicIslandState.Hidden);
-            item.OnDeactivated();
-        }
-
+        var entries = _registered.Values.ToList();
         _activeItems.Clear();
         _registered.Clear();
+        _descriptors.Clear();
         _currentItem = null;
         _currentState = DynamicIslandState.Hidden;
+
+        foreach (var entry in entries)
+        {
+            try
+            {
+                entry.Item.OnIslandStateChanged(DynamicIslandState.Hidden);
+                entry.Item.OnDeactivated();
+                if (entry.OwnedScope is not null)
+                {
+                    (entry.Item as IDisposable)?.Dispose();
+                }
+            }
+            finally
+            {
+                entry.OwnedScope?.Dispose();
+            }
+        }
     }
 }

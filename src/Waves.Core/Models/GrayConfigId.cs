@@ -10,10 +10,6 @@ public enum GrayConfigId : uint
     /// </summary>
     CoreDiffV2 = 1000u,
 
-    /// <summary>
-    /// 资源分级功能，输入1006
-    /// </summary>
-    SupportsPackageType= 1006u,
 }
 
 public partial class GrayConfigItem : ObservableObject

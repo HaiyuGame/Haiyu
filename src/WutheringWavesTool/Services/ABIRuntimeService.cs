@@ -2,7 +2,6 @@ using ABI.Models;
 using ABIRuntime.Abstractions;
 using ABIRuntime.Runtime;
 using Haiyu.Plugin.Common.LegacyMessageBox;
-using Haiyu.Plugin.Services;
 using Microsoft.Extensions.Hosting;
 
 namespace Haiyu.Services;

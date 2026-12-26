@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using Haiyu.DynamicIsland.Contracts;
 using Haiyu.DynamicIsland.Controls;
 
@@ -7,26 +6,27 @@ namespace Haiyu.DynamicIsland.ViewModels;
 /// <summary>
 /// 连接 <see cref="IDynamicIslandService"/>（DI 容器）与 <c>ShellPage</c> 中
 /// <see cref="DynamicIslandControl"/> 的轻量 ViewModel 桥梁。
-/// 自动发现并注册容器中的所有 <see cref="IDynamicIslandItem"/> 实例，启动时默认保持未激活状态。
+/// 支持急加载胶囊与懒加载描述符共存，并托管窗口作用域的轻量协调器。
 /// </summary>
 public sealed partial class DynamicIslandHostViewModel : ObservableObject, IDisposable
 {
     private readonly IDynamicIslandService _service;
-    private readonly Dictionary<string, IDynamicIslandItem> _registeredMap = new(StringComparer.Ordinal);
+    private readonly List<IDynamicIslandCoordinator> _coordinators;
     private IDynamicIslandItem? _subscribedItem;
     private bool _disposed;
 
     public DynamicIslandHostViewModel(
         IDynamicIslandService service,
-        IEnumerable<IDynamicIslandItem> capsules
+        IEnumerable<IDynamicIslandItem> capsules,
+        IEnumerable<IDynamicIslandCoordinator> coordinators
     )
     {
         _service = service;
+        _coordinators = coordinators.ToList();
         _service.PropertyChanged += OnServicePropertyChanged;
 
         foreach (var capsule in capsules)
         {
-            _registeredMap[capsule.Id] = capsule;
             _service.Register(capsule);
         }
 
@@ -85,12 +85,14 @@ public sealed partial class DynamicIslandHostViewModel : ObservableObject, IDisp
 
     public bool IsMusicActive => IsCapsuleActive("music");
 
+    public bool ShowMusicIdleDot => !IsMusicActive;
+
     public bool IsStatusActive => IsCapsuleActive("status-demo");
 
     public bool IsAnyActive => _service.ActiveItems.Count > 0;
 
     private bool IsCapsuleActive(string id) =>
-        _registeredMap.TryGetValue(id, out var item) && _service.ActiveItems.Contains(item);
+        _service.ActiveItems.Any(item => string.Equals(item.Id, id, StringComparison.Ordinal));
 
     [RelayCommand]
     private void ToggleCapsule(string? id)
@@ -102,7 +104,7 @@ public sealed partial class DynamicIslandHostViewModel : ObservableObject, IDisp
 
         if (IsCapsuleActive(id))
         {
-            _service.Deactivate(id);
+            _service.Release(id);
         }
         else
         {
@@ -114,6 +116,14 @@ public sealed partial class DynamicIslandHostViewModel : ObservableObject, IDisp
 
     [RelayCommand]
     private void ToggleMusicDemo() => ToggleCapsule("music");
+
+    [RelayCommand]
+    private void OpenMusicCapsule()
+    {
+        // 按需懒加载激活音乐胶囊，不触发任何批量预载。
+        _service.Activate("music", DynamicIslandState.Expanded);
+        NotifyFlags();
+    }
 
     [RelayCommand]
     private void ToggleStatusDemo() => ToggleCapsule("status-demo");
@@ -145,7 +155,7 @@ public sealed partial class DynamicIslandHostViewModel : ObservableObject, IDisp
     {
         foreach (var item in _service.ActiveItems.ToList())
         {
-            _service.Deactivate(item.Id);
+            _service.Release(item.Id);
         }
         NotifyFlags();
     }
@@ -218,6 +228,7 @@ public sealed partial class DynamicIslandHostViewModel : ObservableObject, IDisp
     private void NotifyFlags()
     {
         OnPropertyChanged(nameof(IsMusicActive));
+        OnPropertyChanged(nameof(ShowMusicIdleDot));
         OnPropertyChanged(nameof(IsStatusActive));
         OnPropertyChanged(nameof(IsAnyActive));
     }
@@ -232,11 +243,16 @@ public sealed partial class DynamicIslandHostViewModel : ObservableObject, IDisp
         _disposed = true;
         _service.PropertyChanged -= OnServicePropertyChanged;
 
+        foreach (var coordinator in _coordinators)
+        {
+            coordinator.Dispose();
+        }
+        _coordinators.Clear();
+
         if (_subscribedItem is INotifyPropertyChanged oldNpc)
         {
             oldNpc.PropertyChanged -= OnCurrentItemPropertyChanged;
         }
         _subscribedItem = null;
-        _registeredMap.Clear();
     }
 }

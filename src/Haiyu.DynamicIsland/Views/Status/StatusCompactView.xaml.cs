@@ -1,3 +1,4 @@
+using Haiyu.DynamicIsland.Helpers;
 using Haiyu.DynamicIsland.ViewModels;
 
 namespace Haiyu.DynamicIsland.Views.Status;
@@ -28,6 +29,11 @@ public sealed partial class StatusCompactView : UserControl
                 ViewModel = vm;
             }
         };
+        Unloaded += (_, _) =>
+        {
+            Bindings.StopTracking();
+            ViewModel = null;
+        };
     }
 
     private static void OnViewModelChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -39,5 +45,5 @@ public sealed partial class StatusCompactView : UserControl
     }
 
     public SolidColorBrush CreateAccentBrush(Color? color) =>
-        new(color ?? Color.FromArgb(0xFF, 0x10, 0xB9, 0x81));
+        DynamicIslandBrushCache.Get(color ?? Color.FromArgb(0xFF, 0x10, 0xB9, 0x81));
 }

@@ -1,5 +1,4 @@
 using Haiyu.Models.Enums;
-using Haiyu.Plugin.Services;
 using Microsoft.Windows.AppNotifications;
 using Microsoft.Windows.AppNotifications.Builder;
 using Waves.Core.GameContext.ContextsV2.Punish;

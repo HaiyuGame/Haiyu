@@ -9,7 +9,6 @@ using Haiyu.Plugin.Common.LegacyMessageBox;
 using Waves.Core.Helpers;
 using Waves.Core.Models.Enums;
 using Windows.System;
-using Haiyu.Plugin.Services;
 
 namespace Haiyu.ViewModel.DialogViewModels;
 
@@ -27,9 +26,6 @@ public sealed partial class UpdateGameViewModelV2 : DialogViewModelBase
         PickersService = this.AppContext.WindowManager.Shell.PickersService;
     }
 
-    public uint? SupportsPackageTypeId =>
-        GameContext is { IsBunle: true, GameType: GameType.Waves }
-            ? (uint)GrayConfigId.SupportsPackageType : null;
     public IGameContextV2 GameContext { get; private set; }
     public GameResourceParameter? Parameter { get; private set; }
     public UpdateGameType InvokeType { get; private set; }
@@ -323,7 +319,6 @@ public sealed partial class UpdateGameViewModelV2 : DialogViewModelBase
     internal void SetData(IGameContextV2 context, UpdateGameType item2, GameResourceParameter? parameter = null)
     {
         this.GameContext = context;
-        OnPropertyChanged(nameof(SupportsPackageTypeId));
         Parameter = parameter;
         this.InvokeType = item2;
         if (this.InvokeType == UpdateGameType.UpdateGame)

@@ -1,6 +1,5 @@
 using Haiyu.Common;
 using Haiyu.Plugin.Contracts;
-using Haiyu.Plugin.Services;
 
 namespace Haiyu.ViewModel;
 

@@ -1,5 +1,4 @@
 using Haiyu.Plugin.Extensions;
-using Haiyu.Plugin.Services;
 using Waves.Settings;
 using Windows.Graphics.Imaging;
 using WinUIEx.Messaging;

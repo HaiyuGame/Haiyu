@@ -2,7 +2,6 @@ using Haiyu.Common.Contracts;
 using Haiyu.Pages.GamePages;
 using Haiyu.Pages.GameWikis;
 using Haiyu.Pages.OOBE;
-using Haiyu.Plugin.Services;
 using Haiyu.ViewModel.GameViewModels;
 using Haiyu.ViewModel.GameViewModels.GameContexts;
 using Haiyu.ViewModel.OOBEViewModels;

@@ -12,10 +12,6 @@ namespace Haiyu.ViewModel.DialogViewModels;
 
 public partial class SelectGameBunleViewModel : DialogViewModelBase
 {
-    public uint? SupportsPackageTypeId =>
-        GameContext is { IsBunle: true, GameType: GameType.Waves }
-            ? (uint)GrayConfigId.SupportsPackageType : null;
-
     public SelectGameBunleViewModel(DialogSession dialogSession)
         : base(dialogSession)
     {
@@ -89,7 +85,6 @@ public partial class SelectGameBunleViewModel : DialogViewModelBase
         this.GameContext = Instance.Host.Services.GetRequiredKeyedService<IGameContextV2>(
             contextName
         );
-        OnPropertyChanged(nameof(SupportsPackageTypeId));
     }
 
     [ObservableProperty]

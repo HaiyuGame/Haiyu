@@ -9,7 +9,6 @@ using Waves.Core.Common;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Security.Credentials.UI;
 using ZXing.Aztec.Internal;
-using Haiyu.Plugin.Services;
 
 namespace Haiyu.ViewModel.ToolkitsViewModel;
 

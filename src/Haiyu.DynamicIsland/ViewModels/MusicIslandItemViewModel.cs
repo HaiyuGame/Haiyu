@@ -1,108 +1,76 @@
+using Haiyu.Controls;
 using Haiyu.DynamicIsland.Contracts;
 using Haiyu.DynamicIsland.Controls;
-using Microsoft.UI.Dispatching;
+using Haiyu.DynamicIsland.Models.Music;
 
 namespace Haiyu.DynamicIsland.ViewModels;
 
-public sealed class MusicTrackSample
-{
-    public required string Title { get; init; }
-    public required string Artist { get; init; }
-    public required string Album { get; init; }
-    public required int DurationSeconds { get; init; }
-    public required Color AccentColor { get; init; }
-    public required string Glyph { get; init; }
-    public required string DurationLabel { get; init; }
-}
-
 /// <summary>
-/// 音乐胶囊示例 ViewModel（仅用于 UI 演示，未接入真实音频或 SMTC 服务）。
-/// 后续就绪时直接将定时器与命令替换为真实播放器服务即可。
+/// 灵动岛音乐胶囊 ViewModel
 /// </summary>
-public sealed partial class MusicIslandItemViewModel : ObservableObject, IDynamicIslandItem, IDisposable
+public sealed partial class MusicIslandItemViewModel
+    : DynamicIslandCapsuleViewModelBase<IMusicPlayerService>
 {
-    private readonly IDynamicIslandService _service;
-    private readonly DispatcherQueue _dispatcherQueue;
-    private DispatcherQueueTimer? _timer;
-    private int _trackIndex;
-    private bool _isActive;
-    private bool _disposed;
+    private static readonly Color DefaultAccent = Color.FromArgb(0xFF, 0x38, 0xBD, 0xF8);
 
-    public string Id => "music";
-    public string Kind => "music";
-    public int Priority => 10;
-    public bool CanExtend => true;
-    public bool IsActive => _isActive;
+    private readonly Dictionary<int, Album> _albumLookup = new();
+    private readonly Dictionary<string, Category> _categoryLookup = new(StringComparer.Ordinal);
+    private CancellationTokenSource? _catalogCts;
+    private DispatcherQueueTimer? _progressTimer;
+    private MusicSchema? _schema;
+    private int _activeAlbumId;
+    private string _activeQueueKey = string.Empty;
+    private long _displayedTrackId;
+    private bool _catalogLoaded;
+    private bool _isLoadingCatalog;
+    private bool _suppressSeek;
+    private bool _isUserSeeking;
+    private bool _isSyncingCatalog;
+    private bool _isSyncingFromService;
 
-    public ObservableCollection<MusicTrackSample> Tracks { get; }
-
-    public MusicIslandItemViewModel(IDynamicIslandService service)
+    public MusicIslandItemViewModel(
+        IDynamicIslandService islandService,
+        IMusicPlayerService service
+    )
+        : base(islandService, service)
     {
-        _service = service;
-        _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
+        AccentColor = DefaultAccent;
+        SyncPreferencesFromService();
+        IsPlaying = service.IsPlaying;
 
-        Tracks =
-        [
-            new MusicTrackSample
-            {
-                Title = "旧梦凋零的百合",
-                Artist = "鸣潮 · Resonance of Withered Lilies",
-                Album = "Solaris-3 Echoes",
-                DurationSeconds = 222,
-                AccentColor = Color.FromArgb(0xFF, 0x8B, 0x5C, 0xF6),
-                Glyph = "\uE8D6",
-                DurationLabel = "03:42",
-            },
-            new MusicTrackSample
-            {
-                Title = "Saving Light",
-                Artist = "Wuthering Waves OST",
-                Album = "Tide & Memory",
-                DurationSeconds = 228,
-                AccentColor = Color.FromArgb(0xFF, 0x38, 0xBD, 0xF8),
-                Glyph = "\uEC4F",
-                DurationLabel = "03:48",
-            },
-            new MusicTrackSample
-            {
-                Title = "Narwhal (Remix)",
-                Artist = "Vanguard Sound",
-                Album = "Punishing: Gray Raven",
-                DurationSeconds = 196,
-                AccentColor = Color.FromArgb(0xFF, 0xF4, 0x3F, 0x5E),
-                Glyph = "\uE7F6",
-                DurationLabel = "03:16",
-            },
-            new MusicTrackSample
-            {
-                Title = "彼岸潮声",
-                Artist = "Black Shores Ensemble",
-                Album = "Moonlit Courtyard",
-                DurationSeconds = 212,
-                AccentColor = Color.FromArgb(0xFF, 0x10, 0xB9, 0x81),
-                Glyph = "\uE90B",
-                DurationLabel = "03:32",
-            },
-        ];
-
-        _service.PropertyChanged += OnServicePropertyChanged;
-
-        ApplyTrack(0);
+        Service.CurrentTrackChanged += OnServiceCurrentTrackChanged;
+        Service.PlaybackStateChanged += OnServicePlaybackStateChanged;
+        Service.PlaylistChanged += OnServicePlaylistChanged;
+        Service.PlaybackError += OnServicePlaybackError;
+        Service.PlaybackModeChanged += OnServicePlaybackModeChanged;
+        Service.VisualizerModeChanged += OnServiceVisualizerModeChanged;
+        Service.FavoritesChanged += OnServiceFavoritesChanged;
+        Service.PreferencesChanged += OnServicePreferencesChanged;
     }
 
-    private void OnServicePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(IDynamicIslandService.HasMultipleActiveItems))
-        {
-            OnPropertyChanged(nameof(HasMultipleActive));
-        }
-    }
+    public IMusicPlayerService PlayerService => Service;
+
+    public override string Id => "music";
+
+    public override string Kind => "music";
+
+    public override int Priority => 10;
+
+    public override bool CanExtend => true;
+
+    public override bool IsPreloaded => false;
+
+    public ObservableCollection<Category> Categories { get; } = new();
+
+    public ObservableCollection<Album> FilteredAlbums { get; } = new();
+
+    public ObservableCollection<MusicTrackItem> PlaylistTracks { get; } = new();
 
     [ObservableProperty]
-    public partial string Title { get; set; } = string.Empty;
+    public partial string Title { get; set; } = "Wuwa Music";
 
     [ObservableProperty]
-    public partial string Artist { get; set; } = string.Empty;
+    public partial string Artist { get; set; } = "点击播放加载在线曲库";
 
     [ObservableProperty]
     public partial string Album { get; set; } = string.Empty;
@@ -111,136 +79,364 @@ public sealed partial class MusicIslandItemViewModel : ObservableObject, IDynami
     public partial string CurrentGlyph { get; set; } = "\uE8D6";
 
     [ObservableProperty]
-    public partial Color? AccentColor { get; set; }
-
-    [ObservableProperty]
-    public partial int PositionSeconds { get; set; }
-
-    [ObservableProperty]
-    public partial int DurationSeconds { get; set; } = 228;
-
-    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PlayPauseGlyph))]
     public partial bool IsPlaying { get; set; }
 
     [ObservableProperty]
-    public partial bool IsLiked { get; set; }
+    [NotifyPropertyChangedFor(nameof(LoadingVisibility))]
+    public partial bool IsLoading { get; set; }
 
     [ObservableProperty]
     public partial bool IsShuffle { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(
+        nameof(PlaybackModeGlyph),
+        nameof(PlaybackModeToolTip),
+        nameof(IsPlaybackModeHighlighted)
+    )]
+    public partial MusicPlaybackMode PlaybackMode { get; set; } = MusicPlaybackMode.Sequence;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsVisualizerEnabled), nameof(VisualizerModeToolTip))]
+    public partial MusicVisualizerMode VisualizerMode { get; set; } = MusicVisualizerMode.MirrorBars;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CurrentTrackLikeGlyph), nameof(CurrentTrackLikeToolTip))]
+    public partial bool IsCurrentTrackLiked { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(
+        nameof(AlbumPickerVisibility),
+        nameof(EmptyFavoritesVisibility)
+    )]
+    public partial bool IsFavoritesViewActive { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(
+        nameof(EmptyFavoritesVisibility)
+    )]
+    public partial int FavoriteCount { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MuteGlyph))]
     public partial bool IsMuted { get; set; }
 
     [ObservableProperty]
-    public partial bool IsExtended { get; set; }
+    public partial double Volume { get; set; } = 72.0;
 
     [ObservableProperty]
-    public partial double Volume { get; set; } = 72;
+    [NotifyPropertyChangedFor(nameof(PositionText))]
+    public partial double PositionSeconds { get; set; }
 
     [ObservableProperty]
-    public partial MusicTrackSample? SelectedTrack { get; set; }
+    [NotifyPropertyChangedFor(nameof(DurationText))]
+    public partial double DurationSeconds { get; set; }
 
-    public bool HasMultipleActive => _service.HasMultipleActiveItems;
+    [ObservableProperty]
+    public partial double ProgressPercent { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStatusMessage), nameof(StatusVisibility))]
+    public partial string StatusMessage { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial Category? SelectedCategory { get; set; }
+
+    [ObservableProperty]
+    public partial Album? SelectedAlbum { get; set; }
+
+    [ObservableProperty]
+    public partial MusicTrackItem? SelectedTrack { get; set; }
 
     public string PositionText => FormatSeconds(PositionSeconds);
 
     public string DurationText => FormatSeconds(DurationSeconds);
 
-    public double ProgressPercent =>
-        DurationSeconds > 0 ? Math.Clamp(PositionSeconds * 100.0 / DurationSeconds, 0.0, 100.0) : 0.0;
-
     public string PlayPauseGlyph => IsPlaying ? "\uE769" : "\uE768";
 
-    public string LikeGlyph => IsLiked ? "\uEB52" : "\uEB51";
+    public string MuteGlyph => IsMuted || Volume <= 0.01 ? "\uE74F" : "\uE767";
 
-    public string MuteGlyph => IsMuted ? "\uE74F" : "\uE767";
+    public string PlaybackModeGlyph =>
+        PlaybackMode switch
+        {
+            MusicPlaybackMode.Shuffle => "\uE8B1",
+            MusicPlaybackMode.SingleLoop => "\uE8ED",
+            _ => "\uE8EE",
+        };
 
-    partial void OnPositionSecondsChanged(int value)
+    public string PlaybackModeToolTip =>
+        PlaybackMode switch
+        {
+            MusicPlaybackMode.Shuffle => LanguageService.GetString("MusicCapsules_RandomPlayer"),
+            MusicPlaybackMode.SingleLoop => LanguageService.GetString("MusicCapsules_RepeatSinglePlayer"),
+            _ => LanguageService.GetString("MusicCapsules_SequentialLoopPlayer"),
+        };
+
+    public bool IsPlaybackModeHighlighted => PlaybackMode != MusicPlaybackMode.Sequence;
+
+    public bool IsVisualizerEnabled => VisualizerMode != MusicVisualizerMode.Off;
+
+    public string VisualizerModeToolTip =>
+        VisualizerMode switch
+        {
+            MusicVisualizerMode.MirrorBars => LanguageService.GetString("MusicCapsules_MirroredColumnar"),
+            MusicVisualizerMode.Fan => LanguageService.GetString("MusicCapsules_SectorPie "),
+            MusicVisualizerMode.Wave => LanguageService.GetString("MusicCapsules_SymmetricalWave"),
+            MusicVisualizerMode.RingWave => LanguageService.GetString("MusicCapsules_CentralHalo"),
+            _ => LanguageService.GetString("MusicCapsules_Closed"),
+        };
+
+    public string CurrentTrackLikeGlyph => IsCurrentTrackLiked ? "\uEB52" : "\uEB51";
+
+    public string CurrentTrackLikeToolTip => IsCurrentTrackLiked ? LanguageService.GetString("MusicCapsules_CancelLikeSong") : LanguageService.GetString("MusicCapsules_LikeSong");
+
+
+    public Visibility AlbumPickerVisibility => IsFavoritesViewActive ? Visibility.Collapsed : Visibility.Visible;
+
+    public Visibility EmptyFavoritesVisibility =>
+        IsFavoritesViewActive && PlaylistTracks.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+
+    public bool HasStatusMessage => !string.IsNullOrWhiteSpace(StatusMessage);
+
+    public Visibility StatusVisibility => HasStatusMessage ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility LoadingVisibility => IsLoading ? Visibility.Visible : Visibility.Collapsed;
+
+    protected override void OnCapsuleActivated()
     {
-        OnPropertyChanged(nameof(PositionText));
-        OnPropertyChanged(nameof(ProgressPercent));
+        if (!_catalogLoaded && !_isLoadingCatalog)
+        {
+            _ = LoadCatalogAsync(forceRefresh: false);
+        }
+        else if (Service.CurrentTrack is not null)
+        {
+            ApplyTrackMetadata(Service.CurrentTrack);
+            SyncTimelineFromService();
+        }
     }
 
-    partial void OnDurationSecondsChanged(int value)
+    protected override void OnStateChanged(DynamicIslandState state)
     {
-        OnPropertyChanged(nameof(DurationText));
-        OnPropertyChanged(nameof(ProgressPercent));
+        if (state is DynamicIslandState.Expanded or DynamicIslandState.Extended
+            && !_catalogLoaded
+            && !_isLoadingCatalog)
+        {
+            _ = LoadCatalogAsync(forceRefresh: false);
+        }
+
+        if (state == DynamicIslandState.Extended)
+        {
+            UpdateProgressTimer();
+        }
     }
 
     partial void OnIsPlayingChanged(bool value)
     {
-        OnPropertyChanged(nameof(PlayPauseGlyph));
-        UpdateTimer();
+        UpdateProgressTimer();
     }
 
-    partial void OnIsLikedChanged(bool value) => OnPropertyChanged(nameof(LikeGlyph));
-
-    partial void OnIsMutedChanged(bool value) => OnPropertyChanged(nameof(MuteGlyph));
-
-    internal void SetActiveFlag(bool active)
+    partial void OnIsShuffleChanged(bool value)
     {
-        if (_isActive == active)
+        if (_isSyncingFromService)
         {
             return;
         }
 
-        _isActive = active;
-        OnPropertyChanged(nameof(IsActive));
-        if (active)
-        {
-            IsPlaying = true;
-        }
-        else
-        {
-            IsPlaying = false;
-            IsExtended = false;
-        }
+        Service.IsShuffle = value;
     }
 
-    public bool IsPreloaded => true;
-
-    public void OnActivated() => SetActiveFlag(true);
-
-    public void OnDeactivated() => SetActiveFlag(false);
-
-    public void OnIslandStateChanged(DynamicIslandState state)
+    partial void OnPlaybackModeChanged(MusicPlaybackMode value)
     {
-        IsExtended = state == DynamicIslandState.Extended;
-        OnPropertyChanged(nameof(HasMultipleActive));
-    }
-
-    [RelayCommand]
-    private void TogglePlayPause()
-    {
-        IsPlaying = !IsPlaying;
-    }
-
-    [RelayCommand]
-    private void PreviousTrack()
-    {
-        if (PositionSeconds > 4)
+        if (_isSyncingFromService)
         {
-            PositionSeconds = 0;
             return;
         }
 
-        int prev = (_trackIndex - 1 + Tracks.Count) % Tracks.Count;
-        ApplyTrack(prev);
+        _isSyncingFromService = true;
+        try
+        {
+            IsShuffle = value == MusicPlaybackMode.Shuffle;
+        }
+        finally
+        {
+            _isSyncingFromService = false;
+        }
+
+        Service.PlaybackMode = value;
+    }
+
+    partial void OnVisualizerModeChanged(MusicVisualizerMode value)
+    {
+        if (_isSyncingFromService)
+        {
+            return;
+        }
+
+        Service.VisualizerMode = value;
+    }
+
+    partial void OnIsMutedChanged(bool value)
+    {
+        if (_isSyncingFromService)
+        {
+            return;
+        }
+
+        Service.IsMuted = value;
+    }
+
+    partial void OnVolumeChanged(double value)
+    {
+        OnPropertyChanged(nameof(MuteGlyph));
+        if (_isSyncingFromService)
+        {
+            return;
+        }
+
+        double clamped = Math.Clamp(value, 0.0, 100.0);
+        Service.Volume = clamped / 100.0;
+        if (clamped > 0.01 && IsMuted)
+        {
+            IsMuted = false;
+        }
+    }
+
+    partial void OnProgressPercentChanged(double value)
+    {
+        double clamped = double.IsFinite(value) ? Math.Clamp(value, 0.0, 100.0) : 0.0;
+        if (!_suppressSeek && !_isUserSeeking && DurationSeconds > 0.0)
+        {
+            var targetSeconds = DurationSeconds * clamped / 100.0;
+            PositionSeconds = targetSeconds;
+            Service.Seek(TimeSpan.FromSeconds(targetSeconds));
+        }
+    }
+
+    partial void OnSelectedCategoryChanged(Category? value)
+    {
+        if (_isSyncingCatalog)
+        {
+            return;
+        }
+
+        PopulateAlbumsForCategory(value);
+    }
+
+    partial void OnSelectedAlbumChanged(Album? value)
+    {
+        if (_isSyncingCatalog)
+        {
+            return;
+        }
+
+        if (IsFavoritesViewActive)
+        {
+            IsFavoritesViewActive = false;
+        }
+
+        PopulateTracksForAlbum(value);
+    }
+
+    public void BeginSeek()
+    {
+        _isUserSeeking = true;
+    }
+
+    public void PreviewSeek(double percent)
+    {
+        if (!_isUserSeeking || DurationSeconds <= 0.0)
+        {
+            return;
+        }
+
+        double clamped = double.IsFinite(percent) ? Math.Clamp(percent, 0.0, 100.0) : 0.0;
+        PositionSeconds = DurationSeconds * clamped / 100.0;
+    }
+
+    public void CommitSeek(double percent)
+    {
+        double clamped = double.IsFinite(percent) ? Math.Clamp(percent, 0.0, 100.0) : 0.0;
+        bool wasSeeking = _isUserSeeking;
+        _isUserSeeking = false;
+
+        if (!wasSeeking || DurationSeconds <= 0.0)
+        {
+            return;
+        }
+
+        double targetSeconds = DurationSeconds * clamped / 100.0;
+        _suppressSeek = true;
+        ProgressPercent = clamped;
+        PositionSeconds = targetSeconds;
+        _suppressSeek = false;
+        Service.Seek(TimeSpan.FromSeconds(targetSeconds));
     }
 
     [RelayCommand]
-    private void NextTrack()
+    private async Task TogglePlayPauseAsync()
     {
-        int next = IsShuffle && Tracks.Count > 1
-            ? (_trackIndex + 1 + Random.Shared.Next(Tracks.Count - 1)) % Tracks.Count
-            : (_trackIndex + 1) % Tracks.Count;
-        ApplyTrack(next);
+        if (IsPlaying)
+        {
+            await Service.PauseTask();
+            return;
+        }
+
+        StatusMessage = string.Empty;
+        if (!_catalogLoaded && !_isLoadingCatalog)
+        {
+            await LoadCatalogAsync(forceRefresh: false);
+        }
+
+        IsLoading = true;
+        try
+        {
+            await Service.PlayTask();
+        }
+        finally
+        {
+            if (!IsDisposed)
+            {
+                IsLoading = false;
+            }
+        }
     }
 
     [RelayCommand]
-    private void ToggleLike()
+    private async Task PreviousTrackAsync()
     {
-        IsLiked = !IsLiked;
+        StatusMessage = string.Empty;
+        IsLoading = true;
+        try
+        {
+            await Service.PreviousAsync();
+        }
+        finally
+        {
+            if (!IsDisposed)
+            {
+                IsLoading = false;
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task NextTrackAsync()
+    {
+        StatusMessage = string.Empty;
+        IsLoading = true;
+        try
+        {
+            await Service.NextAsync();
+        }
+        finally
+        {
+            if (!IsDisposed)
+            {
+                IsLoading = false;
+            }
+        }
     }
 
     [RelayCommand]
@@ -250,134 +446,652 @@ public sealed partial class MusicIslandItemViewModel : ObservableObject, IDynami
     }
 
     [RelayCommand]
+    private void CyclePlaybackMode()
+    {
+        PlaybackMode = PlaybackMode switch
+        {
+            MusicPlaybackMode.Sequence => MusicPlaybackMode.Shuffle,
+            MusicPlaybackMode.Shuffle => MusicPlaybackMode.SingleLoop,
+            _ => MusicPlaybackMode.Sequence,
+        };
+    }
+
+    [RelayCommand]
+    private void CycleVisualizerMode()
+    {
+        VisualizerMode = VisualizerMode switch
+        {
+            MusicVisualizerMode.MirrorBars => MusicVisualizerMode.Fan,
+            MusicVisualizerMode.Fan => MusicVisualizerMode.Wave,
+            MusicVisualizerMode.Wave => MusicVisualizerMode.RingWave,
+            MusicVisualizerMode.RingWave => MusicVisualizerMode.Off,
+            _ => MusicVisualizerMode.MirrorBars,
+        };
+    }
+
+    [RelayCommand]
+    private async Task ToggleLikeCurrentTrackAsync()
+    {
+        long targetId = Service.CurrentPlayerId > 0 ? Service.CurrentPlayerId : _displayedTrackId;
+        if (targetId <= 0)
+        {
+            return;
+        }
+
+        await Service.ToggleFavoriteAsync(targetId);
+    }
+
+    [RelayCommand]
+    private async Task ToggleLikeTrackAsync(MusicTrackItem? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        await Service.ToggleFavoriteAsync(item.Track.Id);
+    }
+
+    [RelayCommand]
+    private void ToggleFavoritesView()
+    {
+        IsFavoritesViewActive = true;
+        PopulateFavoriteTracks();
+    }
+
+    [RelayCommand]
     private void ToggleMute()
     {
         IsMuted = !IsMuted;
     }
 
     [RelayCommand]
-    private void ToggleExtend()
+    private void SelectCategory(Category? category)
     {
-        _service.CurrentState = _service.CurrentState == DynamicIslandState.Extended
-            ? DynamicIslandState.Expanded
-            : DynamicIslandState.Extended;
+        if (category is null)
+        {
+            return;
+        }
+
+        bool wasFavorites = IsFavoritesViewActive;
+        if (wasFavorites)
+        {
+            IsFavoritesViewActive = false;
+        }
+
+        if (ReferenceEquals(SelectedCategory, category))
+        {
+            if (wasFavorites)
+            {
+                PopulateAlbumsForCategory(category, SelectedAlbum);
+            }
+            return;
+        }
+
+        SelectedCategory = category;
     }
 
     [RelayCommand]
-    private void SelectTrack(MusicTrackSample? track)
+    private async Task SelectTrackAsync(MusicTrackItem? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        StatusMessage = string.Empty;
+
+        // 若点选了正在浏览的新列表（专辑或我喜欢）中的曲目，将服务播放队列切换到该列表。
+        string desiredQueueKey = IsFavoritesViewActive
+            ? "__favorites__"
+            : $"album:{SelectedAlbum?.Id ?? 0}";
+        if (!string.Equals(desiredQueueKey, _activeQueueKey, StringComparison.Ordinal))
+        {
+            var tracks = PlaylistTracks.Select(x => x.Track).ToList();
+            Service.AddMusicPlayerItems(tracks, clearExisting: true);
+            _activeQueueKey = desiredQueueKey;
+            _activeAlbumId = IsFavoritesViewActive ? 0 : (SelectedAlbum?.Id ?? 0);
+        }
+
+        SelectedTrack = item;
+        ApplyTrackMetadata(item.Track);
+
+        IsLoading = true;
+        try
+        {
+            await Service.PlayTrackAsync(item.Track);
+        }
+        finally
+        {
+            if (!IsDisposed)
+            {
+                IsLoading = false;
+            }
+        }
+    }
+
+    [RelayCommand]
+    private async Task RefreshCatalogAsync()
+    {
+        await LoadCatalogAsync(forceRefresh: true);
+    }
+
+    private async Task LoadCatalogAsync(bool forceRefresh)
+    {
+        if (IsDisposed || (_isLoadingCatalog && !forceRefresh))
+        {
+            return;
+        }
+
+        CancelCatalogLoad();
+        var cts = new CancellationTokenSource();
+        _catalogCts = cts;
+        var token = cts.Token;
+
+        _isLoadingCatalog = true;
+        IsLoading = true;
+        StatusMessage = string.Empty;
+
+        try
+        {
+            await Service.InitClientAsync();
+            SyncPreferencesFromService();
+            var schema = await Service.GetMusicSchema();
+            if (IsDisposed || token.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (schema is null || schema.Tracks.Count == 0)
+            {
+                StatusMessage = "曲库清单加载失败，点击刷新重试";
+                return;
+            }
+
+            _schema = schema;
+            _catalogLoaded = true;
+
+            _albumLookup.Clear();
+            foreach (var album in schema.Albums)
+            {
+                _albumLookup[album.Id] = album;
+            }
+
+            _categoryLookup.Clear();
+            foreach (var category in schema.Categories)
+            {
+                _categoryLookup[category.Id] = category;
+            }
+
+            _isSyncingCatalog = true;
+            try
+            {
+                Categories.Clear();
+                foreach (var category in schema.Categories)
+                {
+                    Categories.Add(category);
+                }
+
+                var preferredAlbum = Service.LastAlbumId > 0
+                    ? schema.Albums.FirstOrDefault(a => a.Id == Service.LastAlbumId)
+                    : null;
+                var defaultAlbum = preferredAlbum
+                    ?? schema.Albums.FirstOrDefault(a => a.Id == schema.DefaultAlbumId)
+                    ?? schema.Albums.FirstOrDefault();
+                var defaultCategory = defaultAlbum is not null
+                    ? Categories.FirstOrDefault(c => string.Equals(c.Id, defaultAlbum.CategoryId, StringComparison.Ordinal))
+                    : Categories.FirstOrDefault();
+
+                SelectedCategory = defaultCategory;
+                PopulateAlbumsForCategory(defaultCategory, defaultAlbum);
+
+                if (SelectedAlbum is not null && !IsFavoritesViewActive)
+                {
+                    PopulateTracksForAlbum(SelectedAlbum);
+                    var seedTracks = PlaylistTracks.Select(x => x.Track).ToList();
+                    if (!Service.IsPlaying && Service.CurrentTrack is null && seedTracks.Count > 0)
+                    {
+                        Service.AddMusicPlayerItems(seedTracks, clearExisting: true);
+                        _activeAlbumId = SelectedAlbum.Id;
+                        _activeQueueKey = $"album:{SelectedAlbum.Id}";
+                        var initialTrack = Service.LastTrackId > 0
+                            ? seedTracks.FirstOrDefault(t => t.Id == Service.LastTrackId) ?? seedTracks[0]
+                            : seedTracks[0];
+                        ApplyTrackMetadata(initialTrack);
+                    }
+                }
+                else if (IsFavoritesViewActive)
+                {
+                    PopulateFavoriteTracks();
+                }
+            }
+            finally
+            {
+                _isSyncingCatalog = false;
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            if (!IsDisposed)
+            {
+                StatusMessage = $"曲库加载异常：{ex.Message}";
+            }
+        }
+        finally
+        {
+            _isLoadingCatalog = false;
+            if (!IsDisposed)
+            {
+                IsLoading = false;
+            }
+        }
+    }
+
+    private void PopulateAlbumsForCategory(Category? category, Album? preferredAlbum = null)
+    {
+        FilteredAlbums.Clear();
+        if (_schema is null)
+        {
+            SelectedAlbum = null;
+            return;
+        }
+
+        IEnumerable<Album> albums = category is null
+            ? _schema.Albums
+            : _schema.Albums.Where(a => string.Equals(a.CategoryId, category.Id, StringComparison.Ordinal));
+
+        foreach (var album in albums)
+        {
+            FilteredAlbums.Add(album);
+        }
+
+        var next = preferredAlbum is not null && FilteredAlbums.Contains(preferredAlbum)
+            ? preferredAlbum
+            : FilteredAlbums.FirstOrDefault();
+
+        bool prevSync = _isSyncingCatalog;
+        _isSyncingCatalog = true;
+        try
+        {
+            SelectedAlbum = next;
+        }
+        finally
+        {
+            _isSyncingCatalog = prevSync;
+        }
+
+        PopulateTracksForAlbum(next);
+    }
+
+    private void PopulateTracksForAlbum(Album? album)
+    {
+        PlaylistTracks.Clear();
+        if (_schema is null || album is null)
+        {
+            OnPropertyChanged(nameof(EmptyFavoritesVisibility));
+            return;
+        }
+
+        var tracks = _schema.Tracks.Where(t => t.AlbumId == album.Id);
+        var accent = ParseHexColor(album.AccentColor, DefaultAccent);
+        var glyph = ResolveCategoryGlyph(album.CategoryId);
+
+        foreach (var track in tracks)
+        {
+            string subtitle = string.IsNullOrWhiteSpace(track.LanguageLabel)
+                ? album.Name
+                : $"{album.Name} · {track.LanguageLabel}";
+            var item = new MusicTrackItem(track, subtitle, accent, glyph)
+            {
+                IsCurrent = track.Id == Service.CurrentPlayerId,
+                IsLiked = Service.IsFavorite(track.Id),
+            };
+            PlaylistTracks.Add(item);
+        }
+
+        OnPropertyChanged(nameof(EmptyFavoritesVisibility));
+    }
+
+    private void PopulateFavoriteTracks()
+    {
+        PlaylistTracks.Clear();
+        if (_schema is null)
+        {
+            OnPropertyChanged(nameof(EmptyFavoritesVisibility));
+            return;
+        }
+
+        var trackLookup = _schema.Tracks.ToDictionary(t => t.Id);
+        foreach (long trackId in Service.FavoriteTrackIds)
+        {
+            if (!trackLookup.TryGetValue(trackId, out var track))
+            {
+                continue;
+            }
+
+            Color accent = DefaultAccent;
+            string glyph = ResolveCategoryGlyph(track.CategoryId);
+            string subtitle = track.LanguageLabel ?? track.CategoryId;
+            if (_albumLookup.TryGetValue(track.AlbumId, out var album))
+            {
+                accent = ParseHexColor(album.AccentColor, DefaultAccent);
+                glyph = ResolveCategoryGlyph(album.CategoryId);
+                subtitle = string.IsNullOrWhiteSpace(track.LanguageLabel)
+                    ? album.Name
+                    : $"{album.Name} · {track.LanguageLabel}";
+            }
+
+            var item = new MusicTrackItem(track, subtitle, accent, glyph)
+            {
+                IsCurrent = track.Id == Service.CurrentPlayerId,
+                IsLiked = true,
+            };
+            PlaylistTracks.Add(item);
+        }
+
+        OnPropertyChanged(nameof(EmptyFavoritesVisibility));
+    }
+
+    private void SyncPreferencesFromService()
+    {
+        _isSyncingFromService = true;
+        try
+        {
+            Volume = Math.Clamp(Service.Volume * 100.0, 0.0, 100.0);
+            IsMuted = Service.IsMuted;
+            PlaybackMode = Service.PlaybackMode;
+            VisualizerMode = Service.VisualizerMode;
+            IsShuffle = Service.IsShuffle;
+            FavoriteCount = Service.FavoriteTrackIds.Count;
+            long targetId = Service.CurrentPlayerId > 0 ? Service.CurrentPlayerId : _displayedTrackId;
+            IsCurrentTrackLiked = targetId > 0 && Service.IsFavorite(targetId);
+        }
+        finally
+        {
+            _isSyncingFromService = false;
+        }
+    }
+
+    private void ApplyTrackMetadata(MusicTrack? track)
     {
         if (track is null)
         {
             return;
         }
 
-        int idx = Tracks.IndexOf(track);
-        if (idx >= 0)
+        _displayedTrackId = track.Id;
+        IsCurrentTrackLiked = Service.IsFavorite(track.Id);
+        Title = track.Title;
+        if (_albumLookup.TryGetValue(track.AlbumId, out var album))
         {
-            ApplyTrack(idx);
-            IsPlaying = true;
+            Album = album.Name;
+            Artist = string.IsNullOrWhiteSpace(track.LanguageLabel)
+                ? album.Name
+                : $"{album.Name} · {track.LanguageLabel}";
+            AccentColor = ParseHexColor(album.AccentColor, DefaultAccent);
+            CurrentGlyph = ResolveCategoryGlyph(album.CategoryId);
+        }
+        else
+        {
+            Album = string.Empty;
+            Artist = track.LanguageLabel ?? track.CategoryId;
+            AccentColor = DefaultAccent;
+            CurrentGlyph = ResolveCategoryGlyph(track.CategoryId);
+        }
+
+        DurationSeconds = track.DurationSeconds > 0
+            ? track.DurationSeconds
+            : Service.Duration.TotalSeconds;
+
+        foreach (var item in PlaylistTracks)
+        {
+            item.IsCurrent = item.Track.Id == track.Id;
         }
     }
 
-    [RelayCommand]
-    private void SeekRelative(double percent)
+    private void SyncTimelineFromService()
     {
-        if (DurationSeconds <= 0)
+        if (_isUserSeeking)
         {
             return;
         }
 
-        PositionSeconds = (int)Math.Clamp(Math.Round(DurationSeconds * percent / 100.0), 0, DurationSeconds);
-    }
-
-    [RelayCommand]
-    private void Collapse()
-    {
-        _service.CurrentState = DynamicIslandState.Compact;
-    }
-
-    [RelayCommand]
-    private void CycleCapsule()
-    {
-        _service.CycleNext();
-    }
-
-    [RelayCommand]
-    private void Close()
-    {
-        SetActiveFlag(false);
-        _service.Deactivate(Id);
-    }
-
-    private void ApplyTrack(int index)
-    {
-        _trackIndex = index;
-        var track = Tracks[index];
-        SelectedTrack = track;
-        Title = track.Title;
-        Artist = track.Artist;
-        Album = track.Album;
-        DurationSeconds = track.DurationSeconds;
-        PositionSeconds = 0;
-        AccentColor = track.AccentColor;
-        CurrentGlyph = track.Glyph;
-    }
-
-    private void UpdateTimer()
-    {
-        if (IsPlaying)
+        double duration = Service.Duration.TotalSeconds;
+        if (duration <= 0.0 && Service.CurrentTrack is { DurationSeconds: > 0 } current)
         {
-            if (_timer is null)
+            duration = current.DurationSeconds;
+        }
+
+        double position = Service.Position.TotalSeconds;
+        if (duration > 0.0 && position > duration)
+        {
+            position = duration;
+        }
+
+        _suppressSeek = true;
+        DurationSeconds = duration;
+        PositionSeconds = position;
+        ProgressPercent = duration > 0.0 ? Math.Clamp(position * 100.0 / duration, 0.0, 100.0) : 0.0;
+        _suppressSeek = false;
+    }
+
+    private void UpdateProgressTimer()
+    {
+        if (IsPlaying && !IsDisposed)
+        {
+            if (_progressTimer is null)
             {
-                _timer = _dispatcherQueue.CreateTimer();
-                _timer.Interval = TimeSpan.FromSeconds(1);
-                _timer.Tick += OnTimerTick;
+                _progressTimer = DispatcherQueue.CreateTimer();
+                _progressTimer.Interval = TimeSpan.FromMilliseconds(250);
+                _progressTimer.Tick += OnProgressTimerTick;
             }
-            if (!_timer.IsRunning)
+
+            if (!_progressTimer.IsRunning)
             {
-                _timer.Start();
+                _progressTimer.Start();
             }
         }
         else
         {
-            _timer?.Stop();
+            _progressTimer?.Stop();
         }
     }
 
-    private void OnTimerTick(DispatcherQueueTimer sender, object args)
+    private void OnProgressTimerTick(DispatcherQueueTimer sender, object args)
     {
-        if (PositionSeconds + 1 >= DurationSeconds)
-        {
-            NextTrack();
-        }
-        else
-        {
-            PositionSeconds += 1;
-        }
+        SyncTimelineFromService();
     }
 
-    private static string FormatSeconds(int totalSeconds)
+    private void OnServiceCurrentTrackChanged(object? sender, MusicTrack? track)
     {
-        totalSeconds = Math.Max(0, totalSeconds);
-        int mins = totalSeconds / 60;
-        int secs = totalSeconds % 60;
+        RunOnUIThread(() =>
+        {
+            ApplyTrackMetadata(track);
+            SyncTimelineFromService();
+        });
+    }
+
+    private void OnServicePlaybackStateChanged(object? sender, bool playing)
+    {
+        RunOnUIThread(() =>
+        {
+            IsPlaying = playing;
+            if (!playing)
+            {
+                SyncTimelineFromService();
+            }
+        });
+    }
+
+    private void OnServicePlaylistChanged(object? sender, EventArgs e)
+    {
+        RunOnUIThread(() =>
+        {
+            long currentId = Service.CurrentPlayerId;
+            foreach (var item in PlaylistTracks)
+            {
+                item.IsCurrent = item.Track.Id == currentId;
+            }
+        });
+    }
+
+    private void OnServicePlaybackError(object? sender, string message)
+    {
+        RunOnUIThread(() =>
+        {
+            StatusMessage = message;
+            IsLoading = false;
+        });
+    }
+
+    private void OnServicePlaybackModeChanged(object? sender, MusicPlaybackMode mode)
+    {
+        RunOnUIThread(() =>
+        {
+            _isSyncingFromService = true;
+            try
+            {
+                PlaybackMode = mode;
+                IsShuffle = mode == MusicPlaybackMode.Shuffle;
+            }
+            finally
+            {
+                _isSyncingFromService = false;
+            }
+        });
+    }
+
+    private void OnServiceVisualizerModeChanged(object? sender, MusicVisualizerMode mode)
+    {
+        RunOnUIThread(() =>
+        {
+            _isSyncingFromService = true;
+            try
+            {
+                VisualizerMode = mode;
+            }
+            finally
+            {
+                _isSyncingFromService = false;
+            }
+        });
+    }
+
+    private void OnServiceFavoritesChanged(object? sender, EventArgs e)
+    {
+        RunOnUIThread(() =>
+        {
+            FavoriteCount = Service.FavoriteTrackIds.Count;
+            long targetId = Service.CurrentPlayerId > 0 ? Service.CurrentPlayerId : _displayedTrackId;
+            IsCurrentTrackLiked = targetId > 0 && Service.IsFavorite(targetId);
+
+            if (IsFavoritesViewActive)
+            {
+                PopulateFavoriteTracks();
+            }
+            else
+            {
+                foreach (var item in PlaylistTracks)
+                {
+                    item.IsLiked = Service.IsFavorite(item.Track.Id);
+                }
+            }
+        });
+    }
+
+    private void OnServicePreferencesChanged(object? sender, EventArgs e)
+    {
+        RunOnUIThread(SyncPreferencesFromService);
+    }
+
+    private static string ResolveCategoryGlyph(string? categoryId) =>
+        categoryId switch
+        {
+            "ost" => "\uE8D6",
+            "remix" => "\uE7F6",
+            "single" => "\uEC4F",
+            "collab" => "\uE90B",
+            _ => "\uE8D6",
+        };
+
+    private static Color ParseHexColor(string? hex, Color fallback)
+    {
+        if (string.IsNullOrWhiteSpace(hex))
+        {
+            return fallback;
+        }
+
+        string cleaned = hex.Trim().TrimStart('#');
+        if (cleaned.Length == 6
+            && byte.TryParse(cleaned.AsSpan(0, 2), System.Globalization.NumberStyles.HexNumber, null, out byte r)
+            && byte.TryParse(cleaned.AsSpan(2, 2), System.Globalization.NumberStyles.HexNumber, null, out byte g)
+            && byte.TryParse(cleaned.AsSpan(4, 2), System.Globalization.NumberStyles.HexNumber, null, out byte b))
+        {
+            return Color.FromArgb(0xFF, r, g, b);
+        }
+
+        if (cleaned.Length == 8
+            && byte.TryParse(cleaned.AsSpan(0, 2), System.Globalization.NumberStyles.HexNumber, null, out byte a)
+            && byte.TryParse(cleaned.AsSpan(2, 2), System.Globalization.NumberStyles.HexNumber, null, out r)
+            && byte.TryParse(cleaned.AsSpan(4, 2), System.Globalization.NumberStyles.HexNumber, null, out g)
+            && byte.TryParse(cleaned.AsSpan(6, 2), System.Globalization.NumberStyles.HexNumber, null, out b))
+        {
+            return Color.FromArgb(a, r, g, b);
+        }
+
+        return fallback;
+    }
+
+    private static string FormatSeconds(double totalSeconds)
+    {
+        int seconds = Math.Max(0, (int)Math.Floor(totalSeconds));
+        int mins = seconds / 60;
+        int secs = seconds % 60;
         return $"{mins:D2}:{secs:D2}";
     }
 
-    public void Dispose()
+    private void CancelCatalogLoad()
     {
-        if (_disposed)
+        var cts = Interlocked.Exchange(ref _catalogCts, null);
+        if (cts is null)
         {
             return;
         }
 
-        _disposed = true;
-        _service.PropertyChanged -= OnServicePropertyChanged;
-        if (_timer is not null)
+        try
         {
-            _timer.Stop();
-            _timer.Tick -= OnTimerTick;
-            _timer = null;
+            cts.Cancel();
         }
+        catch (ObjectDisposedException) { }
+        cts.Dispose();
+    }
+
+    protected override void OnDisposing()
+    {
+        CancelCatalogLoad();
+
+        Service.CurrentTrackChanged -= OnServiceCurrentTrackChanged;
+        Service.PlaybackStateChanged -= OnServicePlaybackStateChanged;
+        Service.PlaylistChanged -= OnServicePlaylistChanged;
+        Service.PlaybackError -= OnServicePlaybackError;
+        Service.PlaybackModeChanged -= OnServicePlaybackModeChanged;
+        Service.VisualizerModeChanged -= OnServiceVisualizerModeChanged;
+        Service.FavoritesChanged -= OnServiceFavoritesChanged;
+        Service.PreferencesChanged -= OnServicePreferencesChanged;
+
+        if (_progressTimer is not null)
+        {
+            _progressTimer.Stop();
+            _progressTimer.Tick -= OnProgressTimerTick;
+            _progressTimer = null;
+        }
+
+        Categories.Clear();
+        FilteredAlbums.Clear();
+        PlaylistTracks.Clear();
+        _albumLookup.Clear();
+        _categoryLookup.Clear();
+        _schema = null;
     }
 }

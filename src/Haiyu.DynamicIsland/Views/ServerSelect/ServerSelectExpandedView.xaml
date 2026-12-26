@@ -4,9 +4,157 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:local="using:Haiyu.DynamicIsland.Views.ServerSelect"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:model="using:Haiyu.DynamicIsland.Models"
     mc:Ignorable="d">
+    <Grid
+        Padding="16,12,16,14"
+        Background="Transparent"
+        RowSpacing="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
 
-    <Grid />
+        <!--  顶部标题栏：游戏图标、名称与收起/切换按钮  -->
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Border
+                Width="22"
+                Height="22"
+                VerticalAlignment="Center"
+                CornerRadius="6">
+                <Image Source="{x:Bind ViewModel.GameIconSource, Mode=OneWay}" Stretch="UniformToFill" />
+            </Border>
+
+            <StackPanel
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="8">
+                <TextBlock
+                    FontSize="13.5"
+                    FontWeight="SemiBold"
+                    Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+                    Text="{x:Bind ViewModel.GameTitle, Mode=OneWay}" />
+            </StackPanel>
+
+            <StackPanel
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="2">
+                <Button
+                    Width="26"
+                    Height="26"
+                    Padding="0"
+                    Command="{x:Bind ViewModel.CycleCapsuleCommand, Mode=OneWay}"
+                    CornerRadius="13"
+                    Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                    Style="{ThemeResource TransparentButtonStyle}"
+                    ToolTipService.ToolTip="切换胶囊"
+                    Visibility="{x:Bind ViewModel.HasMultipleActive, Mode=OneWay}">
+                    <FontIcon
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="11"
+                        Glyph="&#xE8AB;" />
+                </Button>
+                <Button
+                    Width="26"
+                    Height="26"
+                    Padding="0"
+                    Command="{x:Bind ViewModel.CollapseCommand, Mode=OneWay}"
+                    CornerRadius="13"
+                    Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                    Style="{ThemeResource TransparentButtonStyle}"
+                    ToolTipService.ToolTip="收起为胶囊">
+                    <FontIcon
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="11"
+                        Glyph="&#xE70E;" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!--  横向区服预览卡片列表  -->
+        <GridView
+            Grid.Row="1"
+            HorizontalAlignment="Center"
+            IsItemClickEnabled="True"
+            ItemClick="OnServerCardClick"
+            ItemsSource="{x:Bind ViewModel.ServerOptions, Mode=OneWay}"
+            ScrollViewer.HorizontalScrollBarVisibility="Auto"
+            ScrollViewer.HorizontalScrollMode="Enabled"
+            ScrollViewer.VerticalScrollBarVisibility="Disabled"
+            ScrollViewer.VerticalScrollMode="Disabled"
+            SelectionMode="None">
+            <GridView.ItemContainerStyle>
+                <Style TargetType="GridViewItem">
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="Margin" Value="5,0" />
+                    <Setter Property="CornerRadius" Value="8" />
+                </Style>
+            </GridView.ItemContainerStyle>
+            <GridView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </GridView.ItemsPanel>
+            <GridView.ItemTemplate>
+                <DataTemplate x:DataType="model:ServerSelectOptionItem">
+                    <Grid
+                        Width="192"
+                        Height="98"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+                        CornerRadius="8"
+                        PointerCanceled="OnCardPointerExited"
+                        PointerEntered="OnCardPointerEntered"
+                        PointerExited="OnCardPointerExited">
+                        <Grid.Clip>
+                            <RectangleGeometry Rect="0,0,192,98" />
+                        </Grid.Clip>
+                        <Image Source="{x:Bind Background, Mode=OneWay}" Stretch="UniformToFill" />
+                        <Border
+                            Background="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                            CornerRadius="8"
+                            Opacity="0.68" />
+                        <StackPanel
+                            Margin="16,0"
+                            VerticalAlignment="Center"
+                            Spacing="4">
+                            <TextBlock
+                                FontSize="18"
+                                FontWeight="SemiBold"
+                                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                                Text="{x:Bind Display}" />
+                            <TextBlock
+                                FontSize="11.5"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="{x:Bind Region}" />
+                        </StackPanel>
+                        <Border
+                            BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                            BorderThickness="1.5"
+                            CornerRadius="8"
+                            IsHitTestVisible="False"
+                            Visibility="{x:Bind CurrentVisibility, Mode=OneWay}" />
+                        <FontIcon
+                            Margin="10"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="12"
+                            Foreground="{ThemeResource AccentFillColorDefaultBrush}"
+                            Glyph="&#xE73E;"
+                            Visibility="{x:Bind CurrentVisibility, Mode=OneWay}" />
+                    </Grid>
+                </DataTemplate>
+            </GridView.ItemTemplate>
+        </GridView>
+    </Grid>
 </UserControl>

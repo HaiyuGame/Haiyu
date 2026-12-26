@@ -1,6 +1,5 @@
 using System.Text;
 using Haiyu.Controls.Models;
-using Haiyu.Plugin.Services;
 using Waves.Api.Models.CloudGame;
 using Waves.Core.Common;
 using Waves.Core.Contracts.CloudGame;

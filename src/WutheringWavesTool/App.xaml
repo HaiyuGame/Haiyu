@@ -5,9 +5,9 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:control="using:Haiyu.Controls"
     xmlns:converter="using:Haiyu.Converter"
+    xmlns:islandStyles="using:Haiyu.DynamicIsland.Styles"
     xmlns:local="using:Haiyu"
     xmlns:media="using:CommunityToolkit.WinUI.Media"
-    xmlns:islandStyles="using:Haiyu.DynamicIsland.Styles"
     xmlns:property="using:Haiyu.Controls.Propertys"
     xmlns:tool="using:Haiyu.Common">
     <tool:ClientApplication.Resources>

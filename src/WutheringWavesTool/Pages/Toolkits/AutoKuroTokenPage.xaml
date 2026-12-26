@@ -6,7 +6,7 @@
     xmlns:adb="using:ChromeCDPSharp.Common"
     xmlns:controls="using:Haiyu.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:helper="using:Haiyu.Plugin.Services"
+    xmlns:helper="using:Haiyu.Controls"
     xmlns:local="using:Haiyu.Pages.Toolkits"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">

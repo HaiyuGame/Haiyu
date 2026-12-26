@@ -28,6 +28,11 @@ public sealed partial class StatusExtendedView : UserControl
                 ViewModel = vm;
             }
         };
+        Unloaded += (_, _) =>
+        {
+            Bindings.StopTracking();
+            ViewModel = null;
+        };
     }
 
     private static void OnViewModelChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
