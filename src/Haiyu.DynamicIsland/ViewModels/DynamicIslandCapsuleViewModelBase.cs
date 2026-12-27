@@ -1,5 +1,6 @@
 using Haiyu.DynamicIsland.Contracts;
 using Haiyu.DynamicIsland.Controls;
+using Haiyu.DynamicIsland.Models;
 
 namespace Haiyu.DynamicIsland.ViewModels;
 
@@ -67,7 +68,7 @@ public abstract partial class DynamicIslandCapsuleViewModelBase : ObservableObje
 
     public abstract string Kind { get; }
 
-    public virtual int Priority => 0;
+    public virtual DynamicIslandPriority Priority => DynamicIslandPriority.Media;
 
     public virtual bool CanExtend => false;
 

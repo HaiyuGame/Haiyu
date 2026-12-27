@@ -39,6 +39,42 @@
             </ui:SettingsCard>
             <ui:SettingsCard
                 Margin="0,5,0,0"
+                Description="{x:Bind ViewModel.MusicCacheFolder, Mode=OneWay}"
+                Header="音乐缓存目录"
+                Style="{ThemeResource HaiyuSettingsCardStyle}">
+                <ui:SettingsCard.HeaderIcon>
+                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8D6;" />
+                </ui:SettingsCard.HeaderIcon>
+                <ui:SettingsCard.Content>
+                    <StackPanel
+                        VerticalAlignment="Center"
+                        Orientation="Horizontal"
+                        Spacing="6">
+                        <Button
+                            Padding="12,6"
+                            Command="{x:Bind ViewModel.SelectMusicCacheFolderCommand}"
+                            Content="更改"
+                            Style="{ThemeResource TitleBarButtonStyle}" />
+                        <Button
+                            Padding="12,6"
+                            Command="{x:Bind ViewModel.OpenMusicCacheFolderCommand}"
+                            Content="打开"
+                            Style="{ThemeResource TitleBarButtonStyle}" />
+                        <Button
+                            Padding="12,6"
+                            Command="{x:Bind ViewModel.ResetMusicCacheFolderCommand}"
+                            Content="默认"
+                            Style="{ThemeResource TitleBarButtonStyle}" />
+                        <Button
+                            Padding="12,6"
+                            Command="{x:Bind ViewModel.DeleteMusicCacheCommand}"
+                            Content="清理"
+                            Style="{ThemeResource TitleBarButtonStyle}" />
+                    </StackPanel>
+                </ui:SettingsCard.Content>
+            </ui:SettingsCard>
+            <ui:SettingsCard
+                Margin="0,5,0,0"
                 Command="{x:Bind ViewModel.OpenConfigFolderCommand}"
                 Header="{x:Bind helper:LanguageService.GetString('Display_ConfigureFolders')}"
                 IsClickEnabled="True"

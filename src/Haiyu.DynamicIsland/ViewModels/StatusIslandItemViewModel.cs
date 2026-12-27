@@ -18,7 +18,7 @@ public sealed partial class StatusIslandItemViewModel : ObservableObject, IDynam
 
     public string Id => "status-demo";
     public string Kind => "status";
-    public int Priority => 20;
+    public DynamicIslandPriority Priority => DynamicIslandPriority.Status;
     public bool CanExtend => true;
     public bool IsActive => _isActive;
 

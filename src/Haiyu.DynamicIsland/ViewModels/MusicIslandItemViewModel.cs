@@ -1,7 +1,9 @@
 using Haiyu.Controls;
 using Haiyu.DynamicIsland.Contracts;
 using Haiyu.DynamicIsland.Controls;
+using Haiyu.DynamicIsland.Helpers;
 using Haiyu.DynamicIsland.Messages;
+using Haiyu.DynamicIsland.Models;
 using Haiyu.DynamicIsland.Models.Music;
 
 namespace Haiyu.DynamicIsland.ViewModels;
@@ -15,6 +17,7 @@ public sealed partial class MusicIslandItemViewModel
     private readonly Dictionary<MusicSourceId, MusicSchema> _schemas = new();
     private readonly Dictionary<MusicSourceId, Dictionary<int, Album>> _albumLookups = new();
     private readonly Dictionary<MusicSourceId, Dictionary<long, MusicTrack>> _trackLookups = new();
+    private readonly HashSet<string> _pendingCoverLoads = new(StringComparer.Ordinal);
     private CancellationTokenSource? _catalogCts;
     private DispatcherQueueTimer? _progressTimer;
     private MusicSchema? _browsingSchema;
@@ -58,6 +61,10 @@ public sealed partial class MusicIslandItemViewModel
             this,
             static (recipient, message) => _ = recipient.ToggleLikeTrackAsync(message.TrackItem)
         );
+        Messenger.Register<MusicIslandItemViewModel, RequestMusicCoverMessage>(
+            this,
+            static (recipient, message) => recipient.RequestCoverThumbnail(message.Source, message.CoverPath)
+        );
     }
 
     public IMusicPlayerService PlayerService => Service;
@@ -66,7 +73,7 @@ public sealed partial class MusicIslandItemViewModel
 
     public override string Kind => "music";
 
-    public override int Priority => 10;
+    public override DynamicIslandPriority Priority => DynamicIslandPriority.Media;
 
     public override bool CanExtend => true;
 
@@ -74,7 +81,7 @@ public sealed partial class MusicIslandItemViewModel
 
     public ObservableCollection<MusicCategoryItem> Categories { get; } = new();
 
-    public ObservableCollection<Album> FilteredAlbums { get; } = new();
+    public ObservableCollection<MusicAlbumItem> FilteredAlbums { get; } = new();
 
     public ObservableCollection<MusicTrackItem> PlaylistTracks { get; } = new();
 
@@ -184,10 +191,16 @@ public sealed partial class MusicIslandItemViewModel
     public partial MusicCategoryItem? SelectedCategory { get; set; }
 
     [ObservableProperty]
-    public partial Album? SelectedAlbum { get; set; }
+    public partial MusicAlbumItem? SelectedAlbum { get; set; }
 
     [ObservableProperty]
     public partial MusicTrackItem? SelectedTrack { get; set; }
+
+    [ObservableProperty]
+    public partial ImageSource? CurrentCoverImage { get; set; }
+
+    [ObservableProperty]
+    public partial ImageSource? CurrentCoverThumbnail { get; set; }
 
     public bool IsWuwaSelected => BrowsingSource == MusicSourceId.Wuwa;
 
@@ -202,8 +215,13 @@ public sealed partial class MusicIslandItemViewModel
         HasSearchQuery ? Visibility.Visible : Visibility.Collapsed;
 
     public bool IsFlatCatalogMode =>
-        _browsingSchema is { Categories.Count: 0 }
-        || (_browsingSchema is null && BrowsingSource == MusicSourceId.Punish);
+        _browsingSchema is not null && ShouldUseFlatMode(_browsingSchema);
+
+    private static bool ShouldUseFlatMode(MusicSchema schema) =>
+        schema.Categories.Count == 0;
+
+    private static bool ShouldIncludeAllTracksAlbumOption(MusicSchema schema, int albumCount) =>
+        albumCount > 1 && (schema.Source == MusicSourceId.Punish || schema.Categories.Count <= 1);
 
     public Visibility CategoriesVisibility =>
         IsFlatCatalogMode ? Visibility.Collapsed : Visibility.Visible;
@@ -420,7 +438,7 @@ public sealed partial class MusicIslandItemViewModel
         PopulateAlbumsForCategory(value);
     }
 
-    partial void OnSelectedAlbumChanged(Album? value)
+    partial void OnSelectedAlbumChanged(MusicAlbumItem? value)
     {
         if (_isSyncingCatalog)
         {
@@ -667,7 +685,7 @@ public sealed partial class MusicIslandItemViewModel
             UpdateCategorySelectionState(category);
             if (wasFavorites)
             {
-                PopulateAlbumsForCategory(category, SelectedAlbum);
+                PopulateAlbumsForCategory(category, SelectedAlbum?.Album);
             }
             return;
         }
@@ -700,6 +718,10 @@ public sealed partial class MusicIslandItemViewModel
         else if (IsFlatCatalogMode)
         {
             desiredQueueKey = $"{sourceKey}:all";
+        }
+        else if (SelectedAlbum is { IsAllAlbums: true })
+        {
+            desiredQueueKey = $"{sourceKey}:cat:{SelectedCategory?.Id ?? "all"}";
         }
         else
         {
@@ -850,7 +872,7 @@ public sealed partial class MusicIslandItemViewModel
         try
         {
             Categories.Clear();
-            bool isFlat = schema.Categories.Count == 0;
+            bool isFlat = ShouldUseFlatMode(schema);
             if (!isFlat)
             {
                 foreach (var category in schema.Categories)
@@ -872,9 +894,15 @@ public sealed partial class MusicIslandItemViewModel
                     ? Categories.FirstOrDefault(c => string.Equals(c.Id, defaultAlbum.CategoryId, StringComparison.Ordinal))
                     : Categories.FirstOrDefault();
 
+                int categoryAlbumCount = defaultCategory is null
+                    ? schema.Albums.Count
+                    : schema.Albums.Count(a => string.Equals(a.CategoryId, defaultCategory.Id, StringComparison.Ordinal));
+                var effectivePreferredAlbum = preferredAlbum
+                    ?? (ShouldIncludeAllTracksAlbumOption(schema, categoryAlbumCount) ? null : defaultAlbum);
+
                 SelectedCategory = defaultCategory;
                 UpdateCategorySelectionState(IsFavoritesViewActive ? null : defaultCategory);
-                PopulateAlbumsForCategory(defaultCategory, defaultAlbum);
+                PopulateAlbumsForCategory(defaultCategory, effectivePreferredAlbum);
             }
             else
             {
@@ -893,7 +921,9 @@ public sealed partial class MusicIslandItemViewModel
                 string sourceKey = MusicSourceRegistry.ToKey(schema.Source);
                 _activeQueueKey = isFlat
                     ? $"{sourceKey}:all"
-                    : $"{sourceKey}:album:{SelectedAlbum?.Id ?? 0}";
+                    : SelectedAlbum is { IsAllAlbums: true }
+                        ? $"{sourceKey}:cat:{SelectedCategory?.Id ?? "all"}"
+                        : $"{sourceKey}:album:{SelectedAlbum?.Id ?? 0}";
                 var initialTrack = Service.LastSource == schema.Source && Service.LastTrackId > 0
                     ? seedTracks.FirstOrDefault(t => t.Id == Service.LastTrackId) ?? seedTracks[0]
                     : seedTracks[0];
@@ -936,25 +966,46 @@ public sealed partial class MusicIslandItemViewModel
     private void PopulateAlbumsForCategory(MusicCategoryItem? category, Album? preferredAlbum = null)
     {
         FilteredAlbums.Clear();
-        if (_browsingSchema is null || _browsingSchema.Categories.Count == 0)
+        if (_browsingSchema is null || ShouldUseFlatMode(_browsingSchema))
         {
             SelectedAlbum = null;
             RefreshDisplayedTracks();
             return;
         }
 
-        IEnumerable<Album> albums = category is null
+        var categoryAlbums = (category is null
             ? _browsingSchema.Albums
-            : _browsingSchema.Albums.Where(a => string.Equals(a.CategoryId, category.Id, StringComparison.Ordinal));
+            : _browsingSchema.Albums.Where(a => string.Equals(a.CategoryId, category.Id, StringComparison.Ordinal)))
+            .ToList();
 
-        foreach (var album in albums)
+        if (ShouldIncludeAllTracksAlbumOption(_browsingSchema, categoryAlbums.Count))
         {
-            FilteredAlbums.Add(album);
+            int totalTracks = category is null
+                ? _browsingSchema.Tracks.Count
+                : _browsingSchema.Tracks.Count(t => string.Equals(t.CategoryId, category.Id, StringComparison.Ordinal));
+            var allAccent = category?.AccentColor ?? MusicSourceRegistry.GetDefaultAccent(_browsingSchema.Source);
+            FilteredAlbums.Add(MusicAlbumItem.CreateAllTracksItem(_browsingSchema.Source, totalTracks, allAccent));
         }
 
-        var next = preferredAlbum is not null && FilteredAlbums.Contains(preferredAlbum)
-            ? preferredAlbum
-            : FilteredAlbums.FirstOrDefault();
+        MusicAlbumItem? preferredItem = null;
+        foreach (var album in categoryAlbums)
+        {
+            var accent = ResolveTrackAccent(album.Source, album);
+            var glyph = ResolveCategoryGlyph(album.Source, album.CategoryId);
+            var albumItem = new MusicAlbumItem(album, accent, glyph);
+            if (TryGetCachedThumbnail(album.Source, album.CoverPath) is { } thumb)
+            {
+                albumItem.CoverImage = thumb;
+            }
+            FilteredAlbums.Add(albumItem);
+
+            if (preferredAlbum is not null && album.Id == preferredAlbum.Id)
+            {
+                preferredItem = albumItem;
+            }
+        }
+
+        var next = preferredItem ?? FilteredAlbums.FirstOrDefault();
 
         bool prevSync = _isSyncingCatalog;
         _isSyncingCatalog = true;
@@ -968,6 +1019,12 @@ public sealed partial class MusicIslandItemViewModel
         }
 
         RefreshDisplayedTracks();
+
+        // 仅优先加载当前选中专辑封面，其余专辑封面在展开下拉框时由 AlbumCoverLazyLoadBehavior 按需懒加载。
+        if (next is { IsAllAlbums: false, CoverImage: null, CoverPath: { Length: > 0 } selectedCover })
+        {
+            RequestCoverThumbnail(next.Source, selectedCover);
+        }
     }
 
     private void RefreshDisplayedTracks()
@@ -1009,6 +1066,12 @@ public sealed partial class MusicIslandItemViewModel
         {
             candidateTracks = _browsingSchema.Tracks;
         }
+        else if (SelectedAlbum is { IsAllAlbums: true })
+        {
+            candidateTracks = SelectedCategory is not null
+                ? _browsingSchema.Tracks.Where(t => string.Equals(t.CategoryId, SelectedCategory.Id, StringComparison.Ordinal))
+                : _browsingSchema.Tracks;
+        }
         else if (SelectedAlbum is not null)
         {
             int targetAlbumId = SelectedAlbum.Id;
@@ -1034,12 +1097,20 @@ public sealed partial class MusicIslandItemViewModel
             var glyph = ResolveCategoryGlyph(track.Source, album?.CategoryId ?? track.CategoryId);
             string subtitle = FormatTrackSubtitle(track, album);
 
-            var item = new MusicTrackItem(track, subtitle, accent, glyph)
+            var item = new MusicTrackItem(track, subtitle, accent, glyph, album?.CoverPath)
             {
                 IsCurrent = string.Equals(track.TrackKey, currentKey, StringComparison.Ordinal),
                 IsLiked = IsFavoritesViewActive || Service.IsFavorite(track.Source, track.Id),
+                CoverImage = TryGetCachedThumbnail(track.Source, album?.CoverPath),
             };
             PlaylistTracks.Add(item);
+        }
+
+        if (!IsFavoritesViewActive
+            && !IsFlatCatalogMode
+            && SelectedAlbum is { IsAllAlbums: false, CoverPath: { Length: > 0 } albumCover })
+        {
+            RequestCoverThumbnail(SelectedAlbum.Source, albumCover);
         }
 
         OnPropertyChanged(nameof(EmptyListVisibility));
@@ -1133,11 +1204,12 @@ public sealed partial class MusicIslandItemViewModel
         }
 
         Album = track.Source == MusicSourceId.Punish
-            ? "战双"
+            ? (album is { TrackCount: > 1 } ? album.Name : "战双")
             : (album?.Name ?? string.Empty);
         Artist = FormatTrackSubtitle(track, album);
         AccentColor = ResolveTrackAccent(track.Source, album);
         CurrentGlyph = ResolveCategoryGlyph(track.Source, album?.CategoryId ?? track.CategoryId);
+        ApplyCurrentTrackCover(track.TrackKey, track.Source, album?.CoverPath);
 
         DurationSeconds = track.DurationSeconds > 0
             ? track.DurationSeconds
@@ -1149,13 +1221,177 @@ public sealed partial class MusicIslandItemViewModel
         }
     }
 
+    private void ApplyCurrentTrackCover(string trackKey, MusicSourceId source, string? coverPath)
+    {
+        if (string.IsNullOrWhiteSpace(coverPath))
+        {
+            CurrentCoverImage = null;
+            CurrentCoverThumbnail = null;
+            return;
+        }
+
+        string cacheKey = BuildCoverCacheKey(source, coverPath);
+        string? localPath = Service.TryGetCachedCoverPath(source, coverPath);
+        if (localPath is not null)
+        {
+            CurrentCoverImage = DynamicIslandMusicCoverCache.GetOrCreate(cacheKey, localPath, isHero: true);
+            CurrentCoverThumbnail = DynamicIslandMusicCoverCache.GetOrCreate(cacheKey, localPath, isHero: false);
+            return;
+        }
+
+        // 先清空旧封面防止切歌时短暂显示上一张封面。
+        CurrentCoverImage = null;
+        CurrentCoverThumbnail = null;
+        _ = LoadCurrentTrackCoverAsync(trackKey, source, coverPath, cacheKey);
+    }
+
+    private async Task LoadCurrentTrackCoverAsync(
+        string trackKey,
+        MusicSourceId source,
+        string coverPath,
+        string cacheKey
+    )
+    {
+        string? localPath = await Service.EnsureCoverCachedAsync(source, coverPath);
+        if (IsDisposed || string.IsNullOrWhiteSpace(localPath))
+        {
+            return;
+        }
+
+        RunOnUIThread(() =>
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            var thumb = DynamicIslandMusicCoverCache.GetOrCreate(cacheKey, localPath, isHero: false);
+            ApplyCoverToMatchingItems(source, coverPath, thumb);
+
+            if (string.Equals(_displayedTrackKey, trackKey, StringComparison.Ordinal))
+            {
+                CurrentCoverImage = DynamicIslandMusicCoverCache.GetOrCreate(cacheKey, localPath, isHero: true);
+                CurrentCoverThumbnail = thumb;
+            }
+        });
+    }
+
+    private void RequestCoverThumbnail(MusicSourceId source, string coverPath)
+    {
+        if (IsDisposed || string.IsNullOrWhiteSpace(coverPath))
+        {
+            return;
+        }
+
+        string cacheKey = BuildCoverCacheKey(source, coverPath);
+        if (TryGetCachedThumbnail(source, coverPath) is { } ready)
+        {
+            ApplyCoverToMatchingItems(source, coverPath, ready);
+            return;
+        }
+
+        if (!_pendingCoverLoads.Add(cacheKey))
+        {
+            return;
+        }
+
+        _ = LoadCoverThumbnailAsync(source, coverPath, cacheKey);
+    }
+
+    private async Task LoadCoverThumbnailAsync(
+        MusicSourceId source,
+        string coverPath,
+        string cacheKey
+    )
+    {
+        try
+        {
+            string? localPath = await Service.EnsureCoverCachedAsync(source, coverPath);
+            if (IsDisposed || string.IsNullOrWhiteSpace(localPath))
+            {
+                return;
+            }
+
+            RunOnUIThread(() =>
+            {
+                if (IsDisposed)
+                {
+                    return;
+                }
+
+                var thumb = DynamicIslandMusicCoverCache.GetOrCreate(cacheKey, localPath, isHero: false);
+                ApplyCoverToMatchingItems(source, coverPath, thumb);
+            });
+        }
+        finally
+        {
+            _pendingCoverLoads.Remove(cacheKey);
+        }
+    }
+
+    private ImageSource? TryGetCachedThumbnail(MusicSourceId source, string? coverPath)
+    {
+        if (string.IsNullOrWhiteSpace(coverPath))
+        {
+            return null;
+        }
+
+        string cacheKey = BuildCoverCacheKey(source, coverPath);
+        if (DynamicIslandMusicCoverCache.TryGet(cacheKey, isHero: false) is { } inMemory)
+        {
+            return inMemory;
+        }
+
+        string? localPath = Service.TryGetCachedCoverPath(source, coverPath);
+        return localPath is not null
+            ? DynamicIslandMusicCoverCache.GetOrCreate(cacheKey, localPath, isHero: false)
+            : null;
+    }
+
+    private void ApplyCoverToMatchingItems(MusicSourceId source, string coverPath, ImageSource? image)
+    {
+        if (image is null)
+        {
+            return;
+        }
+
+        foreach (var trackItem in PlaylistTracks)
+        {
+            if (trackItem.Source == source
+                && string.Equals(trackItem.CoverPath, coverPath, StringComparison.Ordinal))
+            {
+                trackItem.CoverImage = image;
+            }
+        }
+
+        foreach (var albumItem in FilteredAlbums)
+        {
+            if (albumItem.Source == source
+                && string.Equals(albumItem.CoverPath, coverPath, StringComparison.Ordinal))
+            {
+                albumItem.CoverImage = image;
+            }
+        }
+    }
+
+    private static string BuildCoverCacheKey(MusicSourceId source, string coverPath) =>
+        $"{MusicSourceRegistry.ToKey(source)}:{coverPath.Trim()}";
+
     private static string FormatTrackSubtitle(MusicTrack track, Album? album)
     {
         if (track.Source == MusicSourceId.Punish)
         {
-            return string.IsNullOrWhiteSpace(track.Description)
-                ? "战双"
-                : track.Description;
+            string composer = string.IsNullOrWhiteSpace(track.Description)
+                ? string.Empty
+                : track.Description.Trim();
+            if (album is { TrackCount: > 1 } && !string.IsNullOrWhiteSpace(album.Name))
+            {
+                return string.IsNullOrWhiteSpace(composer)
+                    ? album.Name
+                    : $"{album.Name} · {composer}";
+            }
+
+            return string.IsNullOrWhiteSpace(composer) ? "战双" : composer;
         }
 
         if (album is not null)
@@ -1428,9 +1664,12 @@ public sealed partial class MusicIslandItemViewModel
         Categories.Clear();
         FilteredAlbums.Clear();
         PlaylistTracks.Clear();
+        _pendingCoverLoads.Clear();
         _schemas.Clear();
         _albumLookups.Clear();
         _trackLookups.Clear();
+        CurrentCoverImage = null;
+        CurrentCoverThumbnail = null;
         _browsingSchema = null;
     }
 }

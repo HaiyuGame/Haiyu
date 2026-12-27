@@ -210,7 +210,7 @@
                     </StackPanel>
                 </ScrollViewer>
 
-                <!--  专辑选择器（仅鸣潮常规浏览模式显示）  -->
+                <!--  专辑选择器（常规浏览模式显示）  -->
                 <ComboBox
                     HorizontalAlignment="Stretch"
                     FontSize="12"
@@ -219,11 +219,42 @@
                     SelectedItem="{x:Bind ViewModel.SelectedAlbum, Mode=TwoWay}"
                     Visibility="{x:Bind ViewModel.AlbumPickerVisibility, Mode=OneWay}">
                     <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="musicModel:Album">
-                            <TextBlock
-                                FontSize="12"
-                                Text="{x:Bind Name}"
-                                TextTrimming="CharacterEllipsis" />
+                        <DataTemplate x:DataType="musicModel:MusicAlbumItem">
+                            <Grid ColumnSpacing="8">
+                                <i:Interaction.Behaviors>
+                                    <behaviors:AlbumCoverLazyLoadBehavior />
+                                </i:Interaction.Behaviors>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Grid
+                                    Width="22"
+                                    Height="22"
+                                    VerticalAlignment="Center"
+                                    Background="{x:Bind music:MusicExtendedView.CreateAccentBrush(AccentColor)}"
+                                    CornerRadius="5">
+                                    <FontIcon
+                                        FontFamily="Segoe Fluent Icons"
+                                        FontSize="10"
+                                        Foreground="#FFFFFFFF"
+                                        Glyph="{x:Bind Glyph}" />
+                                    <Image Source="{x:Bind CoverImage, Mode=OneWay}" Stretch="UniformToFill" />
+                                </Grid>
+                                <TextBlock
+                                    Grid.Column="1"
+                                    VerticalAlignment="Center"
+                                    FontSize="12"
+                                    Text="{x:Bind Name}"
+                                    TextTrimming="CharacterEllipsis" />
+                                <TextBlock
+                                    Grid.Column="2"
+                                    VerticalAlignment="Center"
+                                    FontSize="10.5"
+                                    Foreground="{ThemeResource DynamicIslandTertiaryForegroundBrush}"
+                                    Text="{x:Bind TrackCountLabel}" />
+                            </Grid>
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
@@ -249,6 +280,7 @@
                 SelectionMode="None">
                 <i:Interaction.Behaviors>
                     <behaviors:ItemClickCommandBehavior Command="{x:Bind ViewModel.SelectTrackCommand, Mode=OneWay}" />
+                    <behaviors:TrackCoverLazyLoadBehavior />
                 </i:Interaction.Behaviors>
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="musicModel:MusicTrackItem">
@@ -266,9 +298,9 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
-                                <Border
-                                    Width="30"
-                                    Height="30"
+                                <Grid
+                                    Width="32"
+                                    Height="32"
                                     Background="{x:Bind music:MusicExtendedView.CreateAccentBrush(AccentColor)}"
                                     CornerRadius="8">
                                     <FontIcon
@@ -276,7 +308,8 @@
                                         FontSize="12"
                                         Foreground="#FFFFFFFF"
                                         Glyph="{x:Bind Glyph}" />
-                                </Border>
+                                    <Image Source="{x:Bind CoverImage, Mode=OneWay}" Stretch="UniformToFill" />
+                                </Grid>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock
                                         FontSize="12.5"

@@ -120,8 +120,8 @@ public sealed partial class DynamicIslandHostViewModel : ObservableObject, IDisp
     [RelayCommand]
     private void OpenMusicCapsule()
     {
-        // 按需懒加载激活音乐胶囊，不触发任何批量预载。
-        _service.Activate("music", DynamicIslandState.Expanded);
+        // 用户主动点击待机圆点打开音乐胶囊时，直接切换焦点不受自动优先级抢占限制。
+        _service.SwitchTo("music", DynamicIslandState.Expanded);
         NotifyFlags();
     }
 

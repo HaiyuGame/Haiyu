@@ -1,4 +1,5 @@
 using Haiyu.DynamicIsland.Controls;
+using Haiyu.DynamicIsland.Models;
 
 namespace Haiyu.DynamicIsland.Contracts;
 
@@ -16,9 +17,9 @@ public interface IDynamicIslandItem
     string Kind { get; }
 
     /// <summary>
-    /// 多个胶囊同时活跃时，数值越高优先级越高。
+    /// 固定四级优先级（1 级最高 → 4 级最低），自动显示与排序严格按枚举数值升序执行。
     /// </summary>
-    int Priority { get; }
+    DynamicIslandPriority Priority { get; }
 
     bool IsActive { get; }
 

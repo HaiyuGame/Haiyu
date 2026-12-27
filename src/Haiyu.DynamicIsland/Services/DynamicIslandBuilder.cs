@@ -52,7 +52,7 @@ public sealed class DynamicIslandBuilder
     public DynamicIslandBuilder AddLazyCapsule<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TCapsule>(
         string id,
         string kind,
-        int priority = 0,
+        DynamicIslandPriority priority = DynamicIslandPriority.Media,
         bool isPreloaded = false
     )
         where TCapsule : class, IDynamicIslandItem
@@ -88,7 +88,7 @@ public sealed class DynamicIslandBuilder
         [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TServiceImpl>(
         string id,
         string kind,
-        int priority = 0,
+        DynamicIslandPriority priority = DynamicIslandPriority.Media,
         bool isPreloaded = false
     )
         where TCapsule : class, IDynamicIslandItem

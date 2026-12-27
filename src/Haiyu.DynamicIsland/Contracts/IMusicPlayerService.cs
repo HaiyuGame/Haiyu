@@ -110,7 +110,21 @@ public interface IMusicPlayerService : IAsyncDisposable, IDisposable
 
     Task PauseTask();
 
+    string CacheDirectory { get; }
+
+    Task SetCacheDirectoryAsync(string? directory, CancellationToken cancellationToken = default);
+
     void Seek(TimeSpan position);
+
+    Uri? ResolveCoverUri(MusicSourceId source, string? coverPath);
+
+    string? TryGetCachedCoverPath(MusicSourceId source, string? coverPath);
+
+    Task<string?> EnsureCoverCachedAsync(
+        MusicSourceId source,
+        string? coverPath,
+        CancellationToken cancellationToken = default
+    );
 
     void SetSpectrumConsumerActive(bool active);
 

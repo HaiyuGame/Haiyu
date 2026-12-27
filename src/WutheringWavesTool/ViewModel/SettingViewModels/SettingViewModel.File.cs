@@ -1,5 +1,6 @@
 using System.Security.Principal;
 using Haiyu.Common.KuroWebView;
+using Haiyu.DynamicIsland.Helpers;
 using Haiyu.Models.Wrapper;
 using Haiyu.Plugin.Extensions;
 using Microsoft.WindowsAppSDK;
@@ -31,6 +32,9 @@ partial class SettingViewModel
     public partial string RpcToken { get; set; }
 
     [ObservableProperty]
+    public partial string MusicCacheFolder { get; set; } = AppSettings.MusicCacheFolder;
+
+    [ObservableProperty]
     public partial WebViewRuntimeWrapper? WebViewRuntimeItem { get; set; }
 
     [ObservableProperty]
@@ -45,6 +49,14 @@ partial class SettingViewModel
         RunType = RuntimeFeature.IsDynamicCodeCompiled ? "JIT" : "AOT";
         FrameworkType = RuntimeInformation.FrameworkDescription;
         await LoadWebViewRuntimeModeAsync();
+        await LoadMusicCacheFolderAsync();
+    }
+
+    private async Task LoadMusicCacheFolderAsync()
+    {
+        string effective = await AppSettings.GetEffectiveMusicCacheFolderAsync(LifetimeToken);
+        MusicCacheFolder = effective;
+        await MusicPlayerService.SetCacheDirectoryAsync(effective, LifetimeToken);
     }
 
     private async Task LoadWebViewRuntimeModeAsync()
@@ -127,6 +139,80 @@ partial class SettingViewModel
                 Directory.Delete(AppSettings.WebCacheFolder, true);
             });
         }
+    }
+
+    [RelayCommand]
+    async Task SelectMusicCacheFolderAsync()
+    {
+        var folder = await PickersService.GetFolderPicker();
+        if (folder is null || string.IsNullOrWhiteSpace(folder.Path))
+        {
+            return;
+        }
+
+        string targetPath = folder.Path.Trim();
+        await AppSettings.SetMusicCachePathAsync(targetPath);
+        MusicCacheFolder = targetPath;
+        await MusicPlayerService.SetCacheDirectoryAsync(targetPath);
+        await WindowManager.Shell.TipShow.ShowMessageAsync("音乐缓存目录已更新", Symbol.Accept);
+    }
+
+    [RelayCommand]
+    async Task ResetMusicCacheFolderAsync()
+    {
+        string defaultPath = AppSettings.MusicCacheFolder;
+        await AppSettings.SetMusicCachePathAsync(string.Empty);
+        MusicCacheFolder = defaultPath;
+        await MusicPlayerService.SetCacheDirectoryAsync(defaultPath);
+        await WindowManager.Shell.TipShow.ShowMessageAsync("已恢复默认音乐缓存目录", Symbol.Accept);
+    }
+
+    [RelayCommand]
+    void OpenMusicCacheFolder()
+    {
+        string targetPath = string.IsNullOrWhiteSpace(MusicCacheFolder)
+            ? AppSettings.MusicCacheFolder
+            : MusicCacheFolder;
+        try
+        {
+            Directory.CreateDirectory(targetPath);
+        }
+        catch { }
+
+        WindowExtension.ShellExecute(
+            IntPtr.Zero,
+            "open",
+            targetPath,
+            null,
+            null,
+            WindowExtension.SW_SHOWNORMAL
+        );
+    }
+
+    [RelayCommand]
+    async Task DeleteMusicCacheAsync()
+    {
+        string targetPath = string.IsNullOrWhiteSpace(MusicCacheFolder)
+            ? AppSettings.MusicCacheFolder
+            : MusicCacheFolder;
+
+        if (Directory.Exists(targetPath))
+        {
+            await Task.Run(() =>
+            {
+                foreach (string file in Directory.EnumerateFiles(targetPath, "*", SearchOption.AllDirectories))
+                {
+                    try
+                    {
+                        File.Delete(file);
+                    }
+                    catch { }
+                }
+            });
+        }
+
+        DynamicIslandMusicCoverCache.Clear();
+        await WindowManager.Shell.TipShow.ShowMessageAsync("音乐缓存已清理", Symbol.Accept);
     }
 
     [RelayCommand]

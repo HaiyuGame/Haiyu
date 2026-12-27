@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using Haiyu.DynamicIsland.Contracts;
@@ -9,6 +10,8 @@ using Windows.Media.Audio;
 using Windows.Media.Core;
 using Windows.Media.Playback;
 using Windows.Media.Render;
+using Windows.Storage;
+using Windows.Storage.Streams;
 
 namespace Haiyu.DynamicIsland.Views.Music.Services;
 
@@ -25,6 +28,8 @@ public sealed class MusicPlayerService : IMusicPlayerService
     private readonly MusicPlayerSettings _musicPlayerSettings;
     private readonly AudioSpectrumAnalyzer _spectrumAnalyzer = new();
     private readonly SemaphoreSlim _graphLock = new(1, 1);
+    private readonly SemaphoreSlim _coverDownloadSemaphore = new(4, 4);
+    private readonly ConcurrentDictionary<string, Task<string?>> _inflightCoverDownloads = new(StringComparer.Ordinal);
     private readonly object _initLock = new();
     private readonly object _playlistLock = new();
     private readonly List<MusicTrack> _playlist = new();
@@ -34,7 +39,7 @@ public sealed class MusicPlayerService : IMusicPlayerService
     private readonly Stack<string> _playHistory = new();
     private readonly HashSet<string> _favoriteTrackKeys = new(StringComparer.Ordinal);
     private readonly List<string> _favoriteTrackKeyOrder = new();
-    private readonly string _cacheDirectory;
+    private volatile string _cacheDirectory = AppSettings.MusicCacheFolder;
 
     private HttpClient? _httpClient;
     private MediaPlayer? _smtcPlayer;
@@ -84,13 +89,9 @@ public sealed class MusicPlayerService : IMusicPlayerService
         _appSettings = appSettings ?? throw new ArgumentNullException(nameof(appSettings));
         _systemProxySettings = systemProxySettings ?? throw new ArgumentNullException(nameof(systemProxySettings));
         _musicPlayerSettings = musicPlayerSettings ?? throw new ArgumentNullException(nameof(musicPlayerSettings));
-        _cacheDirectory = System.IO.Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Haiyu",
-            "Cache",
-            "Music"
-        );
     }
+
+    public string CacheDirectory => _cacheDirectory;
 
     public string MusicSechemaUrl => MusicSourceRegistry.GetCatalogUrl(_lastSource);
 
@@ -292,8 +293,32 @@ public sealed class MusicPlayerService : IMusicPlayerService
 
         EnsureHttpClient();
         EnsureSmtcBridge();
-        CleanupStaleTempFiles();
         await LoadPreferencesAsync();
+        CleanupStaleTempFiles();
+    }
+
+    public Task SetCacheDirectoryAsync(string? directory, CancellationToken cancellationToken = default)
+    {
+        if (_disposed)
+        {
+            return Task.CompletedTask;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        string target = string.IsNullOrWhiteSpace(directory)
+            ? AppSettings.MusicCacheFolder
+            : directory.Trim();
+        _cacheDirectory = target;
+        try
+        {
+            Directory.CreateDirectory(target);
+        }
+        catch (Exception ex)
+        {
+            _loggerService.WriteError($"音乐缓存目录创建失败 ({target}): {ex.Message}");
+        }
+        CleanupStaleTempFiles();
+        return Task.CompletedTask;
     }
 
     public void SetSpectrumConsumerActive(bool active)
@@ -363,7 +388,8 @@ public sealed class MusicPlayerService : IMusicPlayerService
     {
         try
         {
-            if (!Directory.Exists(_cacheDirectory))
+            string cacheRoot = _cacheDirectory;
+            if (!Directory.Exists(cacheRoot))
             {
                 return;
             }
@@ -371,9 +397,11 @@ public sealed class MusicPlayerService : IMusicPlayerService
             var thresholdUtc = DateTime.UtcNow.AddMinutes(-10);
             var directories = new[]
             {
-                _cacheDirectory,
-                System.IO.Path.Combine(_cacheDirectory, MusicSourceRegistry.WuwaKey),
-                System.IO.Path.Combine(_cacheDirectory, MusicSourceRegistry.PunishKey),
+                cacheRoot,
+                System.IO.Path.Combine(cacheRoot, MusicSourceRegistry.WuwaKey),
+                System.IO.Path.Combine(cacheRoot, MusicSourceRegistry.PunishKey),
+                System.IO.Path.Combine(cacheRoot, "covers", MusicSourceRegistry.WuwaKey),
+                System.IO.Path.Combine(cacheRoot, "covers", MusicSourceRegistry.PunishKey),
             };
             foreach (string dir in directories)
             {
@@ -430,12 +458,14 @@ public sealed class MusicPlayerService : IMusicPlayerService
             string lastSourceRaw = await _musicPlayerSettings.GetLastSourceAsync();
             long lastTrackId = await _musicPlayerSettings.GetLastTrackIdAsync();
             int lastAlbumId = await _musicPlayerSettings.GetLastAlbumIdAsync();
+            string cacheDirectory = await _appSettings.GetEffectiveMusicCacheFolderAsync();
 
             if (_disposed)
             {
                 return;
             }
 
+            _cacheDirectory = cacheDirectory;
             _volume = volume;
             _isMuted = isMuted;
             _playbackMode = playbackMode;
@@ -1344,12 +1374,14 @@ public sealed class MusicPlayerService : IMusicPlayerService
         try
         {
             string albumName = string.Empty;
+            string? coverPath = null;
             lock (_playlistLock)
             {
                 if (_albumMaps.TryGetValue(track.Source, out var albumMap)
                     && albumMap.TryGetValue(track.AlbumId, out var album))
                 {
                     albumName = album.Name;
+                    coverPath = album.CoverPath;
                 }
             }
 
@@ -1358,7 +1390,7 @@ public sealed class MusicPlayerService : IMusicPlayerService
             updater.MusicProperties.Title = track.Title;
             if (track.Source == MusicSourceId.Punish)
             {
-                updater.MusicProperties.AlbumTitle = "战双帕弥什";
+                updater.MusicProperties.AlbumTitle = string.IsNullOrWhiteSpace(albumName) ? "战双帕弥什" : albumName;
                 updater.MusicProperties.Artist = string.IsNullOrWhiteSpace(track.Description)
                     ? "战双帕弥什"
                     : track.Description;
@@ -1370,6 +1402,43 @@ public sealed class MusicPlayerService : IMusicPlayerService
                     ? albumName
                     : $"{albumName} · {track.LanguageLabel}".Trim(' ', '·');
             }
+            updater.Update();
+
+            if (!string.IsNullOrWhiteSpace(coverPath))
+            {
+                _ = ApplySmtcThumbnailAsync(track.TrackKey, track.Source, coverPath);
+            }
+        }
+        catch { }
+    }
+
+    private async Task ApplySmtcThumbnailAsync(string trackKey, MusicSourceId source, string coverPath)
+    {
+        try
+        {
+            string? localPath = TryGetCachedCoverPath(source, coverPath)
+                ?? await EnsureCoverCachedAsync(source, coverPath).ConfigureAwait(false);
+            if (_disposed
+                || string.IsNullOrWhiteSpace(localPath)
+                || !string.Equals(_currentTrackKey, trackKey, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            var smtc = _smtc;
+            if (smtc is null)
+            {
+                return;
+            }
+
+            var storageFile = await StorageFile.GetFileFromPathAsync(localPath);
+            if (_disposed || !string.Equals(_currentTrackKey, trackKey, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            var updater = smtc.DisplayUpdater;
+            updater.Thumbnail = RandomAccessStreamReference.CreateFromFile(storageFile);
             updater.Update();
         }
         catch { }
@@ -1563,7 +1632,8 @@ public sealed class MusicPlayerService : IMusicPlayerService
 
     private async Task<string> EnsureTrackCachedAsync(MusicTrack track, CancellationToken cancellationToken)
     {
-        string sourceDir = System.IO.Path.Combine(_cacheDirectory, MusicSourceRegistry.ToKey(track.Source));
+        string cacheRoot = _cacheDirectory;
+        string sourceDir = System.IO.Path.Combine(cacheRoot, MusicSourceRegistry.ToKey(track.Source));
         Directory.CreateDirectory(sourceDir);
 
         string extension = string.IsNullOrWhiteSpace(track.Format)
@@ -1576,10 +1646,10 @@ public sealed class MusicPlayerService : IMusicPlayerService
             return cachePath;
         }
 
-        // 向下兼容旧版鸣潮缓存目录，避免升级后重复下载已缓存曲目。
+        // 向下兼容旧版鸣潮缓存目录（若当前缓存根目录下存在平铺音频文件则直接复用）。
         if (track.Source == MusicSourceId.Wuwa)
         {
-            string legacyPath = System.IO.Path.Combine(_cacheDirectory, $"{track.Id}.{extension}");
+            string legacyPath = System.IO.Path.Combine(cacheRoot, $"{track.Id}.{extension}");
             if (IsCacheFileValid(legacyPath, track.SizeBytes))
             {
                 return legacyPath;
@@ -1649,6 +1719,185 @@ public sealed class MusicPlayerService : IMusicPlayerService
         return expectedSize <= 0 || info.Length == expectedSize;
     }
 
+    public Uri? ResolveCoverUri(MusicSourceId source, string? coverPath)
+    {
+        if (string.IsNullOrWhiteSpace(coverPath))
+        {
+            return null;
+        }
+
+        if (Uri.TryCreate(coverPath, UriKind.Absolute, out var absoluteUri))
+        {
+            return absoluteUri;
+        }
+
+        string baseUrl = MusicSourceRegistry.GetBaseUrl(source);
+        string combined = $"{baseUrl.TrimEnd('/')}/{coverPath.TrimStart('/')}";
+        return Uri.TryCreate(combined, UriKind.Absolute, out var uri) ? uri : null;
+    }
+
+    public string? TryGetCachedCoverPath(MusicSourceId source, string? coverPath)
+    {
+        string? localPath = GetCoverCacheFilePath(source, coverPath);
+        if (localPath is null || !File.Exists(localPath))
+        {
+            return null;
+        }
+
+        try
+        {
+            return new FileInfo(localPath).Length > 0 ? localPath : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public async Task<string?> EnsureCoverCachedAsync(
+        MusicSourceId source,
+        string? coverPath,
+        CancellationToken cancellationToken = default
+    )
+    {
+        if (_disposed || string.IsNullOrWhiteSpace(coverPath))
+        {
+            return null;
+        }
+
+        string? cached = TryGetCachedCoverPath(source, coverPath);
+        if (cached is not null)
+        {
+            return cached;
+        }
+
+        string? localPath = GetCoverCacheFilePath(source, coverPath);
+        var remoteUri = ResolveCoverUri(source, coverPath);
+        if (localPath is null || remoteUri is null)
+        {
+            return null;
+        }
+
+        string dedupeKey = $"{MusicSourceRegistry.ToKey(source)}:{coverPath.Trim()}";
+        var task = _inflightCoverDownloads.GetOrAdd(
+            dedupeKey,
+            _ => DownloadCoverCoreAsync(dedupeKey, remoteUri, localPath)
+        );
+
+        try
+        {
+            return await task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return null;
+        }
+    }
+
+    private string? GetCoverCacheFilePath(MusicSourceId source, string? coverPath)
+    {
+        if (string.IsNullOrWhiteSpace(coverPath))
+        {
+            return null;
+        }
+
+        string normalized = coverPath.Trim().Replace('\\', '/');
+        string fileName = System.IO.Path.GetFileName(normalized);
+        if (string.IsNullOrWhiteSpace(fileName))
+        {
+            return null;
+        }
+
+        foreach (char invalid in System.IO.Path.GetInvalidFileNameChars())
+        {
+            fileName = fileName.Replace(invalid, '_');
+        }
+
+        return System.IO.Path.Combine(
+            _cacheDirectory,
+            "covers",
+            MusicSourceRegistry.ToKey(source),
+            fileName
+        );
+    }
+
+    private async Task<string?> DownloadCoverCoreAsync(
+        string dedupeKey,
+        Uri remoteUri,
+        string localPath
+    )
+    {
+        bool acquired = false;
+        string tempPath = $"{localPath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            if (_disposed)
+            {
+                return null;
+            }
+
+            await _coverDownloadSemaphore.WaitAsync().ConfigureAwait(false);
+            acquired = true;
+
+            if (_disposed)
+            {
+                return null;
+            }
+
+            if (File.Exists(localPath) && new FileInfo(localPath).Length > 0)
+            {
+                return localPath;
+            }
+
+            string? dir = System.IO.Path.GetDirectoryName(localPath);
+            if (!string.IsNullOrWhiteSpace(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            var client = EnsureHttpClient();
+            using var response = await client.GetAsync(
+                remoteUri,
+                HttpCompletionOption.ResponseHeadersRead
+            ).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+
+            await using (var remoteStream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
+            await using (var localStream = new FileStream(
+                tempPath,
+                FileMode.Create,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 32768,
+                useAsync: true
+            ))
+            {
+                await remoteStream.CopyToAsync(localStream).ConfigureAwait(false);
+            }
+
+            File.Move(tempPath, localPath, overwrite: true);
+            return localPath;
+        }
+        catch (Exception ex)
+        {
+            TryDeleteFile(tempPath);
+            _loggerService.WriteError($"专辑封面下载失败 ({remoteUri}): {ex.Message}");
+            return null;
+        }
+        finally
+        {
+            if (acquired)
+            {
+                try
+                {
+                    _coverDownloadSemaphore.Release();
+                }
+                catch (ObjectDisposedException) { }
+            }
+            _inflightCoverDownloads.TryRemove(dedupeKey, out _);
+        }
+    }
+
     private Uri ResolveTrackUri(MusicTrack track)
     {
         if (Uri.TryCreate(track.Path, UriKind.Absolute, out var absoluteUri))
@@ -1656,10 +1905,8 @@ public sealed class MusicPlayerService : IMusicPlayerService
             return absoluteUri;
         }
 
-        string? schemaBaseUrl = GetCachedSchema(track.Source)?.BaseUrl;
-        string baseUrl = string.IsNullOrWhiteSpace(schemaBaseUrl)
-            ? MusicSourceRegistry.GetBaseUrl(track.Source)
-            : schemaBaseUrl;
+        // 始终以注册表中的最新 R2 基地址为准，避免清单内旧 baseUrl 或空值导致 404。
+        string baseUrl = MusicSourceRegistry.GetBaseUrl(track.Source);
         string combined = $"{baseUrl.TrimEnd('/')}/{track.Path.TrimStart('/')}";
         return new Uri(combined, UriKind.Absolute);
     }
@@ -1934,6 +2181,8 @@ public sealed class MusicPlayerService : IMusicPlayerService
 
         _spectrumAnalyzer.Reset();
         _graphLock.Dispose();
+        _coverDownloadSemaphore.Dispose();
+        _inflightCoverDownloads.Clear();
 
         lock (_playlistLock)
         {

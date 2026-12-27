@@ -33,7 +33,7 @@ public sealed partial class ServerSelectIslandItemViewModel
 
     public override string Kind => "server-select";
 
-    public override int Priority => 30;
+    public override DynamicIslandPriority Priority => DynamicIslandPriority.Context;
 
     public override bool CanExtend => false;
 

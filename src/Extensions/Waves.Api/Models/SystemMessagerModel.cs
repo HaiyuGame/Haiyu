@@ -22,7 +22,18 @@ public class SystemMessagerModel
     }
 
     public string TimeString { get; set; }
+
+    /// <summary>
+    /// 可选消息标题，为空时按级别显示默认标题。
+    /// </summary>
+    public string? Title { get; set; }
+
     public string Message { get; set; }
+
+    /// <summary>
+    /// 消息严重级别，默认普通信息，兼容既有调用方。
+    /// </summary>
+    public SystemMessageLevel Level { get; set; } = SystemMessageLevel.Info;
 
     /// <summary>
     /// 延迟关闭，0为不关闭

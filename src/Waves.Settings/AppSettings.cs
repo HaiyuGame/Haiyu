@@ -39,6 +39,7 @@ namespace Waves.Settings;
     JsonTypeInfoPropertyName = nameof(AppSettingJsonContext.Default.MainWindowSetting)
 )]
 [Settings<string>(Name = "ABIRuntimePackagePath", Nullable = true)]
+[Settings<string>(Name = "MusicCachePath", Nullable = true)]
 public partial class AppSettings : SettingBase
 {
     public static string BassFolder =>
@@ -54,6 +55,8 @@ public partial class AppSettings : SettingBase
     public static string ScreenCaptures => BassFolder + "\\ScreenCaptures";
 
     public static string WebCacheFolder => BassFolder + "\\WebCache";
+
+    public static string MusicCacheFolder => Path.Combine(BassFolder, "MusicCache");
 
     public static string ColorGameFolder => BassFolder + "\\ColorGameFolder";
 
@@ -94,6 +97,12 @@ public partial class AppSettings : SettingBase
     {
         await WriteAsync(Math.Clamp(value, 1, 4).ToString(), "MaxIoConcurrent", ct)
             .ConfigureAwait(false);
+    }
+
+    public async Task<string> GetEffectiveMusicCacheFolderAsync(CancellationToken ct = default)
+    {
+        var configured = await GetMusicCachePathAsync(ct).ConfigureAwait(false);
+        return string.IsNullOrWhiteSpace(configured) ? MusicCacheFolder : configured.Trim();
     }
 }
 

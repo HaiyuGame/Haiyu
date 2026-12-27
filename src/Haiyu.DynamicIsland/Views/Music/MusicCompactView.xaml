@@ -17,18 +17,21 @@
             <ColumnDefinition Width="Auto" />
         </Grid.ColumnDefinitions>
 
-        <Border
+        <Grid
             Width="24"
             Height="24"
             VerticalAlignment="Center"
             Background="{x:Bind CreateAccentBrush(ViewModel.AccentColor), Mode=OneWay}"
-            CornerRadius="12">
+            CornerRadius="7">
             <FontIcon
                 FontFamily="Segoe Fluent Icons"
                 FontSize="12"
                 Foreground="#FFFFFFFF"
                 Glyph="{x:Bind ViewModel.CurrentGlyph, Mode=OneWay}" />
-        </Border>
+            <Image
+                Source="{x:Bind ViewModel.CurrentCoverThumbnail, Mode=OneWay}"
+                Stretch="UniformToFill" />
+        </Grid>
 
         <TextBlock
             Grid.Column="1"

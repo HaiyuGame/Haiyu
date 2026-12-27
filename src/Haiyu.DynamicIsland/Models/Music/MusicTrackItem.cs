@@ -9,12 +9,19 @@ namespace Haiyu.DynamicIsland.Models.Music;
 /// </summary>
 public sealed partial class MusicTrackItem : ObservableObject
 {
-    public MusicTrackItem(MusicTrack track, string subtitle, Color accentColor, string glyph)
+    public MusicTrackItem(
+        MusicTrack track,
+        string subtitle,
+        Color accentColor,
+        string glyph,
+        string? coverPath = null
+    )
     {
         Track = track;
         Subtitle = subtitle;
         AccentColor = accentColor;
         Glyph = glyph;
+        CoverPath = coverPath;
     }
 
     public MusicTrack Track { get; }
@@ -32,6 +39,11 @@ public sealed partial class MusicTrackItem : ObservableObject
     public Color AccentColor { get; }
 
     public string Glyph { get; }
+
+    public string? CoverPath { get; }
+
+    [ObservableProperty]
+    public partial ImageSource? CoverImage { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CurrentVisibility))]

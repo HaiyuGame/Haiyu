@@ -8,7 +8,7 @@ public static class MusicSourceRegistry
     public const string WuwaKey = "wuwa";
     public const string PunishKey = "punish";
 
-    public const string WuwaBaseUrl = "https://fast.haiyu.party/music";
+    public const string WuwaBaseUrl = "https://fast.haiyu.party/waves-music";
     public const string PunishBaseUrl = "https://fast.haiyu.party/punish-music";
 
     public const string WuwaIconUri = "ms-appx:///Assets/GameIcons/global.ico";

@@ -12,7 +12,7 @@ public sealed class DynamicIslandCapsuleDescriptor
 
     public required string Kind { get; init; }
 
-    public int Priority { get; init; }
+    public DynamicIslandPriority Priority { get; init; } = DynamicIslandPriority.Media;
 
     /// <summary>
     /// 是否挂载到待机同心圆点预载列表中。

@@ -36,13 +36,23 @@
                 </Grid.ColumnDefinitions>
 
                 <Grid Width="52" Height="52">
-                    <Border Background="{x:Bind CreateAccentBrush(ViewModel.AccentColor), Mode=OneWay}" CornerRadius="14">
+                    <Grid
+                        Background="{x:Bind CreateAccentBrush(ViewModel.AccentColor), Mode=OneWay}"
+                        CornerRadius="12">
                         <FontIcon
                             FontFamily="Segoe Fluent Icons"
                             FontSize="22"
                             Foreground="#FFFFFFFF"
                             Glyph="{x:Bind ViewModel.CurrentGlyph, Mode=OneWay}" />
-                    </Border>
+                        <Image
+                            Source="{x:Bind ViewModel.CurrentCoverImage, Mode=OneWay}"
+                            Stretch="UniformToFill" />
+                        <Border
+                            BorderBrush="#28FFFFFF"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            IsHitTestVisible="False" />
+                    </Grid>
                     <ProgressRing
                         Width="22"
                         Height="22"

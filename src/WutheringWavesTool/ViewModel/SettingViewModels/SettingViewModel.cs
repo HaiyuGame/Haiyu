@@ -1,3 +1,4 @@
+using Haiyu.DynamicIsland.Contracts;
 using Haiyu.Models.Settings;
 using Haiyu.ViewModel.OOBEViewModels;
 using Waves.Core.Helpers;
@@ -20,7 +21,8 @@ public sealed partial class SettingViewModel : ViewModelBase
         LanguageSelectViewModel languageSelectViewModel,
         RpcSettings rpcSettings,
         SettingNavigation settingNavigation,
-        SystemProxySettings systemProxySettings
+        SystemProxySettings systemProxySettings,
+        IMusicPlayerService musicPlayerService
     )
     {
         WindowManager = windowManager;
@@ -35,6 +37,7 @@ public sealed partial class SettingViewModel : ViewModelBase
         RpcSettings = rpcSettings;
         SettingNavigation = settingNavigation;
         SystemProxySettings = systemProxySettings;
+        MusicPlayerService = musicPlayerService;
         RegisterMessanger();
     }
 
@@ -62,6 +65,7 @@ public sealed partial class SettingViewModel : ViewModelBase
     public RpcSettings RpcSettings { get; }
     public SettingNavigation SettingNavigation { get; }
     public SystemProxySettings SystemProxySettings { get; }
+    public IMusicPlayerService MusicPlayerService { get; }
 
     [ObservableProperty]
     public partial bool? StartGameAllowCloseMain { get; set; }

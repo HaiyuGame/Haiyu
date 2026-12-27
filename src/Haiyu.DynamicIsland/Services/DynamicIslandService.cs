@@ -106,7 +106,9 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
         if (item.IsActive)
         {
             InsertActiveOrdered(item);
-            if (_currentItem is null || item.Priority > _currentItem.Priority)
+            if (_currentItem is null
+                || _currentState == DynamicIslandState.Hidden
+                || (int)item.Priority <= (int)_currentItem.Priority)
             {
                 CurrentItem = item;
                 if (_currentState == DynamicIslandState.Hidden)
@@ -171,6 +173,17 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
         }
 
         bool wasHidden = _currentItem is null || _currentState == DynamicIslandState.Hidden;
+        bool shouldTakeFocus = wasHidden
+            || ReferenceEquals(_currentItem, item)
+            || (int)item.Priority <= (int)_currentItem!.Priority;
+
+        if (!shouldTakeFocus)
+        {
+            // 低优先级胶囊在更高优先级胶囊展示期间仅静默入列，待高优先级释放后按 1→2→3→4 自动显示。
+            NotifyActiveItemState();
+            return;
+        }
+
         CurrentItem = item;
 
         if (targetState.HasValue)
@@ -296,7 +309,7 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
 
         var preloaded = _registered.Values
             .Where(e => e.Item.IsPreloaded)
-            .OrderByDescending(e => e.Item.Priority)
+            .OrderBy(e => (int)e.Item.Priority)
             .ThenBy(e => e.Order)
             .Select(e => e.Item)
             .ToList();
@@ -506,7 +519,7 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
     private void SortActiveItems()
     {
         var sorted = _activeItems
-            .OrderByDescending(item => item.Priority)
+            .OrderBy(item => (int)item.Priority)
             .ThenBy(item => _registered.TryGetValue(item.Id, out var entry) ? entry.Order : int.MaxValue)
             .ToList();
 
