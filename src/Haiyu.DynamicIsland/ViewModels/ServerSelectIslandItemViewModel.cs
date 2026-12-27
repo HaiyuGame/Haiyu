@@ -178,6 +178,18 @@ public sealed partial class ServerSelectIslandItemViewModel
 
     private async Task EnsureServerPreviewsLoadedAsync()
     {
+        if (IsDisposed
+            || IslandService.CurrentState != DynamicIslandState.Expanded
+            || !ReferenceEquals(IslandService.CurrentItem, this))
+        {
+            return;
+        }
+
+        if (_previewCts is { IsCancellationRequested: false })
+        {
+            return;
+        }
+
         var pending = ServerOptions.Where(x => x.Background is null).ToList();
         if (pending.Count == 0)
         {

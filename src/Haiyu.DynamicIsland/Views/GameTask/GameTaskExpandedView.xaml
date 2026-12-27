@@ -1,0 +1,303 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="Haiyu.DynamicIsland.Views.GameTask.GameTaskExpandedView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:task="using:Haiyu.DynamicIsland.Views.GameTask"
+    mc:Ignorable="d">
+    <Grid
+        Width="372"
+        Padding="16,13,14,13"
+        Background="Transparent"
+        RowSpacing="11">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!--  顶栏：游戏图标、区服标题、阶段徽章与控制按钮  -->
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <Border
+                Width="26"
+                Height="26"
+                VerticalAlignment="Center"
+                CornerRadius="7">
+                <Image Source="{x:Bind ViewModel.GameIconSource, Mode=OneWay}" Stretch="UniformToFill" />
+            </Border>
+
+            <StackPanel
+                Grid.Column="1"
+                VerticalAlignment="Center"
+                Spacing="2">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock
+                        FontSize="13.5"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+                        Text="{x:Bind ViewModel.TitleText, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                    <Border
+                        Padding="5,1"
+                        VerticalAlignment="Center"
+                        Background="{ThemeResource DynamicIslandChipBackgroundBrush}"
+                        CornerRadius="5"
+                        Visibility="{x:Bind ViewModel.PredownloadVisibility, Mode=OneWay}">
+                        <TextBlock
+                            FontSize="10"
+                            FontWeight="SemiBold"
+                            Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                            Text="预下载" />
+                    </Border>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" Spacing="5">
+                    <FontIcon
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="10"
+                        Foreground="{x:Bind task:GameTaskExpandedView.CreateAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}"
+                        Glyph="{x:Bind ViewModel.ActionGlyph, Mode=OneWay}" />
+                    <TextBlock
+                        FontSize="11"
+                        FontWeight="SemiBold"
+                        Foreground="{x:Bind task:GameTaskExpandedView.CreateAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}"
+                        Text="{x:Bind ViewModel.ActionLabel, Mode=OneWay}" />
+                </StackPanel>
+            </StackPanel>
+
+            <StackPanel
+                Grid.Column="2"
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="2">
+                <Button
+                    Width="26"
+                    Height="26"
+                    Padding="0"
+                    Command="{x:Bind ViewModel.CycleCapsuleCommand, Mode=OneWay}"
+                    CornerRadius="13"
+                    Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                    Style="{ThemeResource TransparentButtonStyle}"
+                    ToolTipService.ToolTip="切换胶囊"
+                    Visibility="{x:Bind ViewModel.HasMultipleActiveVisibility, Mode=OneWay}">
+                    <FontIcon
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="11"
+                        Glyph="&#xE8AB;" />
+                </Button>
+                <Button
+                    Width="26"
+                    Height="26"
+                    Padding="0"
+                    Command="{x:Bind ViewModel.ToggleExtendCommand, Mode=OneWay}"
+                    CornerRadius="13"
+                    Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                    Style="{ThemeResource TransparentButtonStyle}"
+                    ToolTipService.ToolTip="查看任务流程"
+                    Visibility="{x:Bind ViewModel.CanExtendVisibility, Mode=OneWay}">
+                    <FontIcon
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="11"
+                        Glyph="&#xE8FD;" />
+                </Button>
+                <Button
+                    Width="26"
+                    Height="26"
+                    Padding="0"
+                    Command="{x:Bind ViewModel.CollapseCommand, Mode=OneWay}"
+                    CornerRadius="13"
+                    Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                    Style="{ThemeResource TransparentButtonStyle}"
+                    ToolTipService.ToolTip="收起为胶囊">
+                    <FontIcon
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="11"
+                        Glyph="&#xE70E;" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!--  步骤摘要与主进度条  -->
+        <StackPanel Grid.Row="1" Spacing="6">
+            <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="1">
+                    <TextBlock
+                        FontSize="11.5"
+                        Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                        Text="{x:Bind ViewModel.StepHeaderText, Mode=OneWay}" />
+                    <TextBlock
+                        FontSize="12"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+                        Text="{x:Bind ViewModel.StepDetailText, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+                <TextBlock
+                    Grid.Column="1"
+                    VerticalAlignment="Bottom"
+                    FontSize="20"
+                    FontWeight="SemiBold"
+                    Foreground="{x:Bind task:GameTaskExpandedView.CreateAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}"
+                    Text="{x:Bind ViewModel.ProgressPercentText, Mode=OneWay}" />
+            </Grid>
+
+            <ProgressBar
+                Height="6"
+                MinHeight="6"
+                Background="{ThemeResource DynamicIslandTrackBackgroundBrush}"
+                CornerRadius="3"
+                Foreground="{x:Bind task:GameTaskExpandedView.CreateAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}"
+                IsIndeterminate="{x:Bind ViewModel.IsIndeterminate, Mode=OneWay}"
+                Maximum="100"
+                Minimum="0"
+                Value="{x:Bind ViewModel.ProgressPercent, Mode=OneWay}" />
+        </StackPanel>
+
+        <!--  3 列关键指标卡片（当前速率 / 预计剩余 / 数据容量）  -->
+        <Grid Grid.Row="2" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="1.2*" />
+            </Grid.ColumnDefinitions>
+
+            <Border
+                Padding="10,7"
+                Background="{ThemeResource DynamicIslandItemBackgroundBrush}"
+                CornerRadius="8">
+                <StackPanel Spacing="2">
+                    <TextBlock
+                        FontSize="10.5"
+                        Foreground="{ThemeResource DynamicIslandTertiaryForegroundBrush}"
+                        Text="当前速率" />
+                    <TextBlock
+                        FontSize="12"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+                        Text="{x:Bind ViewModel.SpeedText, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+
+            <Border
+                Grid.Column="1"
+                Padding="10,7"
+                Background="{ThemeResource DynamicIslandItemBackgroundBrush}"
+                CornerRadius="8">
+                <StackPanel Spacing="2">
+                    <TextBlock
+                        FontSize="10.5"
+                        Foreground="{ThemeResource DynamicIslandTertiaryForegroundBrush}"
+                        Text="预计剩余" />
+                    <TextBlock
+                        FontSize="12"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+                        Text="{x:Bind ViewModel.RemainingTimeText, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+
+            <Border
+                Grid.Column="2"
+                Padding="10,7"
+                Background="{ThemeResource DynamicIslandItemBackgroundBrush}"
+                CornerRadius="8">
+                <StackPanel Spacing="2">
+                    <TextBlock
+                        FontSize="10.5"
+                        Foreground="{ThemeResource DynamicIslandTertiaryForegroundBrush}"
+                        Text="数据容量" />
+                    <TextBlock
+                        FontSize="11.5"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+                        Text="{x:Bind ViewModel.DataSizeText, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!--  底栏：多任务切换与前往游戏页面按钮  -->
+        <Grid Grid.Row="3" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="4"
+                Visibility="{x:Bind ViewModel.MultipleTaskVisibility, Mode=OneWay}">
+                <Button
+                    Width="24"
+                    Height="24"
+                    Padding="0"
+                    Command="{x:Bind ViewModel.PreviousTaskCommand, Mode=OneWay}"
+                    CornerRadius="12"
+                    Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                    Style="{ThemeResource TransparentButtonStyle}"
+                    ToolTipService.ToolTip="上一个任务">
+                    <FontIcon
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="10"
+                        Glyph="&#xE76B;" />
+                </Button>
+                <TextBlock
+                    MinWidth="34"
+                    VerticalAlignment="Center"
+                    FontSize="11.5"
+                    Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                    Text="{x:Bind ViewModel.PageIndicatorText, Mode=OneWay}"
+                    TextAlignment="Center" />
+                <Button
+                    Width="24"
+                    Height="24"
+                    Padding="0"
+                    Command="{x:Bind ViewModel.NextTaskCommand, Mode=OneWay}"
+                    CornerRadius="12"
+                    Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                    Style="{ThemeResource TransparentButtonStyle}"
+                    ToolTipService.ToolTip="下一个任务">
+                    <FontIcon
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="10"
+                        Glyph="&#xE76C;" />
+                </Button>
+            </StackPanel>
+
+            <Button
+                Grid.Column="1"
+                Padding="12,5"
+                Background="{x:Bind task:GameTaskExpandedView.CreateSoftAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}"
+                BorderThickness="0"
+                Command="{x:Bind ViewModel.OpenTaskPageCommand, Mode=OneWay}"
+                CornerRadius="8"
+                Foreground="{x:Bind task:GameTaskExpandedView.CreateAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="11"
+                        Glyph="&#xE8A7;" />
+                    <TextBlock
+                        FontSize="11.5"
+                        FontWeight="SemiBold"
+                        Text="前往页面" />
+                </StackPanel>
+            </Button>
+        </Grid>
+    </Grid>
+</UserControl>

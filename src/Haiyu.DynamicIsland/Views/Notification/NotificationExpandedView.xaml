@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="Haiyu.DynamicIsland.Views.Notification.NotificationExpandedView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:notify="using:Haiyu.DynamicIsland.Views.Notification"
+    mc:Ignorable="d">
+    <Grid Width="360" Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Padding="16,13,14,12" RowSpacing="10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!--  顶部：级别徽章、标题、时间与工具操作  -->
+            <Grid ColumnSpacing="9">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <Grid
+                    Width="26"
+                    Height="26"
+                    VerticalAlignment="Center"
+                    Background="{x:Bind notify:NotificationExpandedView.CreateAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}"
+                    CornerRadius="7">
+                    <FontIcon
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="12.5"
+                        Foreground="#FFFFFFFF"
+                        Glyph="{x:Bind ViewModel.CurrentGlyph, Mode=OneWay}" />
+                </Grid>
+
+                <StackPanel
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Spacing="1">
+                    <TextBlock
+                        FontSize="13.5"
+                        FontWeight="SemiBold"
+                        Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+                        Text="{x:Bind ViewModel.CurrentTitle, Mode=OneWay}"
+                        TextTrimming="CharacterEllipsis" />
+                    <TextBlock
+                        FontSize="11"
+                        Foreground="{ThemeResource DynamicIslandTertiaryForegroundBrush}"
+                        Text="{x:Bind ViewModel.CurrentTimeString, Mode=OneWay}" />
+                </StackPanel>
+
+                <StackPanel
+                    Grid.Column="2"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="2">
+                    <Button
+                        Width="26"
+                        Height="26"
+                        Padding="0"
+                        Command="{x:Bind ViewModel.CycleCapsuleCommand, Mode=OneWay}"
+                        CornerRadius="13"
+                        Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="切换胶囊"
+                        Visibility="{x:Bind ViewModel.HasMultipleActiveVisibility, Mode=OneWay}">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="11"
+                            Glyph="&#xE8AB;" />
+                    </Button>
+                    <Button
+                        Width="26"
+                        Height="26"
+                        Padding="0"
+                        Command="{x:Bind ViewModel.ToggleExtendCommand, Mode=OneWay}"
+                        CornerRadius="13"
+                        Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="展开消息列表"
+                        Visibility="{x:Bind ViewModel.CanExtendVisibility, Mode=OneWay}">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="11"
+                            Glyph="&#xE8FD;" />
+                    </Button>
+                    <Button
+                        Width="26"
+                        Height="26"
+                        Padding="0"
+                        Command="{x:Bind ViewModel.CollapseCommand, Mode=OneWay}"
+                        CornerRadius="13"
+                        Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="收起为胶囊">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="11"
+                            Glyph="&#xE70E;" />
+                    </Button>
+                    <Button
+                        Width="26"
+                        Height="26"
+                        Padding="0"
+                        Command="{x:Bind ViewModel.CloseCommand, Mode=OneWay}"
+                        CornerRadius="13"
+                        Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="关闭全部通知">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="10.5"
+                            Glyph="&#xE711;" />
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!--  正文内容  -->
+            <TextBlock
+                Grid.Row="1"
+                FontSize="12.5"
+                Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+                LineHeight="19"
+                MaxLines="4"
+                Text="{x:Bind ViewModel.CurrentMessage, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis"
+                TextWrapping="Wrap" />
+
+            <!--  底部：翻页/倒计时提示与操作按钮  -->
+            <Grid Grid.Row="2" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBlock
+                    VerticalAlignment="Center"
+                    FontSize="11"
+                    Foreground="{ThemeResource DynamicIslandTertiaryForegroundBrush}"
+                    Text="{x:Bind ViewModel.CountdownText, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.SingleCountVisibility, Mode=OneWay}" />
+
+                <StackPanel
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="4"
+                    Visibility="{x:Bind ViewModel.MultipleCountVisibility, Mode=OneWay}">
+                    <Button
+                        Width="24"
+                        Height="24"
+                        Padding="0"
+                        Command="{x:Bind ViewModel.PreviousNotificationCommand, Mode=OneWay}"
+                        CornerRadius="12"
+                        Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="上一条">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="10"
+                            Glyph="&#xE76B;" />
+                    </Button>
+                    <TextBlock
+                        MinWidth="34"
+                        VerticalAlignment="Center"
+                        FontSize="11.5"
+                        Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                        Text="{x:Bind ViewModel.PageIndicatorText, Mode=OneWay}"
+                        TextAlignment="Center" />
+                    <Button
+                        Width="24"
+                        Height="24"
+                        Padding="0"
+                        Command="{x:Bind ViewModel.NextNotificationCommand, Mode=OneWay}"
+                        CornerRadius="12"
+                        Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="下一条">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="10"
+                            Glyph="&#xE76C;" />
+                    </Button>
+                </StackPanel>
+
+                <StackPanel
+                    Grid.Column="1"
+                    Orientation="Horizontal"
+                    Spacing="6">
+                    <Button
+                        Padding="10,4"
+                        Background="{ThemeResource DynamicIslandChipBackgroundBrush}"
+                        BorderThickness="0"
+                        Command="{x:Bind ViewModel.ClearAllCommand, Mode=OneWay}"
+                        Content="全部清除"
+                        CornerRadius="8"
+                        FontSize="11.5"
+                        Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                        Visibility="{x:Bind ViewModel.MultipleCountVisibility, Mode=OneWay}" />
+                    <Button
+                        Padding="12,4"
+                        Background="{x:Bind notify:NotificationExpandedView.CreateSoftAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}"
+                        BorderThickness="0"
+                        Command="{x:Bind ViewModel.DismissCurrentCommand, Mode=OneWay}"
+                        Content="知道了"
+                        CornerRadius="8"
+                        FontSize="11.5"
+                        FontWeight="SemiBold"
+                        Foreground="{x:Bind notify:NotificationExpandedView.CreateAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+
+        <!--  底部倒计时进度条  -->
+        <ProgressBar
+            Grid.Row="1"
+            Height="2"
+            MinHeight="2"
+            Margin="14,0,14,1"
+            VerticalAlignment="Bottom"
+            Background="{ThemeResource DynamicIslandTrackBackgroundBrush}"
+            CornerRadius="1"
+            Foreground="{x:Bind notify:NotificationExpandedView.CreateAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}"
+            Maximum="100"
+            Minimum="0"
+            Value="{x:Bind ViewModel.CountdownProgress, Mode=OneWay}"
+            Visibility="{x:Bind ViewModel.CountdownProgressVisibility, Mode=OneWay}" />
+    </Grid>
+</UserControl>

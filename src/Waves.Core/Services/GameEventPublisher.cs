@@ -18,17 +18,14 @@ public sealed class GameEventPublisher
             throw new ObjectDisposedException(nameof(GameEventPublisher));
         var id = Guid.NewGuid();
         var cts = new CancellationTokenSource();
-        lock (_subscribers)
-        {
-            _subscribers.Add(
-                new SubscriberEntry
-                {
-                    Id = id,
-                    Handler = handler,
-                    Cts = cts,
-                }
-            );
-        }
+        AddSubscriber(
+            new SubscriberEntry
+            {
+                Id = id,
+                Handler = handler,
+                Cts = cts,
+            }
+        );
         return new SubscriptionToken<GameEventPublisher>(this, id, cts);
     }
 

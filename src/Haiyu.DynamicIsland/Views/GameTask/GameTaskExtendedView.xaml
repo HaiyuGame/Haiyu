@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="Haiyu.DynamicIsland.Views.GameTask.GameTaskExtendedView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:task="using:Haiyu.DynamicIsland.Views.GameTask"
+    xmlns:taskModel="using:Haiyu.DynamicIsland.Models.GameTask"
+    mc:Ignorable="d">
+    <Grid
+        Width="372"
+        MaxHeight="420"
+        Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <task:GameTaskExpandedView
+            Grid.Row="0"
+            HorizontalAlignment="Stretch"
+            ViewModel="{x:Bind ViewModel, Mode=OneWay}" />
+
+        <Rectangle
+            Grid.Row="1"
+            Height="1"
+            Margin="16,0,16,0"
+            Fill="{ThemeResource DynamicIslandDividerBrush}" />
+
+        <!--  任务流程步骤列表  -->
+        <StackPanel
+            Grid.Row="2"
+            Padding="16,10,16,13"
+            Spacing="6"
+            Visibility="{x:Bind ViewModel.HasStepsVisibility, Mode=OneWay}">
+            <TextBlock
+                FontSize="11.5"
+                FontWeight="SemiBold"
+                Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                Text="任务流程" />
+            <ItemsControl ItemsSource="{x:Bind ViewModel.Steps, Mode=OneWay}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="taskModel:GameTaskStepItem">
+                        <Grid
+                            Margin="0,2"
+                            ColumnSpacing="7"
+                            Opacity="{x:Bind StatusOpacity}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon
+                                VerticalAlignment="Center"
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="11"
+                                Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+                                Glyph="{x:Bind Glyph}" />
+                            <TextBlock
+                                Grid.Column="1"
+                                VerticalAlignment="Center"
+                                FontSize="11.5"
+                                Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+                                Text="{x:Bind Name}"
+                                TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </Grid>
+</UserControl>

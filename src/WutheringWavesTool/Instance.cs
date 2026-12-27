@@ -2,9 +2,12 @@ using Cacheing;
 using GrayExtension;
 using Haiyu.Common.Contracts;
 using Haiyu.DynamicIsland.Contracts;
+using Haiyu.DynamicIsland.Models;
 using Haiyu.DynamicIsland.Services;
 using Haiyu.DynamicIsland.ViewModels;
+using Haiyu.DynamicIsland.Views.GameTask.Services;
 using Haiyu.DynamicIsland.Views.Music.Services;
+using Haiyu.DynamicIsland.Views.Notification.Services;
 using Haiyu.DynamicIsland.Views.ServerSelect.Services;
 using Haiyu.Pages.Communitys;
 using Haiyu.Pages.Dialogs.WavesRecords;
@@ -137,25 +140,34 @@ public static class InstanceBuilderExtensions
                     .AddSingleton<IRuntimeStatusService, RuntimeStatusService>()
                     .AddDynamicIsland(island =>
                     {
-                        island.AddLazyCapsule<MusicIslandItemViewModel, IMusicPlayerService, MusicPlayerService>(
-                            id: "music",
-                            kind: "music",
-                            priority: 10,
+                        // 固定四级优先级：1 应用通知 > 2 上下文操作 > 3 后台状态 > 4 媒体播放
+                        island.AddLazyCapsule<SystemNotificationIslandItemViewModel>(
+                            id: SystemNotificationCapsuleCoordinator.CapsuleId,
+                            kind: SystemNotificationCapsuleCoordinator.CapsuleKind,
+                            priority: DynamicIslandPriority.Notification,
                             isPreloaded: false
                         );
-                        island.AddLazyCapsule<StatusIslandItemViewModel>(
-                            id: "status-demo",
-                            kind: "status",
-                            priority: 20,
-                            isPreloaded: false
-                        );
+                        island.AddCoordinator<SystemNotificationCapsuleCoordinator>();
                         island.AddLazyCapsule<ServerSelectIslandItemViewModel, IServerSelectService, ServerSelectService>(
                             id: ServerSelectCapsuleCoordinator.CapsuleId,
                             kind: "server-select",
-                            priority: 30,
+                            priority: DynamicIslandPriority.Context,
                             isPreloaded: false
                         );
                         island.AddCoordinator<ServerSelectCapsuleCoordinator>();
+                        island.AddLazyCapsule<GameTaskIslandItemViewModel>(
+                            id: GameTaskCapsuleCoordinator.CapsuleId,
+                            kind: GameTaskCapsuleCoordinator.CapsuleKind,
+                            priority: DynamicIslandPriority.Status,
+                            isPreloaded: false
+                        );
+                        island.AddCoordinator<GameTaskCapsuleCoordinator>();
+                        island.AddLazyCapsule<MusicIslandItemViewModel, IMusicPlayerService, MusicPlayerService>(
+                            id: "music",
+                            kind: "music",
+                            priority: DynamicIslandPriority.Media,
+                            isPreloaded: false
+                        );
                     })
                     .AddTransient<RuntimeStatusViewModel>()
                     .AddSingleton<AppSettings>()

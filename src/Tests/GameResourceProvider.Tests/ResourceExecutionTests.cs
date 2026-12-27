@@ -261,6 +261,47 @@ public sealed partial class ResourceExecutionTests
     }
 
     [TestMethod]
+    public async Task BundleZipFullInstallUsesInstallStepsAndDownloadsDirectFilesToGameFolder()
+    {
+        await using var fixture = await Fixture.Create(packages: true);
+        fixture.Handler.BundleZipFullInstall = true;
+        await fixture.Context.GameLocalConfig.SaveConfigAsync(GameLocalSettingName.LocalGameVersion, "");
+        var recordedSteps = new List<string>();
+        var gate = new object();
+        using var subscription = await fixture.Context.GameEventPublisher.SubscribeAsync(args =>
+        {
+            if (args.IsStepUpdate || args.Type == GameContextActionType.PublishStep)
+            {
+                lock (gate)
+                {
+                    if (!string.IsNullOrWhiteSpace(args.StepName))
+                        recordedSteps.Add(args.StepName);
+                    if (args.AllSteps is { Count: > 0 })
+                        recordedSteps.AddRange(args.AllSteps);
+                }
+            }
+            return ValueTask.CompletedTask;
+        });
+
+        Assert.IsTrue(await fixture.Context.StartDownloadTaskAsync(fixture.Game));
+        await fixture.WaitUntil(() => fixture.VersionIs("2"));
+        await fixture.WaitUntil(() => Task.FromResult(!fixture.Context.IsResourceOperationActive));
+        await fixture.AssertProgressTerminated();
+
+        var distinctSteps = recordedSteps.Distinct(StringComparer.Ordinal).ToList();
+        foreach (var expected in new[] { "下载游戏压缩包", "下载游戏文件", "解压游戏压缩包", "重新校验文件", "写入配置文件" })
+            CollectionAssert.Contains(distinctSteps, expected, $"缺少步骤：{expected}；实际：{string.Join(", ", distinctSteps)}");
+        foreach (var forbidden in new[] { "下载压缩包更新文件", "下载更新文件", "移动更新文件", "删除旧文件" })
+            CollectionAssert.DoesNotContain(distinctSteps, forbidden, $"不应包含更新步骤：{forbidden}；实际：{string.Join(", ", distinctSteps)}");
+
+        CollectionAssert.AreEqual(Handler.Payload, await File.ReadAllBytesAsync(Path.Combine(fixture.Game, "game.bin")));
+        CollectionAssert.AreEqual(Handler.Payload, await File.ReadAllBytesAsync(Path.Combine(fixture.Game, "direct.bin")));
+        Assert.IsFalse(Directory.Exists(Path.Combine(fixture.Game, "Diff", "resources")));
+        Assert.IsFalse(File.Exists(Path.Combine(fixture.Game, "Diff", "zips", "game.krzip")));
+        Assert.AreEqual("2", await fixture.Context.GameLocalConfig.GetConfigAsync(GameLocalSettingName.GetBunlePackVersionKey("common")));
+    }
+
+    [TestMethod]
     public async Task RepairUsesFullTargetManifest()
     {
         await using var fixture = await Fixture.Create();
@@ -498,6 +539,106 @@ public sealed partial class ResourceExecutionTests
         Assert.AreEqual("hash", decoded.DefaultResource[0].Chunks[0].Hash);
     }
 
+    [TestMethod]
+    public async Task ActiveFilesRemovesLateCompletionsClearsOnStepUpdateAndBoundsStaleEntries()
+    {
+        var tracker = new GameProgressTracker();
+        var baseTime = DateTime.Now;
+
+        await tracker.HandleEventAsync(new(baseTime.AddSeconds(1))
+        {
+            Generation = 1,
+            Type = GameContextActionType.Verify,
+            IsAction = true,
+            TotalSize = 100,
+            FilePath = "a.bin",
+            FileCurrentSize = 10,
+            FileTotalSize = 100
+        });
+        Assert.IsTrue(tracker.ActiveFiles.ContainsKey("a.bin"));
+
+        // 乱序到达（CreateTime 早于上一条）的完成消息仍必须移出 ActiveFiles
+        await tracker.HandleEventAsync(new(baseTime)
+        {
+            Generation = 1,
+            Type = GameContextActionType.Verify,
+            IsAction = true,
+            TotalSize = 100,
+            FilePath = "a.bin",
+            FileCurrentSize = 100,
+            FileTotalSize = 100
+        });
+        Assert.IsFalse(tracker.ActiveFiles.ContainsKey("a.bin"));
+
+        // 大量未收到完成事件的文件应被限制在有界数量内
+        for (var i = 0; i < 60; i++)
+        {
+            await tracker.HandleEventAsync(new(baseTime.AddSeconds(2 + i))
+            {
+                Generation = 1,
+                Type = GameContextActionType.Verify,
+                IsAction = true,
+                TotalSize = 100,
+                FilePath = $"stale_{i}.bin",
+                FileCurrentSize = 10,
+                FileTotalSize = 100
+            });
+        }
+        Assert.IsTrue(tracker.ActiveFiles.Count <= 32, $"ActiveFiles 数量未受控：{tracker.ActiveFiles.Count}");
+
+        // 切换步骤应清空残留活动文件
+        await tracker.HandleEventAsync(new(baseTime.AddSeconds(100))
+        {
+            Generation = 1,
+            Type = GameContextActionType.PublishStep,
+            IsAction = true,
+            IsStepUpdate = true,
+            StepName = "下一步",
+            AllSteps = ["第一步", "下一步"],
+            CurrentStepIndex = 1,
+            TotalSteps = 2
+        });
+        Assert.AreEqual(0, tracker.ActiveFiles.Count);
+    }
+
+    [TestMethod]
+    public async Task DeleteResourceAsyncDeletesNestedFilesClearsConfigAndThrottlesProgress()
+    {
+        await using var fixture = await Fixture.Create();
+        const int fileCount = 200;
+        for (var i = 0; i < fileCount; i++)
+        {
+            var sub = Path.Combine(fixture.Game, $"dir_{i % 5}", $"sub_{i % 10}");
+            Directory.CreateDirectory(sub);
+            await File.WriteAllTextAsync(Path.Combine(sub, $"file_{i}.dat"), "x");
+        }
+
+        var reports = new List<(double Deleted, double Total)>();
+        var gate = new object();
+        var progress = new InlineDeleteProgress(p =>
+        {
+            lock (gate)
+                reports.Add(p);
+        });
+
+        await fixture.Context.DeleteResourceAsync(progress);
+
+        Assert.IsFalse(Directory.Exists(fixture.Game));
+        Assert.AreEqual("", await fixture.Context.GameLocalConfig.GetConfigAsync(GameLocalSettingName.GameLauncherBassFolder));
+        Assert.AreEqual("", await fixture.Context.GameLocalConfig.GetConfigAsync(GameLocalSettingName.GameLauncherBassProgram));
+        Assert.AreEqual("", await fixture.Context.GameLocalConfig.GetConfigAsync(GameLocalSettingName.LocalGameVersion));
+        Assert.IsTrue(reports.Count > 0);
+        Assert.AreEqual(reports[^1].Total, reports[^1].Deleted);
+        Assert.IsTrue(reports[^1].Total >= fileCount);
+        Assert.IsTrue(reports.Count < fileCount / 2, $"进度回调未节流：{reports.Count} 次");
+    }
+
+    private sealed class InlineDeleteProgress(Action<(double Deleted, double Total)> onReport)
+        : IProgress<(double deletedCount, double totalCount)>
+    {
+        public void Report((double deletedCount, double totalCount) value) => onReport(value);
+    }
+
     private class Context : KuroGameContextBaseV2
     {
         public Context(bool bundle = false, bool packages = false) : base(new KuroGameApiConfig { ConfigUrl = "https://fixture.example/config", GameExeName = "game.bin" }, "fixture", "fixture", new Breaker(), new GrayExtension.GrayOpenService()) { IsBunle = bundle; SupportsPackageType = packages; }
@@ -527,6 +668,7 @@ public sealed partial class ResourceExecutionTests
         public bool InvalidFinalHash { get; set; }
         public bool DelayDownloads { get; set; }
         public bool ZipFullInstall { get; set; }
+        public bool BundleZipFullInstall { get; set; }
         public bool DeleteObsolete { get; set; }
         private static readonly byte[] ZipPayload = CreateZip();
         public TaskCompletionSource DownloadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -547,6 +689,14 @@ public sealed partial class ResourceExecutionTests
                 global::Waves.Api.Models.BundleResourcePack Pack(string version) => new()
                 {
                     Version = version, IndexFile = "/full-index", BaseUrl = "/full", Size = 22, UnCompressSize = 22,
+                    ZipConfig = BundleZipFullInstall ? new()
+                    {
+                        Version = version,
+                        IndexFile = "/zip-index",
+                        BaseUrl = "/full",
+                        Size = ZipPayload.Length + Payload.Length,
+                        UnCompressSize = Payload.Length
+                    } : null,
                     PatchConfig = [new() { Version = "1", IndexFile = "/full-index", BaseUrl = "/full", Size = 22, UnCompressSize = 22 }]
                 };
                 var config = new global::Waves.Api.Models.GameLauncherBunleSource
@@ -568,9 +718,13 @@ public sealed partial class ResourceExecutionTests
                 var pre = HasPredownload ? ",\"predownload\":{\"version\":\"3\",\"resourcesBasePath\":\"/next/\",\"config\":{\"size\":11,\"unCompressSize\":11,\"baseUrl\":\"/next/\",\"indexFile\":\"/next-index\",\"patchConfig\":[{\"version\":\"1\",\"size\":11,\"baseUrl\":\"/diff/\",\"indexFile\":\"/next-patch\"},{\"version\":\"2\",\"size\":11,\"baseUrl\":\"/diff/\",\"indexFile\":\"/next-patch\"}]}}" : "";
                 return Json("{\"default\":{\"version\":\"" + OfficialVersion + "\",\"resourcesBasePath\":\"/full/\",\"cdnList\":[{\"P\":1,\"K1\":1,\"url\":\"https://fixture.example\"}],\"config\":{\"size\":11,\"unCompressSize\":11,\"baseUrl\":\"/full/\",\"indexFile\":\"/full-index\",\"patchConfig\":[{\"version\":\"1\",\"size\":11,\"baseUrl\":\"/diff/\",\"indexFile\":\"/patch-index\"}]}},\"predownloadSwitch\":1" + pre + "}");
             }
+            if (BundleZipFullInstall && path == "/zip-index")
+                return Json("{\"resource\":[{\"dest\":\"game.krzip\",\"size\":" + ZipPayload.Length + ",\"md5\":\"" + Convert.ToHexString(MD5.HashData(ZipPayload)) + "\"},{\"dest\":\"direct.bin\",\"size\":" + Payload.Length + ",\"md5\":\"" + Hash + "\"}],\"zipInfos\":[{\"dest\":\"game.krzip\",\"entries\":[{\"dest\":\"game.bin\",\"size\":" + Payload.Length + ",\"md5\":\"" + Hash + "\"}]}]}");
+            if (BundleZipFullInstall && path == "/full-index")
+                return Json("{\"resource\":[{\"dest\":\"game.bin\",\"md5\":\"" + Hash + "\",\"size\":" + Payload.Length + "},{\"dest\":\"direct.bin\",\"md5\":\"" + Hash + "\",\"size\":" + Payload.Length + "}]}");
             if (ZipFullInstall && path == "/full-index")
                 return Json("{\"resource\":[{\"dest\":\"game.krzip\",\"size\":" + ZipPayload.Length + ",\"md5\":\"" + Convert.ToHexString(MD5.HashData(ZipPayload)) + "\"}],\"zipInfos\":[{\"dest\":\"game.krzip\",\"entries\":[{\"dest\":\"game.bin\",\"size\":11,\"md5\":\"" + Hash + "\"}]}]}");
-            if (!path.EndsWith("game.bin") && !path.EndsWith("game.krzip"))
+            if (!path.EndsWith("game.bin") && !path.EndsWith("direct.bin") && !path.EndsWith("game.krzip"))
             {
                 var hash = InvalidFinalHash && path == "/full-index" ? "bad-hash" : Hash;
                 if (PackageProtocol)

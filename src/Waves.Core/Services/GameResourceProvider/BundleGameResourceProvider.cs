@@ -331,15 +331,20 @@ public sealed partial class BundleGameResourceProvider : IGameResourceProvider
                 .ToList();
             selection.Info.IndexHash = hash;
             var index = await ReadIndexAsync(selection.Info.IndexUrlCandidates, hash, token);
-            indexes[indexPath] = index;
-            var minimal = BundleIndexFilter.Apply(index, GamePackageType.Minimal);
-            var filtered = BundleIndexFilter.Apply(index, packageType);
+            if (packageType is not null)
+                indexes[indexPath] = index;
+            var filtered = packageType is not null
+                ? BundleIndexFilter.Apply(index, packageType)
+                : index;
             result.HasPackageTags |= index.TagGroups?.Any(x =>
                 string.Equals(x.Key, "min", StringComparison.OrdinalIgnoreCase) && x.Value is not null) == true;
             MapIndex(result, filtered, selection, cdns, apply, verificationVersion is not null);
             if (update && packageType is not null)
+            {
+                var minimal = BundleIndexFilter.Apply(index, GamePackageType.Minimal);
                 MapIndex(comparison, packageType == GamePackageType.Minimal ? index : minimal,
                     selection, cdns, apply, verificationVersion is not null);
+            }
         }
         if (packageType is not null)
         {
@@ -416,20 +421,26 @@ public sealed partial class BundleGameResourceProvider : IGameResourceProvider
             .DefaultResource.Select(file => BuildFileHelper.ResolveFilePath(root, file.Dest))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        foreach (var path in paths)
-        {
-            token.ThrowIfCancellationRequested();
-            for (var current = path; current is not null; current = Path.GetDirectoryName(current))
+        await Task.Run(
+            () =>
             {
-                if (
-                    (File.Exists(current) || Directory.Exists(current))
-                    && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0
-                )
-                    throw new IOException($"资源路径包含目录或文件链接：{current}");
-                if (string.Equals(current, root, StringComparison.OrdinalIgnoreCase))
-                    break;
-            }
-        }
+                foreach (var path in paths)
+                {
+                    token.ThrowIfCancellationRequested();
+                    for (var current = path; current is not null; current = Path.GetDirectoryName(current))
+                    {
+                        if (
+                            (File.Exists(current) || Directory.Exists(current))
+                            && (File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0
+                        )
+                            throw new IOException($"资源路径包含目录或文件链接：{current}");
+                        if (string.Equals(current, root, StringComparison.OrdinalIgnoreCase))
+                            break;
+                    }
+                }
+            },
+            token
+        );
         token.ThrowIfCancellationRequested();
         // 空记录明确表示未安装，避免移除键后回退到 LocalGameVersion。
         // 删除中途取消或失败也不再保留“该包完整安装”的版本记录。
@@ -443,9 +454,10 @@ public sealed partial class BundleGameResourceProvider : IGameResourceProvider
             throw new IOException($"清空资源包版本记录失败：{name}");
         progress?.Report(0);
         return await Task.Run(
-            async () =>
+            () =>
             {
                 var deleted = 0;
+                var lastReportTick = System.Diagnostics.Stopwatch.GetTimestamp();
                 for (var i = 0; i < paths.Length; i++)
                 {
                     token.ThrowIfCancellationRequested();
@@ -454,10 +466,16 @@ public sealed partial class BundleGameResourceProvider : IGameResourceProvider
                         File.Delete(paths[i]);
                         deleted++;
                     }
-                    progress?.Report((i + 1) * 100d / paths.Length);
+                    if (
+                        progress is not null
+                        && System.Diagnostics.Stopwatch.GetElapsedTime(lastReportTick).TotalMilliseconds >= 50
+                    )
+                    {
+                        lastReportTick = System.Diagnostics.Stopwatch.GetTimestamp();
+                        progress.Report((i + 1) * 100d / paths.Length);
+                    }
                 }
-                if (paths.Length == 0)
-                    progress?.Report(100);
+                progress?.Report(100);
                 return deleted;
             },
             token
@@ -579,9 +597,21 @@ public sealed partial class BundleGameResourceProvider : IGameResourceProvider
                     kind = GameResourcePackKind.Patch;
                 }
             }
+            if (
+                pack.UnCompressSize < 0
+                || (patch is not null && (patch.Size < 0 || patch.UnCompressSize < 0))
+            )
+                throw new InvalidDataException($"资源包大小无效：{name}");
             long download = patch?.Size ?? pack.Size;
+            // zipConfig.UnCompressSize 仅表示压缩包分片解压后的体积，不含未打包的散文件；
+            // 未提供 RequiredDiskSpace 时，全量安装峰值空间需覆盖完整游戏体积与压缩包暂存开销。
             long workspace =
-                patch?.Ext?.RequiredDiskSpace ?? patch?.UnCompressSize ?? pack.UnCompressSize;
+                patch?.Ext?.RequiredDiskSpace
+                ?? (
+                    kind == GameResourcePackKind.Zip && patch is not null
+                        ? checked(pack.UnCompressSize + Math.Min(patch.Size, patch.UnCompressSize))
+                        : patch?.UnCompressSize ?? pack.UnCompressSize
+                );
             long delta = patch?.Ext?.DeltaSize ?? 0;
             long maxFile = patch?.Ext?.MaxFileSize ?? 0;
             if (kind == GameResourcePackKind.Patch)
@@ -718,6 +748,44 @@ public sealed partial class BundleGameResourceProvider : IGameResourceProvider
         throw new IOException("所有 CDN 的分包索引请求均失败。", last);
     }
 
+    private sealed class MapFileContext(
+        Selection selection,
+        string[] orderedCdnUrls
+    )
+    {
+        public Selection Selection { get; } = selection;
+        public string[] OrderedCdnUrls { get; } = orderedCdnUrls;
+        public string CachePrefix { get; } = JoinRelative(selection.Info.Name, selection.Info.TargetVersion);
+        public Dictionary<string, string[]> PrefixCache { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, string> StringPool { get; } = new(StringComparer.Ordinal);
+
+        public string[] GetPrefixes(string remote)
+        {
+            if (PrefixCache.TryGetValue(remote, out var cached))
+                return cached;
+            var list = new List<string>(OrderedCdnUrls.Length);
+            foreach (var cdnUrl in OrderedCdnUrls)
+            {
+                var prefix = JoinUrl(cdnUrl, remote).TrimEnd('/');
+                if (!list.Contains(prefix, StringComparer.Ordinal))
+                    list.Add(prefix);
+            }
+            var prefixes = list.ToArray();
+            if (prefixes.Length == 0)
+                throw new InvalidDataException("分包配置没有可用 CDN。");
+            PrefixCache[remote] = prefixes;
+            return prefixes;
+        }
+
+        public string Pool(string value)
+        {
+            if (StringPool.TryGetValue(value, out var pooled))
+                return pooled;
+            StringPool[value] = value;
+            return value;
+        }
+    }
+
     private static void MapIndex(
         GameVersionInfo result,
         PatchIndexGameResource index,
@@ -727,28 +795,68 @@ public sealed partial class BundleGameResourceProvider : IGameResourceProvider
         bool verification
     )
     {
+        var orderedCdns = OrderCdns(cdns).Select(c => c.Url).ToArray();
+        if (orderedCdns.Length == 0)
+            throw new InvalidDataException("分包配置没有可用 CDN。");
+        var context = new MapFileContext(selection, orderedCdns);
+
         var useGroup =
             !verification
             && apply == "group"
             && index.ApplyTypes?.Contains("group") == true
             && index.GroupResource is not null;
-        var files = (index.Resource ?? [])
-            .Select(f => (File: f, Selected: !useGroup))
-            .Concat((index.GroupResource ?? []).Select(f => (File: f, Selected: useGroup)))
-            .GroupBy(x => x.File.Dest, StringComparer.OrdinalIgnoreCase)
-            .Select(g =>
-                g.FirstOrDefault(x => x.Selected).File is not null
-                    ? g.First(x => x.Selected)
-                    : g.First()
-            );
+
+        Dictionary<string, ZipFileInfo>? zipLookup = null;
+        if (index.ZipFileInfos is { Count: > 0 } zipInfos)
+        {
+            zipLookup = new(zipInfos.Count, StringComparer.Ordinal);
+            foreach (var item in zipInfos)
+                zipLookup.TryAdd(item.Dest, item);
+        }
+        Dictionary<string, PatchInfo>? patchLookup = null;
+        if (index.PatchInfos is { Count: > 0 } patchInfos)
+        {
+            patchLookup = new(patchInfos.Count, StringComparer.Ordinal);
+            foreach (var item in patchInfos)
+                patchLookup.TryAdd(item.Dest, item);
+        }
+        Dictionary<string, GroupFileInfo>? groupLookup = null;
+        if (index.GroupInfos is { Count: > 0 } groupInfos)
+        {
+            groupLookup = new(groupInfos.Count, StringComparer.Ordinal);
+            foreach (var item in groupInfos)
+                groupLookup.TryAdd(item.Dest, item);
+        }
+
+        IEnumerable<(IndexResource File, bool Selected)> files;
+        if (!useGroup && index.GroupResource is null or { Count: 0 })
+        {
+            files = EnumerateDistinctResources(index.Resource);
+        }
+        else
+        {
+            files = (index.Resource ?? [])
+                .Select(f => (File: f, Selected: !useGroup))
+                .Concat((index.GroupResource ?? []).Select(f => (File: f, Selected: useGroup)))
+                .GroupBy(x => x.File.Dest, StringComparer.OrdinalIgnoreCase)
+                .Select(g =>
+                    g.FirstOrDefault(x => x.Selected).File is not null
+                        ? g.First(x => x.Selected)
+                        : g.First()
+                );
+        }
+
         foreach (var (file, selected) in files)
         {
-            var zip = index.ZipFileInfos?.FirstOrDefault(x => x.Dest == file.Dest);
-            var patch = index.PatchInfos?.FirstOrDefault(x => x.Dest == file.Dest);
-            var group = index.GroupInfos?.FirstOrDefault(x => x.Dest == file.Dest);
+            ZipFileInfo? zip = null;
+            zipLookup?.TryGetValue(file.Dest, out zip);
+            PatchInfo? patch = null;
+            patchLookup?.TryGetValue(file.Dest, out patch);
+            GroupFileInfo? group = null;
+            groupLookup?.TryGetValue(file.Dest, out group);
             if (verification && !selected)
                 continue;
-            var mapped = MapFile(file, selection, cdns, false);
+            var mapped = MapFile(file, context, false);
             mapped.IsSelected = selected;
             if (zip is null && patch is null && group is null)
             {
@@ -766,16 +874,13 @@ public sealed partial class BundleGameResourceProvider : IGameResourceProvider
             if (verification)
             {
                 foreach (var entry in group?.DstFiles ?? zip?.Entries ?? patch?.Entries ?? [])
-                    result.DefaultResource.Add(MapFile(entry, selection, cdns, true));
+                    result.DefaultResource.Add(MapFile(entry, context, true));
                 continue;
             }
             var task = new PatchGameFileInfo
             {
                 ResourcePackName = mapped.ResourcePackName,
-                CacheRelativePath = mapped.CacheRelativePath,
                 Dest = mapped.Dest,
-                Url = mapped.Url,
-                UrlCandidates = mapped.UrlCandidates,
                 FromFolder = mapped.FromFolder,
                 Size = mapped.Size,
                 Hash = mapped.Hash,
@@ -785,15 +890,16 @@ public sealed partial class BundleGameResourceProvider : IGameResourceProvider
                 IsSelected = selected,
                 IsGroup = group is not null,
                 Entries = (zip?.Entries ?? patch?.Entries ?? [])
-                    .Select(x => MapFile(x, selection, cdns, true))
+                    .Select(x => MapFile(x, context, true))
                     .ToList(),
                 SrcFiles = (group?.SrcFiles ?? [])
-                    .Select(x => MapFile(x, selection, cdns, true))
+                    .Select(x => MapFile(x, context, true))
                     .ToList(),
                 DstFiles = (group?.DstFiles ?? [])
-                    .Select(x => MapFile(x, selection, cdns, true))
+                    .Select(x => MapFile(x, context, true))
                     .ToList(),
             };
+            task.CopyLocationFrom(mapped);
             if (zip is not null)
                 result.ZipResources.Add(task);
             else
@@ -807,14 +913,29 @@ public sealed partial class BundleGameResourceProvider : IGameResourceProvider
             }
     }
 
+    private static IEnumerable<(IndexResource File, bool Selected)> EnumerateDistinctResources(
+        IList<IndexResource>? resources
+    )
+    {
+        if (resources is null || resources.Count == 0)
+            yield break;
+        var seen = new HashSet<string>(resources.Count, StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < resources.Count; i++)
+        {
+            var file = resources[i];
+            if (seen.Add(file.Dest))
+                yield return (file, true);
+        }
+    }
+
     private static GameFileInfo MapFile(
         IndexResource file,
-        Selection selection,
-        List<BundleCdnSource> cdns,
+        MapFileContext context,
         bool origin
     )
     {
         ValidateRelativePath(file.Dest, false);
+        var selection = context.Selection;
         var folder = origin
             ? selection.Pack.Folder
             : selection.Patch?.Folder ?? selection.Pack.Folder;
@@ -822,39 +943,33 @@ public sealed partial class BundleGameResourceProvider : IGameResourceProvider
         var baseUrl = origin
             ? selection.Pack.BaseUrl
             : selection.Patch?.BaseUrl ?? selection.Pack.BaseUrl;
-        var remote = file.FromFolder ?? JoinUrl(baseUrl, folder);
-        var urls = OrderCdns(cdns)
-            .Select(c => JoinUrl(JoinUrl(c.Url, remote), file.Dest))
-            .Distinct()
-            .ToList();
-        if (urls.Count == 0)
-            throw new InvalidDataException("分包配置没有可用 CDN。");
-        return new GameFileInfo
-        {
-            ResourcePackName = selection.Info.Name,
-            CacheRelativePath = JoinRelative(
-                selection.Info.Name,
-                selection.Info.TargetVersion,
-                file.Dest
-            ),
-            Dest = file.Dest,
-            FromFolder = file.FromFolder,
-            Size = file.Size,
-            Hash = file.Md5 ?? "",
-            Url = urls[0],
-            UrlCandidates = urls,
-            Start = file.Start,
-            End = file.End,
-            Chunks =
-                file.ChunkInfos?.Select(x => new GameFileChunkInfo
+        var fromFolder = file.FromFolder is null ? null : context.Pool(file.FromFolder);
+        var remote = fromFolder ?? JoinUrl(baseUrl, folder);
+        var prefixes = context.GetPrefixes(remote);
+        var chunks =
+            file.ChunkInfos is { Count: > 0 } chunkInfos
+                ? chunkInfos
+                    .Select(x => new GameFileChunkInfo
                     {
                         Start = x.Start,
                         End = x.End,
                         Hash = x.Md5,
                     })
-                    .ToList()
-                ?? [],
+                    .ToArray()
+                : Array.Empty<GameFileChunkInfo>();
+        var result = new GameFileInfo
+        {
+            ResourcePackName = selection.Info.Name,
+            Dest = file.Dest,
+            FromFolder = fromFolder,
+            Size = file.Size,
+            Hash = file.Md5 ?? "",
+            Start = file.Start,
+            End = file.End,
+            Chunks = chunks,
         };
+        result.SetLazyLocation(new LazyUrlCandidateList(prefixes, file.Dest), context.CachePrefix);
+        return result;
     }
 
     private static IEnumerable<BundleCdnSource> OrderCdns(IEnumerable<BundleCdnSource> cdns) =>

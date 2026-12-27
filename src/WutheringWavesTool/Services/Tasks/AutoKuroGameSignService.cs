@@ -78,6 +78,7 @@ public sealed class AutoKuroGameSignService : TimedTaskServiceBase,ITaskName
             new()
             {
                 Message = LanguageService.FormatByText(LanguageService.GetStringByText("签到结果{0}个成功，总数{1}"), successCount, successCount + errorCount),
+                Level = errorCount == 0 ? SystemMessageLevel.Success : SystemMessageLevel.Warning,
                 Delay = 5,
             }
         );

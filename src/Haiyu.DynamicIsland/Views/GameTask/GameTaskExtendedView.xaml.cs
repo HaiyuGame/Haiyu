@@ -1,30 +1,33 @@
 using Haiyu.DynamicIsland.Helpers;
 using Haiyu.DynamicIsland.ViewModels;
 
-namespace Haiyu.DynamicIsland.Views.Status;
+namespace Haiyu.DynamicIsland.Views.GameTask;
 
-public sealed partial class StatusExpandedView : UserControl
+/// <summary>
+/// 游戏核心任务胶囊拓展态视图（展示完整任务步骤与并行活动文件进度）。
+/// </summary>
+public sealed partial class GameTaskExtendedView : UserControl
 {
-    public StatusIslandItemViewModel? ViewModel
+    public GameTaskIslandItemViewModel? ViewModel
     {
-        get => (StatusIslandItemViewModel?)GetValue(ViewModelProperty);
+        get => (GameTaskIslandItemViewModel?)GetValue(ViewModelProperty);
         set => SetValue(ViewModelProperty, value);
     }
 
     public static readonly DependencyProperty ViewModelProperty =
         DependencyProperty.Register(
             nameof(ViewModel),
-            typeof(StatusIslandItemViewModel),
-            typeof(StatusExpandedView),
+            typeof(GameTaskIslandItemViewModel),
+            typeof(GameTaskExtendedView),
             new PropertyMetadata(null, OnViewModelChanged)
         );
 
-    public StatusExpandedView()
+    public GameTaskExtendedView()
     {
         InitializeComponent();
         DataContextChanged += (_, args) =>
         {
-            if (args.NewValue is StatusIslandItemViewModel vm && !ReferenceEquals(ViewModel, vm))
+            if (args.NewValue is GameTaskIslandItemViewModel vm && !ReferenceEquals(ViewModel, vm))
             {
                 ViewModel = vm;
             }
@@ -36,14 +39,13 @@ public sealed partial class StatusExpandedView : UserControl
         };
     }
 
+    public static Brush CreateAccentBrush(Color color) => DynamicIslandBrushCache.Get(color);
+
     private static void OnViewModelChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
-        if (d is StatusExpandedView view)
+        if (d is GameTaskExtendedView view)
         {
             view.Bindings.Update();
         }
     }
-
-    public SolidColorBrush CreateAccentBrush(Color? color) =>
-        DynamicIslandBrushCache.Get(color ?? Color.FromArgb(0xFF, 0x10, 0xB9, 0x81));
 }

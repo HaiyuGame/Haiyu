@@ -195,6 +195,7 @@ partial class KuroGameContextBaseV2
         else
             await GameLocalConfig.SaveConfigAsync(GameLocalSettingName.LocalGameUpdateing, "True");
 
+        var isInstall = option.IsInstall;
         var tasks = new List<(IEnumerable<GameFileInfo> Files, string Name, string Folder)>();
         var patches = plan.PatchResources.Where(x => x.IsSelected && !x.IsGroup).ToList();
         var groups = plan.PatchResources.Where(x => x.IsSelected && x.IsGroup).ToList();
@@ -206,7 +207,7 @@ partial class KuroGameContextBaseV2
             tasks.Add(
                 (
                     plan.ZipResources.Where(x => x.IsSelected),
-                    "下载压缩包更新文件",
+                    isInstall ? "下载游戏压缩包" : "下载压缩包更新文件",
                     Path.Combine(cache, "zips")
                 )
             );
@@ -214,8 +215,8 @@ partial class KuroGameContextBaseV2
             tasks.Add(
                 (
                     plan.DefaultResource.Where(x => x.IsSelected),
-                    "下载更新文件",
-                    Path.Combine(cache, "resources")
+                    isInstall ? "下载游戏文件" : "下载更新文件",
+                    isInstall ? baseFolder : Path.Combine(cache, "resources")
                 )
             );
         Setups = tasks.Select(x => x.Name).ToList();
@@ -296,10 +297,7 @@ partial class KuroGameContextBaseV2
         {
             var authority = new Uri(preferred).GetLeftPart(UriPartial.Authority);
             foreach (var file in list)
-                file.Url =
-                    file.UrlCandidates.FirstOrDefault(x =>
-                        new Uri(x).GetLeftPart(UriPartial.Authority) == authority
-                    ) ?? file.Url;
+                file.SelectPreferredAuthority(authority);
         }
         var fast = await GameLocalConfig.GetConfigAsync(
             GameLocalSettingName.FastVerify,
@@ -476,7 +474,7 @@ partial class KuroGameContextBaseV2
         if (plan.ZipResources.Any(x => x.IsSelected))
             Add(
                 new InstallKrZipResource(Logger),
-                "安装压缩包",
+                option.IsInstall ? "解压游戏压缩包" : "安装压缩包",
                 new()
                 {
                     ["zipInfos"] = plan.ZipResources.Where(x => x.IsSelected).ToList(),
@@ -485,7 +483,7 @@ partial class KuroGameContextBaseV2
                     ["downloadState"] = state,
                 }
             );
-        if (plan.DefaultResource.Any(x => x.IsSelected))
+        if (!option.IsInstall && plan.DefaultResource.Any(x => x.IsSelected))
             Add(
                 new MoveFileResource(Logger),
                 "移动更新文件",
@@ -503,12 +501,11 @@ partial class KuroGameContextBaseV2
                         ),
                 }
             );
-        Setups = steps
-            .Select(x => x.Name)
-            .Append("重新校验文件")
-            .Append("删除旧文件")
-            .Append("写入配置文件")
-            .ToList();
+        var runDeleteStep = !option.IsInstall || plan.DeleteFiles.Count != 0;
+        var setupList = steps.Select(x => x.Name).Append("重新校验文件");
+        if (runDeleteStep)
+            setupList = setupList.Append("删除旧文件");
+        Setups = setupList.Append("写入配置文件").ToList();
         for (var i = 0; i < steps.Count; i++)
         {
             state.CancelToken.Token.ThrowIfCancellationRequested();
@@ -538,32 +535,35 @@ partial class KuroGameContextBaseV2
         )
             return false;
         state.CancelToken.Token.ThrowIfCancellationRequested();
-        CurrentSetups = steps.Count + 1;
-        await GameEventPublisher.PublishStepAsync(
-            "删除旧文件",
-            CurrentSetups,
-            Setups,
-            isProd: false
-        );
-        await using var deletion =
-            new global::Waves.Core.GameContext.Common.FilesAction.FileDeleteResource();
-        deletion.SetParam(
-            new()
-            {
-                ["files"] = plan.DeleteFiles.Select(dest =>
-                    BuildFileHelper.ResolveFilePath(baseFolder, dest)
-                ),
-                ["downloadState"] = state,
-            },
-            GameEventPublisher
-        );
-        _currentRunningAction = deletion;
-        Logger.WriteInfo($"开始删除旧文件：{plan.DeleteFiles.Count} 个");
-        if (await deletion.ExecuteAsync(true) is not true)
-            return false;
-        Logger.WriteInfo("旧文件删除完成");
-        state.CancelToken.Token.ThrowIfCancellationRequested();
-        CurrentSetups = steps.Count + 2;
+        if (runDeleteStep)
+        {
+            CurrentSetups = steps.Count + 1;
+            await GameEventPublisher.PublishStepAsync(
+                "删除旧文件",
+                CurrentSetups,
+                Setups,
+                isProd: false
+            );
+            await using var deletion =
+                new global::Waves.Core.GameContext.Common.FilesAction.FileDeleteResource();
+            deletion.SetParam(
+                new()
+                {
+                    ["files"] = plan.DeleteFiles.Select(dest =>
+                        BuildFileHelper.ResolveFilePath(baseFolder, dest)
+                    ),
+                    ["downloadState"] = state,
+                },
+                GameEventPublisher
+            );
+            _currentRunningAction = deletion;
+            Logger.WriteInfo($"开始删除旧文件：{plan.DeleteFiles.Count} 个");
+            if (await deletion.ExecuteAsync(true) is not true)
+                return false;
+            Logger.WriteInfo("旧文件删除完成");
+            state.CancelToken.Token.ThrowIfCancellationRequested();
+        }
+        CurrentSetups = steps.Count + (runDeleteStep ? 2 : 1);
         await GameEventPublisher.PublishStepAsync(
             "写入配置文件",
             CurrentSetups,
@@ -577,21 +577,21 @@ partial class KuroGameContextBaseV2
             Logger
         );
         await writer.WriteDownloadAndUpDateResultAsync(option, state.CancelToken.Token, plan);
-        foreach (
-            var (files, child) in new[]
-            {
-                (
-                    plan.PatchResources.Where(x => x.IsSelected && !x.IsGroup).Cast<GameFileInfo>(),
-                    "patchs"
-                ),
-                (
-                    plan.PatchResources.Where(x => x.IsSelected && x.IsGroup).Cast<GameFileInfo>(),
-                    "patchGroup"
-                ),
-                (plan.ZipResources.Where(x => x.IsSelected).Cast<GameFileInfo>(), "zips"),
-                (plan.DefaultResource.Where(x => x.IsSelected), "resources"),
-            }
-        )
+        var cleanupEntries = new List<(IEnumerable<GameFileInfo> Files, string Child)>
+        {
+            (
+                plan.PatchResources.Where(x => x.IsSelected && !x.IsGroup).Cast<GameFileInfo>(),
+                "patchs"
+            ),
+            (
+                plan.PatchResources.Where(x => x.IsSelected && x.IsGroup).Cast<GameFileInfo>(),
+                "patchGroup"
+            ),
+            (plan.ZipResources.Where(x => x.IsSelected).Cast<GameFileInfo>(), "zips"),
+        };
+        if (!option.IsInstall)
+            cleanupEntries.Add((plan.DefaultResource.Where(x => x.IsSelected), "resources"));
+        foreach (var (files, child) in cleanupEntries)
         foreach (var file in files)
         {
             var path = BuildFileHelper.ResolveFilePath(Path.Combine(cache, child), file.Dest);

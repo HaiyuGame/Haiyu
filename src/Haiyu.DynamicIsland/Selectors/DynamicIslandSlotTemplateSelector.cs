@@ -11,9 +11,11 @@ public partial class DynamicIslandSlotTemplateSelector : DataTemplateSelector
 {
     public DataTemplate? MusicTemplate { get; set; }
 
-    public DataTemplate? StatusTemplate { get; set; }
+    public DataTemplate? GameTaskTemplate { get; set; }
 
     public DataTemplate? ServerSelectTemplate { get; set; }
+
+    public DataTemplate? NotificationTemplate { get; set; }
 
     public DataTemplate? FallbackTemplate { get; set; }
 
@@ -47,8 +49,9 @@ public partial class DynamicIslandSlotTemplateSelector : DataTemplateSelector
         return islandItem.Kind switch
         {
             "music" => MusicTemplate ?? FallbackTemplate,
-            "status" => StatusTemplate ?? FallbackTemplate,
+            "game-task" => GameTaskTemplate ?? FallbackTemplate,
             "server-select" => ServerSelectTemplate ?? FallbackTemplate,
+            "notification" => NotificationTemplate ?? FallbackTemplate,
             _ => FallbackTemplate,
         };
     }

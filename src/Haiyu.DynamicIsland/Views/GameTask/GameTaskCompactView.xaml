@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<UserControl
+    x:Class="Haiyu.DynamicIsland.Views.GameTask.GameTaskCompactView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:task="using:Haiyu.DynamicIsland.Views.GameTask"
+    mc:Ignorable="d">
+    <Grid
+        Width="238"
+        Height="36"
+        Padding="8,0,11,0"
+        Background="Transparent"
+        ColumnSpacing="6">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="34" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+
+        <Border
+            Width="22"
+            Height="22"
+            VerticalAlignment="Center"
+            CornerRadius="6">
+            <Image Source="{x:Bind ViewModel.GameIconSource, Mode=OneWay}" Stretch="UniformToFill" />
+        </Border>
+
+        <TextBlock
+            Grid.Column="1"
+            VerticalAlignment="Center"
+            FontSize="12.5"
+            FontWeight="SemiBold"
+            Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+            Text="{x:Bind ViewModel.ActionLabel, Mode=OneWay}"
+            TextWrapping="NoWrap" />
+
+        <TextBlock
+            Grid.Column="2"
+            HorizontalAlignment="Right"
+            VerticalAlignment="Center"
+            FontSize="11"
+            Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+            Text="{x:Bind ViewModel.CompactSpeedText, Mode=OneWay}"
+            TextTrimming="CharacterEllipsis"
+            TextWrapping="NoWrap"
+            Visibility="{x:Bind ViewModel.CompactSpeedVisibility, Mode=OneWay}" />
+
+        <Grid Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <TextBlock
+                HorizontalAlignment="Right"
+                FontSize="12"
+                FontWeight="SemiBold"
+                Foreground="{x:Bind task:GameTaskCompactView.CreateAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}"
+                Text="{x:Bind ViewModel.CompactPercentText, Mode=OneWay}"
+                TextWrapping="NoWrap"
+                Visibility="{x:Bind ViewModel.CompactPercentVisibility, Mode=OneWay}" />
+            <ProgressRing
+                Width="14"
+                Height="14"
+                Foreground="{x:Bind task:GameTaskCompactView.CreateAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}"
+                IsActive="{x:Bind ViewModel.IsIndeterminate, Mode=OneWay}"
+                Visibility="{x:Bind ViewModel.CompactSpinnerVisibility, Mode=OneWay}" />
+        </Grid>
+
+        <Border
+            Grid.Column="4"
+            Padding="5,1.5"
+            VerticalAlignment="Center"
+            Background="{x:Bind task:GameTaskCompactView.CreateSoftAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}"
+            CornerRadius="8"
+            Visibility="{x:Bind ViewModel.MultipleTaskVisibility, Mode=OneWay}">
+            <TextBlock
+                FontSize="10.5"
+                FontWeight="SemiBold"
+                Foreground="{x:Bind task:GameTaskCompactView.CreateAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}"
+                Text="{x:Bind ViewModel.ExtraTaskCountText, Mode=OneWay}" />
+        </Border>
+    </Grid>
+</UserControl>

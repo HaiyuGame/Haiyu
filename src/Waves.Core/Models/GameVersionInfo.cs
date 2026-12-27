@@ -57,14 +57,52 @@ public class GameVersionInfo
 /// </summary>
 public class GameFileInfo
 {
+    private IList<string>? _urlCandidates;
+    private string? _url;
+    private int _preferredUrlIndex;
+    private string? _cacheRelativePath;
+    private string? _cachePrefix;
+
     /// <summary>分包来源；Dest 始终是游戏内相对路径，不含远端 folder。</summary>
     public string? ResourcePackName { get; set; }
+
     /// <summary>分包下载载体的缓存相对路径；独立于安装路径。</summary>
-    public string? CacheRelativePath { get; set; }
+    public string? CacheRelativePath
+    {
+        get
+        {
+            if (_cacheRelativePath is not null)
+                return _cacheRelativePath;
+            if (_cachePrefix is not null)
+                return string.IsNullOrEmpty(Dest)
+                    ? _cachePrefix
+                    : string.Concat(_cachePrefix, "/", Dest.TrimStart('/'));
+            return null;
+        }
+        set => _cacheRelativePath = value;
+    }
+
     /// <summary>保留备选 Apply 描述，但执行器仅消费已选择的载体。</summary>
     public bool IsSelected { get; set; } = true;
-    public IList<string> UrlCandidates { get; set; } = [];
-    public string Url { get; set; } = string.Empty;
+
+    public IList<string> UrlCandidates
+    {
+        get => _urlCandidates ??= [];
+        set => _urlCandidates = value ?? [];
+    }
+
+    public string Url
+    {
+        get
+        {
+            if (_url is not null)
+                return _url;
+            if (_urlCandidates is LazyUrlCandidateList lazy && lazy.Count > 0)
+                return lazy[Math.Clamp(_preferredUrlIndex, 0, lazy.Count - 1)];
+            return string.Empty;
+        }
+        set => _url = value ?? string.Empty;
+    }
 
     public string? FromFolder { get; set; }
 
@@ -72,15 +110,69 @@ public class GameFileInfo
 
     public long Size { get; set; }
 
-
     public long? Start { get; set; }
 
     public long? End { get; set; }
 
     public string Hash { get; set; } = string.Empty;
 
-    public IList<GameFileChunkInfo> Chunks { get; set; } = [];
+    public IList<GameFileChunkInfo> Chunks { get; set; } = Array.Empty<GameFileChunkInfo>();
 
+    /// <summary>
+    /// 设置延迟拼接的 CDN 地址与缓存前缀，避免预分配海量 URL/路径字符串。
+    /// </summary>
+    internal void SetLazyLocation(LazyUrlCandidateList candidates, string? cachePrefix)
+    {
+        _urlCandidates = candidates;
+        _url = null;
+        _preferredUrlIndex = 0;
+        _cacheRelativePath = null;
+        _cachePrefix = cachePrefix;
+    }
+
+    /// <summary>
+    /// 从另一文件信息拷贝地址与缓存定位信息，不触发延迟字符串实例化。
+    /// </summary>
+    internal void CopyLocationFrom(GameFileInfo source)
+    {
+        _urlCandidates = source._urlCandidates;
+        _url = source._url;
+        _preferredUrlIndex = source._preferredUrlIndex;
+        _cacheRelativePath = source._cacheRelativePath;
+        _cachePrefix = source._cachePrefix;
+    }
+
+    /// <summary>
+    /// 将当前首选下载 URL 切换到匹配指定 Authority 的候选节点，避免构造大量 Uri 实例。
+    /// </summary>
+    internal void SelectPreferredAuthority(string authority)
+    {
+        if (string.IsNullOrEmpty(authority) || _urlCandidates is null)
+            return;
+        if (_urlCandidates is LazyUrlCandidateList lazy)
+        {
+            var idx = lazy.IndexOfAuthority(authority);
+            if (idx >= 0)
+            {
+                _preferredUrlIndex = idx;
+                _url = null;
+            }
+            return;
+        }
+        for (var i = 0; i < _urlCandidates.Count; i++)
+        {
+            var candidate = _urlCandidates[i];
+            if (
+                candidate is not null
+                && candidate.StartsWith(authority, StringComparison.OrdinalIgnoreCase)
+                && (candidate.Length == authority.Length || candidate[authority.Length] == '/')
+            )
+            {
+                _url = candidate;
+                return;
+            }
+        }
+    }
 
     /// <summary>
     /// 是否分片

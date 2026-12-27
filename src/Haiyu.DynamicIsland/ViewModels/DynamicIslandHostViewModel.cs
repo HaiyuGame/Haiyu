@@ -87,8 +87,6 @@ public sealed partial class DynamicIslandHostViewModel : ObservableObject, IDisp
 
     public bool ShowMusicIdleDot => !IsMusicActive;
 
-    public bool IsStatusActive => IsCapsuleActive("status-demo");
-
     public bool IsAnyActive => _service.ActiveItems.Count > 0;
 
     private bool IsCapsuleActive(string id) =>
@@ -124,9 +122,6 @@ public sealed partial class DynamicIslandHostViewModel : ObservableObject, IDisp
         _service.SwitchTo("music", DynamicIslandState.Expanded);
         NotifyFlags();
     }
-
-    [RelayCommand]
-    private void ToggleStatusDemo() => ToggleCapsule("status-demo");
 
     [RelayCommand]
     private void CycleCapsule()
@@ -229,7 +224,6 @@ public sealed partial class DynamicIslandHostViewModel : ObservableObject, IDisp
     {
         OnPropertyChanged(nameof(IsMusicActive));
         OnPropertyChanged(nameof(ShowMusicIdleDot));
-        OnPropertyChanged(nameof(IsStatusActive));
         OnPropertyChanged(nameof(IsAnyActive));
     }
 

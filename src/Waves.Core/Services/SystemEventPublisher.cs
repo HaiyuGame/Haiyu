@@ -16,17 +16,14 @@ public class SystemEventPublisher : EventPublishBase<SystemMessagerModel>,
             throw new ObjectDisposedException(nameof(CloudGameEventPublisher));
         var id = Guid.NewGuid();
         var cts = new CancellationTokenSource();
-        lock (_subscribers)
-        {
-            _subscribers.Add(
-                new SubscriberEntry
-                {
-                    Id = id,
-                    Handler = handler,
-                    Cts = cts,
-                }
-            );
-        }
+        AddSubscriber(
+            new SubscriberEntry
+            {
+                Id = id,
+                Handler = handler,
+                Cts = cts,
+            }
+        );
         return new SubscriptionToken<SystemEventPublisher>(this, id, cts);
     }
 

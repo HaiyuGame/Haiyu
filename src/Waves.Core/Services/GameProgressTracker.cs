@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using Waves.Core.Contracts.Events;
 
 namespace Waves.Core.Services;
@@ -66,7 +67,14 @@ public sealed class GameProgressTracker : TrackerBase<GameProgressTracker, GameC
 
     public long FileTotalSize { get; private set; }
 
+    private const int MaxActiveFilesBeforePrune = 12;
+    private const int MaxRetainedActiveFiles = 16;
+    private const double ActiveFileStaleSeconds = 3;
+
     public ConcurrentDictionary<string, (long Current, long Total)> ActiveFiles { get; } =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private readonly ConcurrentDictionary<string, long> _activeFileTicks =
         new(StringComparer.OrdinalIgnoreCase);
 
     private long _activeFilesVersion;
@@ -149,6 +157,8 @@ public sealed class GameProgressTracker : TrackerBase<GameProgressTracker, GameC
             Prod = args.Prod;
             RemainingTimeText = args.RemainingTimeText;
             ActiveFiles.Clear();
+            _activeFileTicks.Clear();
+            _cachedActiveFilesItem = null;
             Interlocked.Increment(ref _activeFilesVersion);
             _terminationGeneration = Math.Max(_latestGeneration, _terminationGeneration);
             _isTerminated = true;
@@ -171,6 +181,17 @@ public sealed class GameProgressTracker : TrackerBase<GameProgressTracker, GameC
         }
         if (args.CreateTime < this.lastTime)
         {
+            if (
+                !string.IsNullOrWhiteSpace(args.FilePath)
+                && args.FileCurrentSize >= args.FileTotalSize
+                && args.FileTotalSize > 0
+            )
+            {
+                var finishedName = System.IO.Path.GetFileName(args.FilePath);
+                _activeFileTicks.TryRemove(finishedName, out _);
+                if (ActiveFiles.TryRemove(finishedName, out _))
+                    Interlocked.Increment(ref _activeFilesVersion);
+            }
             return default;
         }
         if (args.Type != GameContextActionType.None)
@@ -186,6 +207,13 @@ public sealed class GameProgressTracker : TrackerBase<GameProgressTracker, GameC
 
             if (args.AllSteps != null && args.AllSteps.Count > 0)
                 AllSteps = args.AllSteps;
+
+            if (!ActiveFiles.IsEmpty)
+            {
+                ActiveFiles.Clear();
+                _activeFileTicks.Clear();
+                Interlocked.Increment(ref _activeFilesVersion);
+            }
         }
         if (
             args.TotalSize > 0
@@ -217,12 +245,16 @@ public sealed class GameProgressTracker : TrackerBase<GameProgressTracker, GameC
             var fileName = System.IO.Path.GetFileName(args.FilePath);
             if (args.FileCurrentSize >= args.FileTotalSize && args.FileTotalSize > 0)
             {
-                ActiveFiles.TryRemove(fileName, out _);
-                Interlocked.Increment(ref _activeFilesVersion);
+                _activeFileTicks.TryRemove(fileName, out _);
+                if (ActiveFiles.TryRemove(fileName, out _))
+                    Interlocked.Increment(ref _activeFilesVersion);
             }
             else
             {
                 ActiveFiles[fileName] = (args.FileCurrentSize, args.FileTotalSize);
+                _activeFileTicks[fileName] = Stopwatch.GetTimestamp();
+                if (ActiveFiles.Count > MaxActiveFilesBeforePrune)
+                    PruneStaleActiveFiles();
                 Interlocked.Increment(ref _activeFilesVersion);
             }
         }
@@ -242,9 +274,35 @@ public sealed class GameProgressTracker : TrackerBase<GameProgressTracker, GameC
         onTrackerHandle?.Invoke(this);
     }
 
+    private void PruneStaleActiveFiles()
+    {
+        var now = Stopwatch.GetTimestamp();
+        foreach (var pair in _activeFileTicks)
+        {
+            if (Stopwatch.GetElapsedTime(pair.Value, now).TotalSeconds >= ActiveFileStaleSeconds)
+            {
+                _activeFileTicks.TryRemove(pair.Key, out _);
+                ActiveFiles.TryRemove(pair.Key, out _);
+            }
+        }
+        if (ActiveFiles.Count > MaxRetainedActiveFiles * 2)
+        {
+            foreach (
+                var stale in _activeFileTicks
+                    .OrderBy(x => x.Value)
+                    .Take(Math.Max(0, ActiveFiles.Count - MaxRetainedActiveFiles))
+            )
+            {
+                _activeFileTicks.TryRemove(stale.Key, out _);
+                ActiveFiles.TryRemove(stale.Key, out _);
+            }
+        }
+    }
+
     public override async Task OnVirualDispose()
     {
         ActiveFiles.Clear();
+        _activeFileTicks.Clear();
         _cachedActiveFilesItem = null;
     }
 

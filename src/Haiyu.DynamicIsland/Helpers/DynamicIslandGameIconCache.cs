@@ -9,11 +9,21 @@ namespace Haiyu.DynamicIsland.Helpers;
 /// </summary>
 public static class DynamicIslandGameIconCache
 {
-    private static readonly Dictionary<MusicSourceId, BitmapImage> Cache = new();
+    private static readonly Dictionary<string, BitmapImage> UriCache = new(StringComparer.OrdinalIgnoreCase);
 
-    public static ImageSource Get(MusicSourceId source)
+    public static ImageSource Get(MusicSourceId source) =>
+        GetByUri(MusicSourceRegistry.GetIconUri(source));
+
+    /// <summary>
+    /// 按资源 URI 获取缓存的游戏图标（32px 逻辑解码，仅限 UI 线程访问）。
+    /// </summary>
+    public static ImageSource GetByUri(string iconUri)
     {
-        if (Cache.TryGetValue(source, out var existing))
+        string key = string.IsNullOrWhiteSpace(iconUri)
+            ? "ms-appx:///Assets/applogo.png"
+            : iconUri.Trim();
+
+        if (UriCache.TryGetValue(key, out var existing))
         {
             return existing;
         }
@@ -22,10 +32,10 @@ public static class DynamicIslandGameIconCache
         {
             DecodePixelType = DecodePixelType.Logical,
             DecodePixelWidth = 32,
-            UriSource = new Uri(MusicSourceRegistry.GetIconUri(source)),
+            UriSource = new Uri(key),
         };
 
-        Cache[source] = bitmap;
+        UriCache[key] = bitmap;
         return bitmap;
     }
 }

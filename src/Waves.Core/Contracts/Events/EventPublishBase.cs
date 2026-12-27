@@ -5,6 +5,7 @@ namespace Waves.Core.Contracts.Events
         public readonly Channel<EventArgs> Channel;
         public readonly CancellationTokenSource CTS;
         internal readonly List<SubscriberEntry> _subscribers;
+        private volatile SubscriberEntry[] _subscribersSnapshot = [];
         internal readonly Task DispatchTask;
         internal bool _isDisposed;
 
@@ -48,25 +49,36 @@ namespace Waves.Core.Contracts.Events
         );
 
 
+        protected void AddSubscriber(SubscriberEntry entry)
+        {
+            lock (_subscribers)
+            {
+                _subscribers.Add(entry);
+                _subscribersSnapshot = _subscribers.Where(s => !s.IsDisposed).ToArray();
+            }
+        }
+
         private async Task DispatchEventsAsync()
         {
             try
             {
                 await foreach (var @event in Channel.Reader.ReadAllAsync(CTS.Token))
                 {
-                    // 获取活跃订阅者快照
-                    (Func<EventArgs, ValueTask> Handler, CancellationToken Token)[] subscribersSnapshot;
-                    lock (_subscribers)
+                    // 无锁读取活跃订阅者快照，避免高频事件下的数组与 LINQ 分配
+                    var subscribersSnapshot = _subscribersSnapshot;
+                    if (subscribersSnapshot.Length == 1)
                     {
-                        subscribersSnapshot = _subscribers.Where(s => !s.IsDisposed).Select(s => (s.Handler, s.Cts.Token)).ToArray();
+                        var single = subscribersSnapshot[0];
+                        await SafelyHandleEvent(single.Handler, @event, single.Cts.Token);
                     }
-                    // 并行处理所有订阅者
-                    if (subscribersSnapshot.Length > 0)
+                    else if (subscribersSnapshot.Length > 1)
                     {
-                        var tasks = subscribersSnapshot
-                            .Select(s => SafelyHandleEvent(s.Handler, @event, s.Token))
-                            .Select(x => x.AsTask())
-                            .ToArray();
+                        var tasks = new Task[subscribersSnapshot.Length];
+                        for (var i = 0; i < subscribersSnapshot.Length; i++)
+                        {
+                            var subscriber = subscribersSnapshot[i];
+                            tasks[i] = SafelyHandleEvent(subscriber.Handler, @event, subscriber.Cts.Token).AsTask();
+                        }
                         await Task.WhenAll(tasks);
                     }
                 }
@@ -112,6 +124,7 @@ namespace Waves.Core.Contracts.Events
                         subscriber.Cts.Dispose();
                     }
                     _subscribers.Remove(subscriber);
+                    _subscribersSnapshot = _subscribers.Where(s => !s.IsDisposed).ToArray();
                 }
             }
         }
@@ -132,6 +145,7 @@ namespace Waves.Core.Contracts.Events
                     subscriber.Cts.Dispose();
                 }
                 _subscribers.Clear();
+                _subscribersSnapshot = [];
             }
         }
     }

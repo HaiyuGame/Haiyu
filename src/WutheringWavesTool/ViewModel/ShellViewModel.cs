@@ -1,6 +1,8 @@
 using Haiyu.Common.WindowContext;
 using Haiyu.Pages.GamePages;
+using Haiyu.DynamicIsland.Messages;
 using Haiyu.DynamicIsland.ViewModels;
+using Haiyu.DynamicIsland.Views.ServerSelect.Services;
 using Haiyu.ViewModel.GameViewModels;
 using Haiyu.ViewModel.GameViewModels.GameContexts;
 using Microsoft.UI.Xaml.Input;
@@ -8,6 +10,7 @@ using Waves.Api.Models.KuroClient;
 using Waves.Api.Models.KuroClient.Options;
 using Waves.Core.Contracts.Events;
 using Waves.Core.Models.Enums;
+using Waves.Core.Models.Messanger;
 using Waves.Core.Services;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Security.Credentials.UI;
@@ -17,7 +20,6 @@ namespace Haiyu.ViewModel;
 public sealed partial class ShellViewModel : ViewModelBase
 {
     private bool computerShow;
-    private CancellationTokenSource? _messageCts = new();
     private IGameEventSubscription? _systemEventSubscription;
 
     public ShellViewModel(
@@ -115,6 +117,61 @@ public sealed partial class ShellViewModel : ViewModelBase
         this.Messenger.Register<CopyDeviceDidAccount>(this, CopyDeviceDidMethod);
         this.Messenger.Register<CopyUserIdAccount>(this, CopyUserIdMethod);
         this.Messenger.Register<SystemMessageClose>(this, CloseMessage);
+        this.Messenger.Register<NavigateToGameTaskMessage>(this, OnNavigateToGameTask);
+    }
+
+    private async void OnNavigateToGameTask(object recipient, NavigateToGameTaskMessage message)
+    {
+        if (IsDisposed || string.IsNullOrWhiteSpace(message.ContextKey))
+        {
+            return;
+        }
+
+        var currentContent = this.WindowManager.Shell.NavigationService.Frame?.Content;
+        if (message.GameType == GameType.Waves)
+        {
+            if (currentContent is WavesV2GamePage)
+            {
+                var matched = ServerSelectService.GetWavesV2Games.FirstOrDefault(x =>
+                    string.Equals(x.Key, message.ContextKey, StringComparison.Ordinal)
+                );
+                if (matched is not null)
+                {
+                    WeakReferenceMessenger.Default.Send(
+                        new SwitchGameServerRequestMessage(GameType.Waves, matched)
+                    );
+                }
+                return;
+            }
+
+            await AppSettings.SetWavesAutoOpenContextAsync(message.ContextKey);
+            this.WindowManager.Shell.NavigationService.NavigationTo<WavesV2GameContextViewModel>(
+                null,
+                new DrillInNavigationTransitionInfo()
+            );
+        }
+        else if (message.GameType == GameType.Punish)
+        {
+            if (currentContent is PunishV2GamePage)
+            {
+                var matched = ServerSelectService.GetPunishV2Games.FirstOrDefault(x =>
+                    string.Equals(x.Key, message.ContextKey, StringComparison.Ordinal)
+                );
+                if (matched is not null)
+                {
+                    WeakReferenceMessenger.Default.Send(
+                        new SwitchGameServerRequestMessage(GameType.Punish, matched)
+                    );
+                }
+                return;
+            }
+
+            await AppSettings.SetPunishAutoOpenContextAsync(message.ContextKey);
+            this.WindowManager.Shell.NavigationService.NavigationTo<PunishV2GameContextViewModel>(
+                null,
+                new DrillInNavigationTransitionInfo()
+            );
+        }
     }
 
     private void CloseMessage(object recipient, SystemMessageClose message)
@@ -369,33 +426,14 @@ public sealed partial class ShellViewModel : ViewModelBase
 
     private async ValueTask OnMessageChanged(SystemMessagerModel model)
     {
+        // 右侧抽屉保留为历史消息面板，最新消息置顶，不再随 Delay 自动删除（实时弹出交由灵动岛通知胶囊处理）。
         await this.WindowManager.Shell.TryInvokeAsync(async () =>
         {
-            this.Messages.Add(model);
+            this.Messages.Insert(0, model);
             if (Messages.Count > 50)
-                Messages.RemoveAt(0);
+                Messages.RemoveAt(Messages.Count - 1);
             await Task.CompletedTask;
         });
-
-        if (model.Delay > 0)
-        {
-            var ct = _messageCts?.Token ?? CancellationToken.None;
-            _ = AutoRemoveAsync(model, TimeSpan.FromSeconds(model.Delay), ct);
-        }
-    }
-
-    private async Task AutoRemoveAsync(
-        SystemMessagerModel model,
-        TimeSpan delay,
-        CancellationToken ct
-    )
-    {
-        try
-        {
-            await Task.Delay(delay, ct);
-            await WindowManager.Shell.TryInvokeAsync(async () => Messages.Remove(model));
-        }
-        catch (OperationCanceledException) { }
     }
 
     [RelayCommand]
@@ -452,6 +490,7 @@ public sealed partial class ShellViewModel : ViewModelBase
                     new SystemMessagerModel()
                     {
                         Message = LanguageService.GetString("Code_KuroCoinFetchFailed")!,
+                        Level = SystemMessageLevel.Error,
                         Delay = TimeSpan.FromSeconds(3).TotalSeconds,
                     }
                 );
@@ -466,6 +505,7 @@ public sealed partial class ShellViewModel : ViewModelBase
                 new SystemMessagerModel()
                 {
                     Message = LanguageService.GetString("Code_KuroCoinFetchFailed")!,
+                    Level = SystemMessageLevel.Error,
                     Delay = TimeSpan.FromSeconds(3).TotalSeconds,
                 }
             );
@@ -479,18 +519,6 @@ public sealed partial class ShellViewModel : ViewModelBase
         RuntimeStatus.Stop();
         _systemEventSubscription?.Dispose();
         _systemEventSubscription = null;
-
-        var messageCts = Interlocked.Exchange(ref _messageCts, null);
-        if (messageCts is not null)
-        {
-            try
-            {
-                messageCts.Cancel();
-            }
-            catch (ObjectDisposedException) { }
-
-            messageCts.Dispose();
-        }
 
         base.OnDisposing();
     }

@@ -91,7 +91,7 @@ partial class KuroGameContextBaseV2
         if (plan.ZipResources.Count != 0 || plan.PatchResources.Count != 0)
             return await ExecuteResourcePlanAsync(
                 plan,
-                InstallOption.CreateDefault(),
+                InstallOption.CreateInstall(),
                 parameter,
                 token
             );

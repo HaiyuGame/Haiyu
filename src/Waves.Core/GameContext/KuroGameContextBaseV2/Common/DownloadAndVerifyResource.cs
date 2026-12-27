@@ -28,6 +28,9 @@ public sealed class DownloadAndVerifyResource : IProgressSetup, IAsyncDisposable
     private long _generation;
     private readonly object _progressGate = new();
     private long _speedSampleTimestamp;
+    private long _lastPublishTimestamp;
+    private GameContextActionType _lastPublishedType;
+    private const double MinPublishIntervalMs = 30;
     private double _smoothedDownloadSpeed;
     private double _smoothedVerifySpeed;
     #endregion
@@ -96,6 +99,8 @@ public sealed class DownloadAndVerifyResource : IProgressSetup, IAsyncDisposable
         _downloadSpeed = _verifySpeed = 0;
         _smoothedDownloadSpeed = _smoothedVerifySpeed = 0;
         _speedSampleTimestamp = Stopwatch.GetTimestamp();
+        _lastPublishTimestamp = 0;
+        _lastPublishedType = GameContextActionType.None;
     }
 
     public async Task<bool> CheckAsync()
@@ -126,7 +131,7 @@ public sealed class DownloadAndVerifyResource : IProgressSetup, IAsyncDisposable
         }
         Param.CheckParam<bool>("fastVerify", out var firstVerify);
         Param.CheckParam<List<string>>("skipVerifyFile", out var skipVerifyFile);
-        this._resource = resources?.ToList()!;
+        this._resource = resources as List<GameFileInfo> ?? resources?.ToList()!;
         this.isDelete = isDelete!;
         this._folder = folder!;
         this._httpClientService = httpService!;
@@ -221,6 +226,35 @@ public sealed class DownloadAndVerifyResource : IProgressSetup, IAsyncDisposable
                 this.ProgressName,
                 _isProd
             );
+            IProgress<(GameContextActionType, bool, long, string, long, long)> progress =
+                new TransferProgress(
+                    value =>
+                    {
+                        if (
+                            _disposed
+                            || _downloadState.CancelToken.IsCancellationRequested
+                            || !(_downloadState?.IsActive ?? false)
+                        )
+                            return;
+                        var args = TryUpdateFileProgress(
+                            value.Item1,
+                            value.Item3,
+                            // 真实读写字节只计速率；验证成功后再确认完成量，重试不重复累加。
+                            false,
+                            filePath: value.Item4,
+                            currentFileSize: value.Item5,
+                            fileMaxSize: value.Item6
+                        );
+                        if (args is null)
+                            return;
+                        args.Prod = this._isProd;
+                        this.ProgressValue =
+                            args.TotalSize > 0
+                                ? (double)args.CurrentSize / (double)args.TotalSize
+                                : 0;
+                        this.GameEventPublisher.Publish(args);
+                    }
+                );
             await Parallel.ForEachAsync(
                 resource,
                 options,
@@ -236,31 +270,6 @@ public sealed class DownloadAndVerifyResource : IProgressSetup, IAsyncDisposable
 
                         return;
                     }
-                    IProgress<(GameContextActionType, bool, long, string, long, long)> progress =
-                        new TransferProgress(
-                            value =>
-                            {
-                                if (
-                                    _disposed
-                                    || _downloadState.CancelToken.IsCancellationRequested
-                                    || !(_downloadState?.IsActive ?? false)
-                                )
-                                    return;
-                                var args = UpdateFileProgress(
-                                    value.Item1,
-                                    value.Item3,
-                                    // 真实读写字节只计速率；验证成功后再确认完成量，重试不重复累加。
-                                    false,
-                                    filePath: value.Item4,
-                                    currentFileSize: value.Item5,
-                                    fileMaxSize: value.Item6
-                                );
-                                args.Prod = this._isProd;
-                                this.ProgressValue =
-                                    (double)args.CurrentSize / (double)args.TotalSize;
-                                this.GameEventPublisher.Publish(args);
-                            }
-                        );
                     var filePath = BuildFileHelper.BuildFilePath(folder, item);
                     if (this.skipVerifyFile != null && this.skipVerifyFile.Contains(filePath))
                     {
@@ -270,12 +279,13 @@ public sealed class DownloadAndVerifyResource : IProgressSetup, IAsyncDisposable
                             && (_downloadState?.IsActive ?? false)
                         )
                         {
-                            var args = UpdateFileProgress(
+                            var args = TryUpdateFileProgress(
                                 GameContextActionType.Verify,
                                 item.Size,
                                 true
                             );
-                            GameEventPublisher.Publish(args);
+                            if (args is not null)
+                                GameEventPublisher.Publish(args);
                         }
                         return;
                     }
@@ -318,12 +328,13 @@ public sealed class DownloadAndVerifyResource : IProgressSetup, IAsyncDisposable
                                     && (_downloadState?.IsActive ?? false)
                                 )
                                 {
-                                    var args = UpdateFileProgress(
+                                    var args = TryUpdateFileProgress(
                                         GameContextActionType.Verify,
                                         item.Size,
                                         true
                                     );
-                                    GameEventPublisher.Publish(args);
+                                    if (args is not null)
+                                        GameEventPublisher.Publish(args);
                                 }
                             }
                         }
@@ -367,13 +378,14 @@ public sealed class DownloadAndVerifyResource : IProgressSetup, IAsyncDisposable
                                         && (_downloadState?.IsActive ?? false)
                                     )
                                     {
-                                        var args = UpdateFileProgress(
+                                        var args = TryUpdateFileProgress(
                                             GameContextActionType.Verify,
                                             item.Size,
                                             true
                                         );
 
-                                        GameEventPublisher.Publish(args);
+                                        if (args is not null)
+                                            GameEventPublisher.Publish(args);
                                     }
                                     return;
                                 }
@@ -431,12 +443,13 @@ public sealed class DownloadAndVerifyResource : IProgressSetup, IAsyncDisposable
                                         && (_downloadState?.IsActive ?? false)
                                     )
                                     {
-                                        var args = UpdateFileProgress(
+                                        var args = TryUpdateFileProgress(
                                             GameContextActionType.Verify,
                                             item.Chunks[i].End - item.Chunks[i].Start + 1,
                                             true
                                         );
-                                        GameEventPublisher.Publish(args);
+                                        if (args is not null)
+                                            GameEventPublisher.Publish(args);
                                     }
                                 }
                             }
@@ -504,8 +517,16 @@ public sealed class DownloadAndVerifyResource : IProgressSetup, IAsyncDisposable
     {
         if (_disposed || _downloadState.CancelToken.IsCancellationRequested || !_downloadState.IsActive)
             return;
-        GameEventPublisher.Publish(UpdateFileProgress(GameContextActionType.Verify, size, true,
-            filePath: filePath, currentFileSize: fileTotal, fileMaxSize: fileTotal));
+        var args = TryUpdateFileProgress(
+            GameContextActionType.Verify,
+            size,
+            true,
+            filePath: filePath,
+            currentFileSize: fileTotal,
+            fileMaxSize: fileTotal
+        );
+        if (args is not null)
+            GameEventPublisher.Publish(args);
     }
 
     private static bool HasCompleteChunkCoverage(GameFileInfo item)
@@ -551,6 +572,118 @@ public sealed class DownloadAndVerifyResource : IProgressSetup, IAsyncDisposable
         throw new IOException($"下载失败：{item.Dest}", lastError);
     }
 
+    private bool ShouldPublishProgress(
+        GameContextActionType type,
+        string? filePath,
+        long currentFileSize,
+        long fileMaxSize
+    )
+    {
+        if (_lastPublishTimestamp == 0 || type != _lastPublishedType)
+            return true;
+        if (_totalfileSize > 0 && _totalProgressSize >= _totalfileSize)
+            return true;
+        if (!string.IsNullOrEmpty(filePath) && fileMaxSize > 0 && currentFileSize >= fileMaxSize)
+            return true;
+        return Stopwatch.GetElapsedTime(_lastPublishTimestamp).TotalMilliseconds >= MinPublishIntervalMs;
+    }
+
+    private GameContextOutputArgs? TryUpdateFileProgress(
+        GameContextActionType type,
+        long fileSize,
+        bool isAdd = true,
+        string tip = "",
+        string filePath = null,
+        long currentFileSize = 0,
+        long fileMaxSize = 0
+    )
+    {
+        lock (_progressGate)
+        {
+            UpdateProgressCountersLocked(type, fileSize, isAdd);
+            if (!ShouldPublishProgress(type, filePath, currentFileSize, fileMaxSize))
+                return null;
+            _lastPublishTimestamp = Stopwatch.GetTimestamp();
+            _lastPublishedType = type;
+            return CreateProgressArgsLocked(type, tip, filePath, currentFileSize, fileMaxSize);
+        }
+    }
+
+    private void UpdateProgressCountersLocked(
+        GameContextActionType type,
+        long fileSize,
+        bool isAdd
+    )
+    {
+        if (type == GameContextActionType.Download)
+        {
+            Interlocked.Add(ref _totalDownloadedBytes, fileSize);
+            if (isAdd)
+                Interlocked.Add(ref _totalProgressSize, fileSize);
+        }
+        else if (type == GameContextActionType.Verify)
+        {
+            if (!isAdd)
+                Interlocked.Add(ref _totalVerifiedBytes, fileSize);
+            if (isAdd)
+                Interlocked.Add(ref _totalProgressSize, fileSize);
+        }
+        var elapsed = Stopwatch.GetElapsedTime(_speedSampleTimestamp).TotalSeconds;
+        if (elapsed >= 1)
+        {
+            _downloadSpeed = Interlocked.Exchange(ref _totalDownloadedBytes, 0) / elapsed;
+            _verifySpeed = Interlocked.Exchange(ref _totalVerifiedBytes, 0) / elapsed;
+            _smoothedDownloadSpeed = _downloadSpeed > 0
+                ? (_smoothedDownloadSpeed > 0 ? 0.3 * _downloadSpeed + 0.7 * _smoothedDownloadSpeed : _downloadSpeed) : 0;
+            _smoothedVerifySpeed = _verifySpeed > 0
+                ? (_smoothedVerifySpeed > 0 ? 0.3 * _verifySpeed + 0.7 * _smoothedVerifySpeed : _verifySpeed) : 0;
+            _speedSampleTimestamp = Stopwatch.GetTimestamp();
+        }
+    }
+
+    private GameContextOutputArgs CreateProgressArgsLocked(
+        GameContextActionType type,
+        string tip,
+        string filePath,
+        long currentFileSize,
+        long fileMaxSize
+    )
+    {
+        // 下载/校验共用任务进度，但速率独立；校验读取字节不重复累加到完成进度。
+        var speed = type == GameContextActionType.Download ? _smoothedDownloadSpeed : _smoothedVerifySpeed;
+        var remainingBytes = Math.Max(0, _totalfileSize - _totalProgressSize);
+        TimeSpan? remainingTime = null;
+        if (!_downloadState.IsPaused && !_downloadState.CancelToken.IsCancellationRequested && _totalfileSize > 0)
+        {
+            if (remainingBytes == 0) remainingTime = TimeSpan.Zero;
+            else if (speed > 0)
+            {
+                var seconds = remainingBytes / speed;
+                if (double.IsFinite(seconds) && seconds < TimeSpan.MaxValue.TotalSeconds)
+                    remainingTime = TimeSpan.FromSeconds(Math.Ceiling(seconds));
+            }
+        }
+        return new GameContextOutputArgs
+        {
+            Generation = _generation,
+            RemainingTime = remainingTime,
+            Type = type,
+            CurrentSize = _totalProgressSize,
+            TotalSize = _totalfileSize,
+            FileTotal = _totalFileTotal,
+            DownloadSpeed = _downloadSpeed,
+            FilePath = filePath,
+            FileCurrentSize = currentFileSize,
+            FileTotalSize = fileMaxSize,
+            Prod = _isProd,
+            IsCancel = this._downloadState.CancelToken.IsCancellationRequested,
+            VerifySpeed = _verifySpeed,
+            IsAction = this._downloadState?.IsActive ?? false,
+            IsPause = _downloadState?.IsPaused ?? false,
+            TipMessage = tip,
+        };
+    }
+
     internal GameContextOutputArgs UpdateFileProgress(
         GameContextActionType type,
         long fileSize,
@@ -563,64 +696,10 @@ public sealed class DownloadAndVerifyResource : IProgressSetup, IAsyncDisposable
     {
         lock (_progressGate)
         {
-            if (type == GameContextActionType.Download)
-            {
-                Interlocked.Add(ref _totalDownloadedBytes, fileSize);
-                if (isAdd)
-                    Interlocked.Add(ref _totalProgressSize, fileSize);
-            }
-            else if (type == GameContextActionType.Verify)
-            {
-                if (!isAdd)
-                    Interlocked.Add(ref _totalVerifiedBytes, fileSize);
-                if (isAdd)
-                    Interlocked.Add(ref _totalProgressSize, fileSize);
-            }
-            var elapsed = Stopwatch.GetElapsedTime(_speedSampleTimestamp).TotalSeconds;
-            if (elapsed >= 1)
-            {
-                _downloadSpeed = Interlocked.Exchange(ref _totalDownloadedBytes, 0) / elapsed;
-                _verifySpeed = Interlocked.Exchange(ref _totalVerifiedBytes, 0) / elapsed;
-                _smoothedDownloadSpeed = _downloadSpeed > 0
-                    ? (_smoothedDownloadSpeed > 0 ? 0.3 * _downloadSpeed + 0.7 * _smoothedDownloadSpeed : _downloadSpeed) : 0;
-                _smoothedVerifySpeed = _verifySpeed > 0
-                    ? (_smoothedVerifySpeed > 0 ? 0.3 * _verifySpeed + 0.7 * _smoothedVerifySpeed : _verifySpeed) : 0;
-                _speedSampleTimestamp = Stopwatch.GetTimestamp();
-            }
-            // 下载/校验共用任务进度，但速率独立；校验读取字节不重复累加到完成进度。
-            var speed = type == GameContextActionType.Download ? _smoothedDownloadSpeed : _smoothedVerifySpeed;
-            var remainingBytes = Math.Max(0, _totalfileSize - _totalProgressSize);
-            TimeSpan? remainingTime = null;
-            if (!_downloadState.IsPaused && !_downloadState.CancelToken.IsCancellationRequested && _totalfileSize > 0)
-            {
-                if (remainingBytes == 0) remainingTime = TimeSpan.Zero;
-                else if (speed > 0)
-                {
-                    var seconds = remainingBytes / speed;
-                    if (double.IsFinite(seconds) && seconds < TimeSpan.MaxValue.TotalSeconds)
-                        remainingTime = TimeSpan.FromSeconds(Math.Ceiling(seconds));
-                }
-            }
-            var args = new GameContextOutputArgs
-            {
-                Generation = _generation,
-                RemainingTime = remainingTime,
-                Type = type,
-                CurrentSize = _totalProgressSize,
-                TotalSize = _totalfileSize,
-                FileTotal = _totalFileTotal,
-                DownloadSpeed = _downloadSpeed,
-                FilePath = filePath,
-                FileCurrentSize = currentFileSize,
-                FileTotalSize = fileMaxSize,
-                Prod = _isProd,
-                IsCancel = this._downloadState.CancelToken.IsCancellationRequested,
-                VerifySpeed = _verifySpeed,
-                IsAction = this._downloadState?.IsActive ?? false,
-                IsPause = _downloadState?.IsPaused ?? false,
-                TipMessage = tip,
-            };
-            return args;
+            UpdateProgressCountersLocked(type, fileSize, isAdd);
+            _lastPublishTimestamp = Stopwatch.GetTimestamp();
+            _lastPublishedType = type;
+            return CreateProgressArgsLocked(type, tip, filePath, currentFileSize, fileMaxSize);
         }
     }
 

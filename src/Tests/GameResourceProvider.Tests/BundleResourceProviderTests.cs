@@ -214,6 +214,69 @@ public sealed partial class BundleResourceProviderTests
     }
 
     [TestMethod]
+    public async Task LazyUrlCandidatesSelectPreferredAuthorityAndRoundTripJson()
+    {
+        using var f = await Fixture.Create();
+        var plan = await f.Provider.GetInstallGameResourceAsync();
+        var file = plan.DefaultResource.Single();
+
+        Assert.AreEqual(2, file.UrlCandidates.Count);
+        Assert.AreEqual("https://one.example/full/common/game.bin", file.Url);
+        Assert.AreEqual("https://one.example/full/common/game.bin", file.UrlCandidates[0]);
+        Assert.AreEqual("https://two.example/full/common/game.bin", file.UrlCandidates[1]);
+        Assert.AreEqual("Common/2/game.bin", file.CacheRelativePath);
+
+        // 通过内部方法切换到第二个 CDN Authority，验证无须物化替换即可切换首选地址
+        var selectMethod = typeof(GameFileInfo).GetMethod(
+            "SelectPreferredAuthority",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+        )!;
+        selectMethod.Invoke(file, ["https://two.example"]);
+        Assert.AreEqual("https://two.example/full/common/game.bin", file.Url);
+        Assert.AreEqual(2, file.UrlCandidates.Count);
+
+        var json = JsonSerializer.Serialize(plan, GameResourceJsonContext.Default.GameVersionInfo);
+        var decoded = JsonSerializer.Deserialize(json, GameResourceJsonContext.Default.GameVersionInfo)!;
+        var decodedFile = decoded.DefaultResource.Single();
+        Assert.AreEqual("https://two.example/full/common/game.bin", decodedFile.Url);
+        Assert.AreEqual("Common/2/game.bin", decodedFile.CacheRelativePath);
+        CollectionAssert.AreEqual(
+            new[] { "https://one.example/full/common/game.bin", "https://two.example/full/common/game.bin" },
+            decodedFile.UrlCandidates.ToArray()
+        );
+    }
+
+    [TestMethod]
+    public async Task ZipConfigRequiredSpaceCoversFullPackAndZipStagingUnlessExplicitlySpecified()
+    {
+        using var f = await Fixture.Create();
+        var pack = f.Handler.Config.ResourcePacks["Common"];
+        pack.Size = 700;
+        pack.UnCompressSize = 700;
+        pack.ZipConfig = new BundlePatchConfig
+        {
+            Version = pack.Version,
+            IndexFile = "/zip-index",
+            BaseUrl = "/compressed",
+            Folder = "zip-folder",
+            Size = 680,
+            UnCompressSize = 90
+        };
+        f.Handler.Indexes["/zip-index"] = MixedIndex;
+
+        var summary = await f.Provider.GetResourceSummaryAsync();
+        Assert.AreEqual(790L, summary.Install.RequiredSpace);
+        var plan = await f.Provider.GetInstallGameResourceAsync();
+        Assert.AreEqual(790L, plan.RequiredSpace);
+
+        pack.ZipConfig.Ext = new BundlePatchExtension { RequiredDiskSpace = 850 };
+        var explicitSummary = await f.Provider.GetResourceSummaryAsync();
+        Assert.AreEqual(850L, explicitSummary.Install.RequiredSpace);
+        var explicitPlan = await f.Provider.GetInstallGameResourceAsync();
+        Assert.AreEqual(850L, explicitPlan.RequiredSpace);
+    }
+
+    [TestMethod]
     public async Task GroupSelectionPreservesNormalDescriptorsAndMapsSrcDst()
     {
         using var f = await Fixture.Create(); f.Provider.ApplyMethod = "group";

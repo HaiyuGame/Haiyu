@@ -585,6 +585,39 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposabl
 
             progress.Report((0, totalItemCount));
 
+            var minIntervalTicks = System.Diagnostics.Stopwatch.Frequency / 20;
+            long lastReportTick = 0;
+            int errorNoticeCount = 0;
+            const int maxIndividualErrorNotices = 5;
+
+            void ReportThrottled(long current)
+            {
+                var now = System.Diagnostics.Stopwatch.GetTimestamp();
+                var prev = Volatile.Read(ref lastReportTick);
+                if (
+                    now - prev >= minIntervalTicks
+                    && Interlocked.CompareExchange(ref lastReportTick, now, prev) == prev
+                )
+                {
+                    progress.Report((current, totalItemCount));
+                }
+            }
+
+            void PublishDeleteError(string message)
+            {
+                var count = Interlocked.Increment(ref errorNoticeCount);
+                if (count <= maxIndividualErrorNotices)
+                {
+                    SystemEventPublisher.Publish(
+                        new()
+                        {
+                            Message = message,
+                            Delay = TimeSpan.FromMinutes(1).TotalSeconds,
+                        }
+                    );
+                }
+            }
+
             var parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = 8 };
 
             await Parallel
@@ -599,42 +632,48 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposabl
                         }
                         catch (Exception ex)
                         {
-                            var message = $"删除文件失败：{filePath}，错误：{ex.Message}";
-                            SystemEventPublisher.Publish(
-                                new()
-                                {
-                                    Message = message,
-                                    Delay = TimeSpan.FromMinutes(1).TotalSeconds,
-                                }
-                            );
+                            PublishDeleteError($"删除文件失败：{filePath}，错误：{ex.Message}");
                         }
 
                         var current = Interlocked.Increment(ref processedItemCount);
-                        progress.Report((current, totalItemCount));
+                        ReportThrottled(current);
                         return ValueTask.CompletedTask;
                     }
                 )
                 .ConfigureAwait(false);
 
-            // 文件夹也属于删除工作量；从最深层开始删除，避免尾部清理长时间没有进度。
-            foreach (var directory in allDirectories)
+            // 文件夹也属于删除工作量；放到后台线程从最深层开始删除，并节流 UI 进度通知。
+            await Task.Run(() =>
+                {
+                    foreach (var directory in allDirectories)
+                    {
+                        try
+                        {
+                            if (Directory.Exists(directory))
+                                Directory.Delete(directory, false);
+                        }
+                        catch (Exception ex)
+                        {
+                            PublishDeleteError($"删除目录失败：{directory}，错误：{ex.Message}");
+                        }
+                        finally
+                        {
+                            var current = Interlocked.Increment(ref processedItemCount);
+                            ReportThrottled(current);
+                        }
+                    }
+                })
+                .ConfigureAwait(false);
+
+            if (errorNoticeCount > maxIndividualErrorNotices)
             {
-                try
-                {
-                    if (Directory.Exists(directory))
-                        Directory.Delete(directory, false);
-                }
-                catch (Exception ex)
-                {
-                    SystemEventPublisher.Publish(
-                        new() { Message = $"删除目录失败：{directory}，错误：{ex.Message}" }
-                    );
-                }
-                finally
-                {
-                    var current = Interlocked.Increment(ref processedItemCount);
-                    progress.Report((current, totalItemCount));
-                }
+                SystemEventPublisher.Publish(
+                    new()
+                    {
+                        Message = $"另有 {errorNoticeCount - maxIndividualErrorNotices} 个文件或目录删除失败，请检查权限或占用。",
+                        Delay = TimeSpan.FromMinutes(1).TotalSeconds,
+                    }
+                );
             }
 
             await ClearLocalConfigAsync().ConfigureAwait(false);
@@ -683,9 +722,14 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposabl
 
     private async Task ClearLocalConfigAsync()
     {
-        await GameLocalConfig.SaveConfigAsync(GameLocalSettingName.GameLauncherBassFolder, "");
-        await GameLocalConfig.SaveConfigAsync(GameLocalSettingName.GameLauncherBassProgram, "");
-        await GameLocalConfig.SaveConfigAsync(GameLocalSettingName.LocalGameVersion, "");
+        await GameLocalConfig.SaveConfigsAsync(
+            new Dictionary<string, string>
+            {
+                [GameLocalSettingName.GameLauncherBassFolder] = "",
+                [GameLocalSettingName.GameLauncherBassProgram] = "",
+                [GameLocalSettingName.LocalGameVersion] = "",
+            }
+        );
     }
     #endregion
 
@@ -1011,6 +1055,7 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposabl
                     new SystemMessagerModel()
                     {
                         Message = "请输入一个正确的账号",
+                        Level = SystemMessageLevel.Warning,
                         Delay = TimeSpan.FromSeconds(10).TotalSeconds,
                     }
                 );
@@ -1023,6 +1068,7 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposabl
                     new SystemMessagerModel()
                     {
                         Message = "当前本地缓存中没有此账号数据",
+                        Level = SystemMessageLevel.Warning,
                         Delay = TimeSpan.FromSeconds(10).TotalSeconds,
                     }
                 );
@@ -1054,6 +1100,7 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposabl
                 new SystemMessagerModel()
                 {
                     Message = $"选择账号保存异常",
+                    Level = SystemMessageLevel.Error,
                     Delay = TimeSpan.FromSeconds(10).TotalSeconds,
                 }
             );

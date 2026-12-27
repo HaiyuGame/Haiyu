@@ -39,12 +39,12 @@ public sealed class AutoKuroClientSignService : TimedTaskServiceBase, ITaskName
 
     public override async Task InvokeAsync(CancellationToken token = default)
     {
-        Publisher.Publish(new() { Message = LanguageService.GetStringByText("开始执行库街区每日任务"), Delay = 3 });
+        Publisher.Publish(new() { Message = LanguageService.GetStringByText("开始执行库街区每日任务"), Level = SystemMessageLevel.Info, Delay = 3 });
 
         var accounts = await KuroAccountService.GetUsersAsync();
         if (accounts is null || accounts.Count == 0)
         {
-            Publisher.Publish(new() { Message = LanguageService.GetStringByText("未找到可执行每日任务的库街区账号"), Delay = 4 });
+            Publisher.Publish(new() { Message = LanguageService.GetStringByText("未找到可执行每日任务的库街区账号"), Level = SystemMessageLevel.Warning, Delay = 4 });
             return;
         }
 
@@ -85,6 +85,7 @@ public sealed class AutoKuroClientSignService : TimedTaskServiceBase, ITaskName
             {
                 Message =
                     LanguageService.FormatByText(LanguageService.GetStringByText("库街区每日任务完成：成功 {0} 个，失败 {1} 个"), completedAccounts, failedAccounts),
+                Level = failedAccounts == 0 ? SystemMessageLevel.Success : SystemMessageLevel.Warning,
                 Delay = 5,
             }
         );
