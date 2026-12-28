@@ -137,15 +137,15 @@ public sealed class ServerSelectService : IServerSelectService, IDisposable
             return null;
         }
 
-        var index = await context.GetDefaultLauncherValue(cancellationToken);
+        var index = await context.GetDefaultLauncherValue();
         if (index is null)
         {
             return null;
         }
 
         var background = await context.GetLauncherBackgroundDataAsync(
-            index.FunctionCode.Background,
-            cancellationToken
+            index.FunctionCode.Background
+            
         );
         var imageUrl = background?.FirstFrameImage;
         if (!_disposed && !string.IsNullOrWhiteSpace(imageUrl) && Uri.TryCreate(imageUrl, UriKind.Absolute, out _))

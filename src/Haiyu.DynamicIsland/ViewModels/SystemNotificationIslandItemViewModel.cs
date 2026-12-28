@@ -9,11 +9,6 @@ using Waves.Api.Models.Messanger;
 
 namespace Haiyu.DynamicIsland.ViewModels;
 
-/// <summary>
-/// 灵动岛应用消息通知胶囊 ViewModel（1 级最高优先级、懒加载模式）。
-/// 支持多条消息入队翻页、按严重级别变色、展开阅读期间自动暂停倒计时，
-/// 并在全部消息到期或清空后通知协调器彻底释放内存与恢复原先胶囊。
-/// </summary>
 public sealed partial class SystemNotificationIslandItemViewModel
     : DynamicIslandCapsuleViewModelBase
 {
@@ -29,19 +24,16 @@ public sealed partial class SystemNotificationIslandItemViewModel
         : base(islandService)
     {
         AccentColor = SystemNotificationItem.InfoAccent;
-        Messenger.Register<SystemNotificationIslandItemViewModel, DismissSystemNotificationItemMessage>(
-            this,
-            static (recipient, message) => recipient.RemoveItem(message.Item)
-        );
+        Messenger.Register<
+            SystemNotificationIslandItemViewModel,
+            DismissSystemNotificationItemMessage
+        >(this, static (recipient, message) => recipient.RemoveItem(message.Item));
         Messenger.Register<SystemNotificationIslandItemViewModel, SystemMessageClose>(
             this,
             static (recipient, message) => recipient.RemoveBySourceModel(message.Message)
         );
     }
 
-    /// <summary>
-    /// 当全部活跃消息到期或被手动清空时触发，由协调器执行胶囊释放与原先胶囊恢复。
-    /// </summary>
     public event Action? EmptyCleared;
 
     public override string Id => SystemNotificationCapsuleCoordinator.CapsuleId;
@@ -64,9 +56,8 @@ public sealed partial class SystemNotificationIslandItemViewModel
         get => _currentIndex;
         private set
         {
-            int clamped = Notifications.Count == 0
-                ? 0
-                : Math.Clamp(value, 0, Notifications.Count - 1);
+            int clamped =
+                Notifications.Count == 0 ? 0 : Math.Clamp(value, 0, Notifications.Count - 1);
             if (_currentIndex != clamped)
             {
                 _currentIndex = clamped;
@@ -86,9 +77,11 @@ public sealed partial class SystemNotificationIslandItemViewModel
 
     public string CurrentTimeString => CurrentNotification?.TimeString ?? string.Empty;
 
-    public string CurrentGlyph => CurrentNotification?.Glyph ?? SystemNotificationItem.GetGlyph(SystemMessageLevel.Info);
+    public string CurrentGlyph =>
+        CurrentNotification?.Glyph ?? SystemNotificationItem.GetGlyph(SystemMessageLevel.Info);
 
-    public Color CurrentAccentColor => CurrentNotification?.AccentColor ?? SystemNotificationItem.InfoAccent;
+    public Color CurrentAccentColor =>
+        CurrentNotification?.AccentColor ?? SystemNotificationItem.InfoAccent;
 
     public string CurrentLevelLabel => CurrentNotification?.LevelLabel ?? "系统通知";
 
@@ -102,8 +95,7 @@ public sealed partial class SystemNotificationIslandItemViewModel
     public Visibility SingleCountVisibility =>
         Notifications.Count <= 1 ? Visibility.Visible : Visibility.Collapsed;
 
-    public Visibility CanExtendVisibility =>
-        CanExtend ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility CanExtendVisibility => CanExtend ? Visibility.Visible : Visibility.Collapsed;
 
     public Visibility HasMultipleActiveVisibility =>
         HasMultipleActive ? Visibility.Visible : Visibility.Collapsed;
@@ -149,9 +141,7 @@ public sealed partial class SystemNotificationIslandItemViewModel
     }
 
     public Visibility CountdownProgressVisibility =>
-        CurrentNotification is { IsPersistent: false }
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+        CurrentNotification is { IsPersistent: false } ? Visibility.Visible : Visibility.Collapsed;
 
     /// <summary>
     /// 将新的系统消息压入队列顶部并切换为当前展示项。
@@ -183,7 +173,6 @@ public sealed partial class SystemNotificationIslandItemViewModel
             _isTimerPaused = shouldPause;
             if (!shouldPause)
             {
-                // 从展开/拓展阅读态收起后，为即将到期的消息留出短缓冲防止瞬间消失。
                 foreach (var item in Notifications)
                 {
                     if (!item.IsPersistent && item.RemainingSeconds < ResumeMinGraceSeconds)
@@ -192,7 +181,6 @@ public sealed partial class SystemNotificationIslandItemViewModel
                     }
                 }
             }
-
             NotifyCountdownProperties();
             UpdateTimerState();
         }
@@ -264,7 +252,9 @@ public sealed partial class SystemNotificationIslandItemViewModel
 
         RunOnUIThread(() =>
         {
-            var matched = Notifications.FirstOrDefault(item => ReferenceEquals(item.SourceModel, sourceModel));
+            var matched = Notifications.FirstOrDefault(item =>
+                ReferenceEquals(item.SourceModel, sourceModel)
+            );
             if (matched is not null)
             {
                 RemoveItemInternal(matched);
@@ -315,9 +305,8 @@ public sealed partial class SystemNotificationIslandItemViewModel
 
     private void UpdateTimerState()
     {
-        bool needsTimer = !IsDisposed
-            && !_isTimerPaused
-            && Notifications.Any(item => !item.IsPersistent);
+        bool needsTimer =
+            !IsDisposed && !_isTimerPaused && Notifications.Any(item => !item.IsPersistent);
 
         if (!needsTimer)
         {

@@ -3,9 +3,6 @@ using Haiyu.DynamicIsland.ViewModels;
 
 namespace Haiyu.DynamicIsland.Views.Notification;
 
-/// <summary>
-/// 应用消息通知胶囊紧凑态视图。
-/// </summary>
 public sealed partial class NotificationCompactView : UserControl
 {
     public SystemNotificationIslandItemViewModel? ViewModel
@@ -14,20 +11,22 @@ public sealed partial class NotificationCompactView : UserControl
         set => SetValue(ViewModelProperty, value);
     }
 
-    public static readonly DependencyProperty ViewModelProperty =
-        DependencyProperty.Register(
-            nameof(ViewModel),
-            typeof(SystemNotificationIslandItemViewModel),
-            typeof(NotificationCompactView),
-            new PropertyMetadata(null, OnViewModelChanged)
-        );
+    public static readonly DependencyProperty ViewModelProperty = DependencyProperty.Register(
+        nameof(ViewModel),
+        typeof(SystemNotificationIslandItemViewModel),
+        typeof(NotificationCompactView),
+        new PropertyMetadata(null, OnViewModelChanged)
+    );
 
     public NotificationCompactView()
     {
         InitializeComponent();
         DataContextChanged += (_, args) =>
         {
-            if (args.NewValue is SystemNotificationIslandItemViewModel vm && !ReferenceEquals(ViewModel, vm))
+            if (
+                args.NewValue is SystemNotificationIslandItemViewModel vm
+                && !ReferenceEquals(ViewModel, vm)
+            )
             {
                 ViewModel = vm;
             }

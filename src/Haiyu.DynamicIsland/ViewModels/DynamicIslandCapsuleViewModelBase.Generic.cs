@@ -18,8 +18,5 @@ public abstract partial class DynamicIslandCapsuleViewModelBase<TService> : Dyna
         Service = service ?? throw new ArgumentNullException(nameof(service));
     }
 
-    /// <summary>
-    /// 通过 DI 容器注入的当前胶囊业务服务接口实例。
-    /// </summary>
     protected TService Service { get; }
 }

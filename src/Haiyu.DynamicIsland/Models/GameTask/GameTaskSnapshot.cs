@@ -6,7 +6,7 @@ using Waves.Core.Services;
 namespace Haiyu.DynamicIsland.Models.GameTask;
 
 /// <summary>
-/// 单个 <see cref="IGameContextV2"/> 活跃核心任务的只读展示快照（零修改 <c>Waves.Core</c>，不含活动文件集合访问）。
+/// 单个 <see cref="IGameContextV2"/> 活跃核心任务的只读展示快照
 /// </summary>
 public sealed class GameTaskSnapshot
 {
@@ -53,8 +53,7 @@ public sealed class GameTaskSnapshot
     public required IReadOnlyList<(int Index, string Name, bool IsCompleted, bool IsCurrent)> Steps { get; init; }
 
     /// <summary>
-    /// 从 <see cref="GameProgressTracker"/> 的当前状态构建只读 UI 快照。
-    /// 当并发期间处于下载滞回窗口时，稳定将 <c>Verify</c> 呈现为 <c>Download</c>，防止胶囊闪烁。
+    /// 从 <see cref="GameProgressTracker"/> 的当前状态构建只读 UI 快照，修剪成灵动岛展示数据
     /// </summary>
     public static GameTaskSnapshot FromTracker(
         IGameContextV2 context,

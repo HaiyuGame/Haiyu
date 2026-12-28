@@ -6,7 +6,6 @@ namespace Haiyu.DynamicIsland.Behaviors;
 
 /// <summary>
 /// 专辑下拉框封面按需懒加载行为。监听容器加载与数据上下文变更并在卸载时自动解绑，
-/// 通过弱引用消息请求封面缩略图，避免一次预拉大量专辑封面。
 /// </summary>
 public sealed class AlbumCoverLazyLoadBehavior : Behavior<FrameworkElement>
 {

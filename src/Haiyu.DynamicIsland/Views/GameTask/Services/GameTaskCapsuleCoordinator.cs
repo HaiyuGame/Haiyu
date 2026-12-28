@@ -13,8 +13,6 @@ namespace Haiyu.DynamicIsland.Views.GameTask.Services;
 
 /// <summary>
 /// 游戏核心任务胶囊的轻量协调器（零改动 <c>Waves.Core</c>）。
-/// 50ms 高频回调热路径零对象分配、零 UI 投递；仅在 350ms 合并节流或首次激活/暂停切换时构建快照，
-/// 并通过下载滞回窗口消除并行校验与下载交替回调导致的胶囊闪烁。
 /// </summary>
 public sealed class GameTaskCapsuleCoordinator : IDynamicIslandCoordinator
 {
@@ -25,18 +23,7 @@ public sealed class GameTaskCapsuleCoordinator : IDynamicIslandCoordinator
     private const long DownloadHysteresisMs = 1500;
     private const double DownloadSpeedThresholdBytes = 1024.0;
 
-    private sealed class ContextBinding
-    {
-        public required IGameContextV2 Context { get; init; }
-        public required ServerDisplay Server { get; init; }
-        public required string GameName { get; init; }
-        public required string IconUri { get; init; }
-        public OnTrakcerChanged<GameProgressTracker>? Handler { get; set; }
-        public int IsDirty;
-        public bool IsActiveTask;
-        public bool LastPaused;
-        public long LastDownloadTickMs;
-    }
+
 
     private readonly IDynamicIslandService _islandService;
     private readonly DispatcherQueue? _dispatcherQueue;
@@ -166,7 +153,6 @@ public sealed class GameTaskCapsuleCoordinator : IDynamicIslandCoordinator
         bool isImmediate;
         lock (_stateLock)
         {
-            // 仅首次激活或暂停状态变化时立即派发；Verify <-> Download 切换统一走 350ms 合并节流避免闪烁。
             isImmediate = !binding.IsActiveTask || binding.LastPaused != isPaused;
             binding.IsActiveTask = true;
             binding.LastPaused = isPaused;

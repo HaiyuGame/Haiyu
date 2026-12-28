@@ -3,8 +3,7 @@ using Microsoft.Xaml.Interactivity;
 namespace Haiyu.DynamicIsland.Behaviors;
 
 /// <summary>
-/// 强类型列表项点击命令行为。直接订阅 <see cref="ListViewBase.ItemClick"/> 并在卸载时自动解绑，
-/// 替代反射式 <c>EventTriggerBehavior</c>，避免 <c>IL2026</c> 裁剪警告与视图泄漏。
+/// 强类型列表项点击命令行为。直接订阅 <see cref="ListViewBase.ItemClick"/> 并在卸载时自动解绑
 /// </summary>
 public sealed class ItemClickCommandBehavior : Behavior<ListViewBase>
 {

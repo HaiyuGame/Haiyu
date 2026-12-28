@@ -1,8 +1,7 @@
 namespace Haiyu.DynamicIsland.Helpers;
 
 /// <summary>
-/// 灵动岛专用的有界 UI 线程 <see cref="SolidColorBrush"/> 缓存，
-/// 避免在 x:Bind 转换函数与主题刷新中反复分配托管与 WinRT 画刷对象。
+/// 灵动岛 <see cref="SolidColorBrush"/> 缓存
 /// </summary>
 internal static class DynamicIslandBrushCache
 {

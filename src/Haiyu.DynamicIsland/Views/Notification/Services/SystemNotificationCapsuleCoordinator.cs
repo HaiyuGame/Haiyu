@@ -149,8 +149,6 @@ public sealed class SystemNotificationCapsuleCoordinator : IDynamicIslandCoordin
 
         DetachCapsule();
 
-        // 先恢复目标或收起至 Compact，再 Release 通知胶囊，避免 SelectFallbackOrHide
-        // 意外以 Expanded 态激活 ServerSelect 又立即切走导致请求被中途取消。
         if (wasNotificationCurrent)
         {
             bool canRestorePrevious = !string.IsNullOrEmpty(restoreId)

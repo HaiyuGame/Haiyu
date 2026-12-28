@@ -122,9 +122,6 @@ public sealed partial class GameTaskIslandItemViewModel
 
     public Visibility HasStepsVisibility => _hasStepsVisibility;
 
-    /// <summary>
-    /// 更新或新增指定游戏上下文的任务快照；非当前展示项变化时不触发属性通知风暴。
-    /// </summary>
     public void UpsertTask(GameTaskSnapshot snapshot)
     {
         if (IsDisposed || snapshot is null)

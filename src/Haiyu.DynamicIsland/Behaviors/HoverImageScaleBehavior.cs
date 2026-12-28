@@ -6,7 +6,6 @@ namespace Haiyu.DynamicIsland.Behaviors;
 
 /// <summary>
 /// 卡片悬停背景图缩放行为。在 <see cref="OnDetaching"/> 与 <c>Unloaded</c> 时自动解绑事件，
-/// 避免 <c>DataTemplate</c> 内部直接挂代码隐藏事件导致引用泄漏。
 /// </summary>
 public sealed class HoverImageScaleBehavior : Behavior<Grid>
 {

@@ -445,7 +445,6 @@
                                         CornerRadius="18"
                                         IsHitTestVisible="False" />
 
-                                    <!--  内容/模板/选择器在代码后置显式赋值，确保 DataTemplateSelector 稳定解析  -->
                                     <local:UnconstrainedCenterPanel
                                         x:Name="PART_ContentPanel"
                                         MaxContentHeight="{TemplateBinding MaxIslandHeight}"
@@ -467,13 +466,6 @@
                                             Visibility="Collapsed" />
                                     </local:UnconstrainedCenterPanel>
 
-                                    <!--  顶部高光线与 1px 外描边  -->
-                                    <!--<Rectangle
-                                        Height="1"
-                                        Margin="18,0,18,0"
-                                        VerticalAlignment="Top"
-                                        Fill="{ThemeResource DynamicIslandShellTopHighlightBrush}"
-                                        IsHitTestVisible="False" />-->
                                     <Border
                                         x:Name="PART_ShellBorder"
                                         HorizontalAlignment="Stretch"

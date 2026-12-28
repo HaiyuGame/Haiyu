@@ -5,10 +5,7 @@ using Haiyu.DynamicIsland.Models;
 namespace Haiyu.DynamicIsland.ViewModels;
 
 /// <summary>
-/// 灵动岛胶囊 ViewModel 统一基类。
-/// 基于 <see cref="ObservableObject"/> 实现（避免 <c>ObservableRecipient</c> 带来的 AOT/裁剪警告），
-/// 内置 <see cref="IDynamicIslandService"/> 调度服务、UI 线程派发器、<see cref="IMessenger"/> 弱引用消息总线、
-/// <see cref="IDynamicIslandItem"/> 契约实现、常用控制命令以及退出时自动注销机制。
+/// 灵动岛胶囊 ViewModel 统一基类
 /// </summary>
 public abstract partial class DynamicIslandCapsuleViewModelBase : ObservableObject, IDynamicIslandItem, IDisposable
 {
@@ -28,9 +25,6 @@ public abstract partial class DynamicIslandCapsuleViewModelBase : ObservableObje
     /// </summary>
     protected IDynamicIslandService IslandService { get; }
 
-    /// <summary>
-    /// 弱引用消息总线，用于与各业务页面 ViewModel 完全解耦通信。
-    /// </summary>
     protected IMessenger Messenger { get; }
 
     /// <summary>
