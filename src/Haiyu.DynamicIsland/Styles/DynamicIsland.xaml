@@ -39,6 +39,13 @@
                 Opacity="0.42"
                 Offset="0,8,0"
                 Color="#FF000000" />
+            <media:AttachedCardShadow
+                x:Key="DynamicIslandFlyoutShadow"
+                BlurRadius="18"
+                CornerRadius="20"
+                Opacity="0.38"
+                Offset="0,6,0"
+                Color="#FF000000" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Dark">
@@ -66,6 +73,13 @@
                 CornerRadius="20"
                 Opacity="0.42"
                 Offset="0,8,0"
+                Color="#FF000000" />
+            <media:AttachedCardShadow
+                x:Key="DynamicIslandFlyoutShadow"
+                BlurRadius="18"
+                CornerRadius="20"
+                Opacity="0.38"
+                Offset="0,6,0"
                 Color="#FF000000" />
         </ResourceDictionary>
 
@@ -95,6 +109,13 @@
                 Opacity="0.16"
                 Offset="0,8,0"
                 Color="#FF0F172A" />
+            <media:AttachedCardShadow
+                x:Key="DynamicIslandFlyoutShadow"
+                BlurRadius="16"
+                CornerRadius="20"
+                Opacity="0.14"
+                Offset="0,6,0"
+                Color="#FF0F172A" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="HighContrast">
@@ -118,6 +139,13 @@
             <StaticResource x:Key="DynamicIslandPipsBackgroundBrush" ResourceKey="SystemColorWindowColorBrush" />
             <media:AttachedCardShadow
                 x:Key="DynamicIslandShellShadow"
+                BlurRadius="0"
+                CornerRadius="20"
+                Opacity="0"
+                Offset="0,0,0"
+                Color="#00000000" />
+            <media:AttachedCardShadow
+                x:Key="DynamicIslandFlyoutShadow"
                 BlurRadius="0"
                 CornerRadius="20"
                 Opacity="0"
@@ -276,6 +304,39 @@
                                 </VisualState>
                             </VisualStateGroup>
                         </VisualStateManager.VisualStateGroups>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="DynamicIslandFlyoutPresenterStyle" TargetType="FlyoutPresenter">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinWidth" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        <Setter Property="IsTabStop" Value="False" />
+        <Setter Property="IsDefaultShadowEnabled" Value="False" />
+        <Setter Property="CornerRadius" Value="20" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="FlyoutPresenter">
+                    <Border
+                        Background="{TemplateBinding Background}"
+                        BorderBrush="{TemplateBinding BorderBrush}"
+                        BorderThickness="{TemplateBinding BorderThickness}"
+                        CornerRadius="{TemplateBinding CornerRadius}">
+                        <ContentPresenter
+                            Margin="{TemplateBinding Padding}"
+                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            ContentTransitions="{TemplateBinding ContentTransitions}" />
                     </Border>
                 </ControlTemplate>
             </Setter.Value>
