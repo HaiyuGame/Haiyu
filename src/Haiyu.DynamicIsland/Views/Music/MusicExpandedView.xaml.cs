@@ -9,6 +9,9 @@ public sealed partial class MusicExpandedView : UserControl
     private readonly PointerEventHandler _seekPointerPressedHandler;
     private readonly PointerEventHandler _seekPointerReleasedHandler;
     private bool _isDraggingSeek;
+    private Color _cachedVolumeAuraColor;
+    private bool _cachedVolumeAuraIsLight;
+    private RadialGradientBrush? _cachedVolumeAuraBrush;
 
     public MusicIslandItemViewModel? ViewModel
     {
@@ -48,11 +51,35 @@ public sealed partial class MusicExpandedView : UserControl
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        VolumeFlyout?.Hide();
         SeekSlider.RemoveHandler(PointerPressedEvent, _seekPointerPressedHandler);
         SeekSlider.RemoveHandler(PointerReleasedEvent, _seekPointerReleasedHandler);
         SeekSlider.RemoveHandler(PointerCaptureLostEvent, _seekPointerReleasedHandler);
         Bindings.StopTracking();
         ViewModel = null;
+    }
+
+    private void VolumeControl_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        if (e.Handled || ViewModel is null)
+        {
+            return;
+        }
+
+        var properties = e.GetCurrentPoint(sender as UIElement).Properties;
+        if (properties.IsHorizontalMouseWheel)
+        {
+            return;
+        }
+
+        int delta = properties.MouseWheelDelta;
+        if (delta == 0)
+        {
+            return;
+        }
+
+        ViewModel.AdjustVolumeByWheel(delta);
+        e.Handled = true;
     }
 
     private void OnSeekPointerPressed(object sender, PointerRoutedEventArgs e)
@@ -93,6 +120,53 @@ public sealed partial class MusicExpandedView : UserControl
 
     public SolidColorBrush CreateAccentBrush(Color? color) =>
         DynamicIslandBrushCache.Get(ResolveAccentColor(color));
+
+    public Brush CreateVolumeAuraBrush(Color? color)
+    {
+        Color accent = ResolveAccentColor(color);
+        bool isLight = ActualTheme == ElementTheme.Light;
+
+        if (_cachedVolumeAuraBrush is not null
+            && _cachedVolumeAuraColor == accent
+            && _cachedVolumeAuraIsLight == isLight)
+        {
+            return _cachedVolumeAuraBrush;
+        }
+
+        var brush = new RadialGradientBrush
+        {
+            Center = new Point(0.5, 0.0),
+            GradientOrigin = new Point(0.5, 0.0),
+            RadiusX = 0.85,
+            RadiusY = 1.15,
+        };
+        brush.GradientStops.Add(
+            new GradientStop
+            {
+                Offset = 0.0,
+                Color = Color.FromArgb((byte)(isLight ? 0x1C : 0x2C), accent.R, accent.G, accent.B),
+            }
+        );
+        brush.GradientStops.Add(
+            new GradientStop
+            {
+                Offset = 0.55,
+                Color = Color.FromArgb((byte)(isLight ? 0x08 : 0x0D), accent.R, accent.G, accent.B),
+            }
+        );
+        brush.GradientStops.Add(
+            new GradientStop
+            {
+                Offset = 1.0,
+                Color = Color.FromArgb(0x00, accent.R, accent.G, accent.B),
+            }
+        );
+
+        _cachedVolumeAuraColor = accent;
+        _cachedVolumeAuraIsLight = isLight;
+        _cachedVolumeAuraBrush = brush;
+        return brush;
+    }
 
     public SolidColorBrush CreateToggleBrush(bool enabled, Color? accent) =>
         enabled

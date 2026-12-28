@@ -14,6 +14,10 @@ namespace Haiyu.DynamicIsland.ViewModels;
 public sealed partial class MusicIslandItemViewModel
     : DynamicIslandCapsuleViewModelBase<IMusicPlayerService>
 {
+    private const double WheelDeltaPerNotch = 120.0;
+    private const double VolumePercentPerNotch = 5.0;
+    private const double WheelDeltaPerPercentPoint = WheelDeltaPerNotch / VolumePercentPerNotch;
+
     private readonly Dictionary<MusicSourceId, MusicSchema> _schemas = new();
     private readonly Dictionary<MusicSourceId, Dictionary<int, Album>> _albumLookups = new();
     private readonly Dictionary<MusicSourceId, Dictionary<long, MusicTrack>> _trackLookups = new();
@@ -31,6 +35,7 @@ public sealed partial class MusicIslandItemViewModel
     private bool _isUserSeeking;
     private bool _isSyncingCatalog;
     private bool _isSyncingFromService;
+    private double _volumeWheelDeltaRemainder;
 
     public MusicIslandItemViewModel(
         IDynamicIslandService islandService,
@@ -634,6 +639,52 @@ public sealed partial class MusicIslandItemViewModel
     private void ToggleMute()
     {
         IsMuted = !IsMuted;
+    }
+
+    public void AdjustVolumeByWheel(int wheelDelta)
+    {
+        if (wheelDelta == 0)
+        {
+            return;
+        }
+
+        if (IsMuted && wheelDelta < 0)
+        {
+            _volumeWheelDeltaRemainder = 0.0;
+            return;
+        }
+
+        if (_volumeWheelDeltaRemainder != 0.0
+            && Math.Sign(wheelDelta) != Math.Sign(_volumeWheelDeltaRemainder))
+        {
+            _volumeWheelDeltaRemainder = 0.0;
+        }
+
+        double totalDelta = _volumeWheelDeltaRemainder + wheelDelta;
+        int volumeDelta = (int)Math.Truncate(totalDelta / WheelDeltaPerPercentPoint);
+        _volumeWheelDeltaRemainder = totalDelta - (volumeDelta * WheelDeltaPerPercentPoint);
+
+        if (volumeDelta == 0)
+        {
+            return;
+        }
+
+        double next = Math.Clamp(Volume + volumeDelta, 0.0, 100.0);
+        if (next <= 0.0 || next >= 100.0)
+        {
+            _volumeWheelDeltaRemainder = 0.0;
+        }
+
+        if (Math.Abs(next - Volume) <= 0.0001)
+        {
+            if (IsMuted && wheelDelta > 0 && next > 0.01)
+            {
+                IsMuted = false;
+            }
+            return;
+        }
+
+        Volume = next;
     }
 
     [RelayCommand]

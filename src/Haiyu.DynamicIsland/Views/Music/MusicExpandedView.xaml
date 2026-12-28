@@ -4,7 +4,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:control="using:Haiyu.DynamicIsland.Controls"
-    xmlns:helper="using:Haiyu.Controls">
+    xmlns:helper="using:Haiyu.Controls"
+    xmlns:ui="using:CommunityToolkit.WinUI">
     <Grid Width="386" Background="Transparent">
         <control:MusicSpectrumBackground
             HorizontalAlignment="Stretch"
@@ -305,6 +306,7 @@
                         Padding="0"
                         CornerRadius="15"
                         Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                        PointerWheelChanged="VolumeControl_PointerWheelChanged"
                         Style="{ThemeResource TransparentButtonStyle}"
                         ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('MusicCapsules_Volume')}">
                         <FontIcon
@@ -312,30 +314,64 @@
                             FontSize="13"
                             Glyph="{x:Bind ViewModel.MuteGlyph, Mode=OneWay}" />
                         <Button.Flyout>
-                            <Flyout Placement="Bottom">
-                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button
-                                        Width="28"
-                                        Height="28"
-                                        Padding="0"
-                                        Command="{x:Bind ViewModel.ToggleMuteCommand, Mode=OneWay}"
-                                        CornerRadius="14"
-                                        Style="{ThemeResource TransparentButtonStyle}"
-                                        ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('MusicCapsules_VolumeSilent')}">
-                                        <FontIcon
-                                            FontFamily="Segoe Fluent Icons"
-                                            FontSize="13"
-                                            Glyph="{x:Bind ViewModel.MuteGlyph, Mode=OneWay}" />
-                                    </Button>
-                                    <Slider
-                                        Width="120"
-                                        VerticalAlignment="Center"
-                                        IsThumbToolTipEnabled="False"
-                                        Maximum="100"
-                                        Minimum="0"
-                                        Style="{ThemeResource MusicSliderStyle}"
-                                        Value="{x:Bind ViewModel.Volume, Mode=TwoWay}" />
-                                </StackPanel>
+                            <Flyout
+                                x:Name="VolumeFlyout"
+                                FlyoutPresenterStyle="{ThemeResource DynamicIslandFlyoutPresenterStyle}"
+                                Placement="Bottom"
+                                ShouldConstrainToRootBounds="True">
+                                <Grid
+                                    ui:Effects.Shadow="{ThemeResource DynamicIslandFlyoutShadow}"
+                                    Background="Transparent"
+                                    CornerRadius="20"
+                                    PointerWheelChanged="VolumeControl_PointerWheelChanged">
+                                    <Grid Background="Transparent" CornerRadius="20">
+                                        <helper:InAppAcrylicVisual
+                                            Margin="1"
+                                            CornerRadius="19"
+                                            IsPointerSpotlightEnabled="True"
+                                            SpotlightRadius="96" />
+                                        <Border
+                                            Background="{ThemeResource DynamicIslandShellBackgroundBrush}"
+                                            CornerRadius="20"
+                                            IsHitTestVisible="False" />
+                                        <Border
+                                            Background="{x:Bind CreateVolumeAuraBrush(ViewModel.AccentColor), Mode=OneWay}"
+                                            CornerRadius="20"
+                                            IsHitTestVisible="False" />
+                                        <StackPanel
+                                            Padding="8,6,12,6"
+                                            Orientation="Horizontal"
+                                            Spacing="8">
+                                            <Button
+                                                Width="28"
+                                                Height="28"
+                                                Padding="0"
+                                                Command="{x:Bind ViewModel.ToggleMuteCommand, Mode=OneWay}"
+                                                CornerRadius="14"
+                                                Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                                                Style="{ThemeResource TransparentButtonStyle}"
+                                                ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('MusicCapsules_VolumeSilent')}">
+                                                <FontIcon
+                                                    FontFamily="Segoe Fluent Icons"
+                                                    FontSize="13"
+                                                    Glyph="{x:Bind ViewModel.MuteGlyph, Mode=OneWay}" />
+                                            </Button>
+                                            <Slider
+                                                Width="120"
+                                                VerticalAlignment="Center"
+                                                IsThumbToolTipEnabled="False"
+                                                Maximum="100"
+                                                Minimum="0"
+                                                Style="{ThemeResource MusicSliderStyle}"
+                                                Value="{x:Bind ViewModel.Volume, Mode=TwoWay}" />
+                                        </StackPanel>
+                                        <Border
+                                            BorderBrush="{ThemeResource DynamicIslandShellBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="20"
+                                            IsHitTestVisible="False" />
+                                    </Grid>
+                                </Grid>
                             </Flyout>
                         </Button.Flyout>
                     </Button>
