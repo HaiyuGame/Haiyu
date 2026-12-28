@@ -27,7 +27,6 @@ partial class SettingViewModel
     {
         AppSettings.SetCaptureModifierKeyAsync(value.Name).GetAwaiter().GetResult();
         var result = ScreenCaptureService.Register();
-        this.AppContext.WindowManager.Shell.TipShow.ShowMessage(result.Item2, Symbol.Read);
     }
 
     partial void OnIsOnChanged(bool value)
@@ -40,7 +39,6 @@ partial class SettingViewModel
     {
         AppSettings.SetCaptureKeyAsync(value.Name).GetAwaiter().GetResult();
         var result = ScreenCaptureService.Register();
-        this.AppContext.WindowManager.Shell.TipShow.ShowMessage(result.Item2, Symbol.Read);
     }
 
     public async Task InitCapture()

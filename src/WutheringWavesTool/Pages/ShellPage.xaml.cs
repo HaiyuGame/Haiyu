@@ -95,10 +95,6 @@ public sealed partial class ShellPage : Page, IDisposable
         this.ViewModel.ShowWindowCommand.Execute(null);
     }
 
-    private void OpenMessagePane(object sender, RoutedEventArgs e)
-    {
-        view.IsPaneOpen = !view.IsPaneOpen;
-    }
 
     public void Dispose()
     {

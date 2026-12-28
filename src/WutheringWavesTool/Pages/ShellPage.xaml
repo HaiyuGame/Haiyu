@@ -252,31 +252,6 @@
             </ui:TitleBar.Header>
             <ui:TitleBar.Footer>
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Grid Width="80" Height="34">
-                        <Button
-                            Click="OpenMessagePane"
-                            Style="{ThemeResource TitleBarWideButtonStyle}"
-                            ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Display_SystemMessages')}">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition />
-                                    <ColumnDefinition />
-                                </Grid.ColumnDefinitions>
-                                <FontIcon
-                                    FontFamily="Segoe Fluent Icons"
-                                    FontSize="13"
-                                    Glyph="&#xE8BD;" />
-                                <TextBlock
-                                    Grid.Column="1"
-                                    Margin="5,0,0,0"
-                                    HorizontalAlignment="Right"
-                                    VerticalAlignment="Center"
-                                    FontSize="13"
-                                    Text="{x:Bind ViewModel.Messages.Count, Mode=OneWay}" />
-                            </Grid>
-                        </Button>
-                    </Grid>
-                    <!--  系统操作栏：统一阴影磨砂胶囊 + 0 Margin 透明图标按钮  -->
                     <Grid
                         Height="34"
                         Margin="0,0,6,0"
@@ -465,87 +440,7 @@
                         CornerRadius="8" />
                 </Grid>
             </NavigationView>
-            <SplitView
-                x:Name="view"
-                HorizontalAlignment="Right"
-                CornerRadius="5"
-                DisplayMode="Overlay"
-                OpenPaneLength="300"
-                PaneBackground="{ThemeResource ApplicationPageBackgroundThemeBrush}"
-                PanePlacement="Right">
-                <SplitView.Pane>
-                    <Grid Margin="5" Padding="8">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="auto" />
-                            <RowDefinition />
-                        </Grid.RowDefinitions>
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            FontFamily="{ThemeResource DefaultFont}"
-                            FontSize="15"
-                            Text="{x:Bind helper:LanguageService.GetString('Display_Notification')}" />
-                        <Button
-                            HorizontalAlignment="Right"
-                            VerticalAlignment="Top"
-                            Command="{x:Bind ViewModel.ClearMessageCommand}"
-                            Style="{ThemeResource TransparentButtonStyle}">
-                            <FontIcon
-                                FontFamily="Segoe Fluent Icons"
-                                FontSize="10"
-                                Glyph="&#xE8BB;" />
-                        </Button>
-                        <ScrollView Grid.Row="1" Margin="10">
-                            <ItemsControl ItemsSource="{x:Bind ViewModel.Messages, Mode=OneWay}">
-                                <ItemsControl.ItemContainerTransitions>
-                                    <TransitionCollection>
-                                        <RepositionThemeTransition />
-                                        <AddDeleteThemeTransition />
-                                    </TransitionCollection>
-                                </ItemsControl.ItemContainerTransitions>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="m:SystemMessagerModel">
-                                        <ui:HeaderTileCard Margin="0,5" CornerRadius="8">
-                                            <Grid Margin="8">
-                                                <Grid.RowDefinitions>
-                                                    <RowDefinition />
-                                                    <RowDefinition />
-                                                </Grid.RowDefinitions>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition />
-                                                    <ColumnDefinition Width="auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock
-                                                    Text="{x:Bind Message}"
-                                                    TextAlignment="Left"
-                                                    TextWrapping="Wrap" />
-                                                <TextBlock
-                                                    Grid.Row="1"
-                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                    Text="{x:Bind TimeString}" />
-                                                <Button
-                                                    Grid.RowSpan="2"
-                                                    Grid.Column="1"
-                                                    HorizontalAlignment="Right"
-                                                    VerticalAlignment="Top"
-                                                    Command="{x:Bind RemoveCommand}"
-                                                    Style="{ThemeResource TransparentButtonStyle}">
-                                                    <FontIcon
-                                                        FontFamily="Segoe Fluent Icons"
-                                                        FontSize="10"
-                                                        Glyph="&#xE8BB;" />
-                                                </Button>
-                                            </Grid>
-                                        </ui:HeaderTileCard>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </ScrollView>
-                    </Grid>
-                </SplitView.Pane>
-            </SplitView>
         </Grid>
-
-        <!--  顶层灵动岛悬浮层：与标题栏布局高度及内容页面解耦  -->
         <island:DynamicIslandControl
             x:Name="dynamicIsland"
             Grid.RowSpan="2"

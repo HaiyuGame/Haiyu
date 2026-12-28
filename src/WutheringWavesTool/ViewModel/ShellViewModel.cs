@@ -20,7 +20,6 @@ namespace Haiyu.ViewModel;
 public sealed partial class ShellViewModel : ViewModelBase
 {
     private bool computerShow;
-    private IGameEventSubscription? _systemEventSubscription;
 
     public ShellViewModel(
         IAppContext<App> appContext,
@@ -101,8 +100,6 @@ public sealed partial class ShellViewModel : ViewModelBase
     [ObservableProperty]
     public partial CollectionViewSource RoleViewSource { get; set; }
 
-    [ObservableProperty]
-    public partial ObservableCollection<SystemMessagerModel> Messages { get; set; } = new();
 
     [RelayCommand]
     void RefreshCurrentPage()
@@ -116,7 +113,6 @@ public sealed partial class ShellViewModel : ViewModelBase
         this.Messenger.Register<CopyTokenAccount>(this, CopyTokenMethod);
         this.Messenger.Register<CopyDeviceDidAccount>(this, CopyDeviceDidMethod);
         this.Messenger.Register<CopyUserIdAccount>(this, CopyUserIdMethod);
-        this.Messenger.Register<SystemMessageClose>(this, CloseMessage);
         this.Messenger.Register<NavigateToGameTaskMessage>(this, OnNavigateToGameTask);
     }
 
@@ -172,11 +168,6 @@ public sealed partial class ShellViewModel : ViewModelBase
                 new DrillInNavigationTransitionInfo()
             );
         }
-    }
-
-    private void CloseMessage(object recipient, SystemMessageClose message)
-    {
-        this.Messages.Remove(message.Message);
     }
 
     private async void CopyTokenMethod(object recipient, CopyTokenAccount message)
@@ -246,12 +237,6 @@ public sealed partial class ShellViewModel : ViewModelBase
                 break;
         }
         ;
-    }
-
-    [RelayCommand]
-    void ClearMessage()
-    {
-        this.Messages.Clear();
     }
 
     [RelayCommand]
@@ -413,28 +398,9 @@ public sealed partial class ShellViewModel : ViewModelBase
         await RefreshHeaderUser();
         await OpenMain();
         await AppContext.UpdateAppAsync();
-        var subscription = await SystemEventPublisher.SubscribeAsync(OnMessageChanged);
-        if (IsDisposed)
-        {
-            subscription.Dispose();
-            return;
-        }
-
-        _systemEventSubscription = subscription;
         _ = Task.Run(async () => await TaskManager.InitializeAutoLaunchTasksAsync());
     }
 
-    private async ValueTask OnMessageChanged(SystemMessagerModel model)
-    {
-        // 右侧抽屉保留为历史消息面板，最新消息置顶，不再随 Delay 自动删除（实时弹出交由灵动岛通知胶囊处理）。
-        await this.WindowManager.Shell.TryInvokeAsync(async () =>
-        {
-            this.Messages.Insert(0, model);
-            if (Messages.Count > 50)
-                Messages.RemoveAt(Messages.Count - 1);
-            await Task.CompletedTask;
-        });
-    }
 
     [RelayCommand]
     public void ShowDeviceInfo()
@@ -517,9 +483,6 @@ public sealed partial class ShellViewModel : ViewModelBase
     protected override void OnDisposing()
     {
         RuntimeStatus.Stop();
-        _systemEventSubscription?.Dispose();
-        _systemEventSubscription = null;
-
         base.OnDisposing();
     }
 }

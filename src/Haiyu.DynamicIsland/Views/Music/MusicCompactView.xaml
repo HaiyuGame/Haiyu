@@ -20,6 +20,7 @@
         <Grid
             Width="24"
             Height="24"
+            Margin="8,0,0,0"
             VerticalAlignment="Center"
             Background="{x:Bind CreateAccentBrush(ViewModel.AccentColor), Mode=OneWay}"
             CornerRadius="7">
@@ -28,9 +29,7 @@
                 FontSize="12"
                 Foreground="#FFFFFFFF"
                 Glyph="{x:Bind ViewModel.CurrentGlyph, Mode=OneWay}" />
-            <Image
-                Source="{x:Bind ViewModel.CurrentCoverThumbnail, Mode=OneWay}"
-                Stretch="UniformToFill" />
+            <Image Source="{x:Bind ViewModel.CurrentCoverThumbnail, Mode=OneWay}" Stretch="UniformToFill" />
         </Grid>
 
         <TextBlock

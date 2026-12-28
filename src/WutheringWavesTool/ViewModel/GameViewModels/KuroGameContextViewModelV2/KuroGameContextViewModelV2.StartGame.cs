@@ -20,7 +20,7 @@ partial class KuroGameContextViewModelV2
             {
                 this.WallpaperService.PauseVideo();
             }
-            if((await AppSettings.GetStartGameAllowCloseMainAsync()) == true)
+            if ((await AppSettings.GetStartGameAllowCloseMainAsync()) == true)
             {
                 this.AppContext.WindowManager.Shell.Hide();
             }
@@ -32,7 +32,8 @@ partial class KuroGameContextViewModelV2
             );
             var result = await WindowManager.Shell.DialogManager.ShowUpdateGameDialogAsyncV2(
                 this.GameContext.ContextName,
-                UpdateGameType.UpdateGame, ResourceParameter
+                UpdateGameType.UpdateGame,
+                ResourceParameter
             );
 
             if (result == null)
@@ -41,7 +42,9 @@ partial class KuroGameContextViewModelV2
             {
                 return;
             }
-            _ =  Task.Run(async () => await GameContext.UpdateGameResourceAsync(result.DiffSavePath, result.Parameter));
+            _ = Task.Run(async () =>
+                await GameContext.UpdateGameResourceAsync(result.DiffSavePath, result.Parameter)
+            );
         }
         if (_buttonAction == ButtonActionType.InstallPreDownload)
         {
@@ -51,32 +54,50 @@ partial class KuroGameContextViewModelV2
             var diffPath = await GameContext.GameLocalConfig.GetConfigAsync(
                 GameLocalSettingName.ProdDownloadPath
             );
-            if(bool.TryParse(diffDone,out var done) && done)
+            if (bool.TryParse(diffDone, out var done) && done)
             {
-                if (GameContext.GameResourceProvider is BundleGameResourceProvider provider && provider.SupportsPackageType)
+                if (
+                    GameContext.GameResourceProvider is BundleGameResourceProvider provider
+                    && provider.SupportsPackageType
+                )
                 {
-                    var parameter = await provider.ReadPredownloadParameterAsync(ResourceParameter, CTS.Token);
+                    var parameter = await provider.ReadPredownloadParameterAsync(
+                        ResourceParameter,
+                        CTS.Token
+                    );
                     var plan = await GameContext.GetUpdateGameResourceAsync(parameter, CTS.Token);
                     if (plan.NeedsPackageTypeConfirmation)
                     {
-                        var confirmation = await WindowManager.Shell.DialogManager.ShowMessageDialog(new ShowDialogOption
-                        {
-                            Context = LanguageService.GetString("ResourceQuantityUpdateTipMessage"),
-                            ShowPrimaryButton = true,
-                            PrimaryText = LanguageService.GetString("Code_5b232e2ec655bd5b"),
-                            CloseText = LanguageService.GetString("Display_SDecline")
-                        });
+                        var confirmation =
+                            await WindowManager.Shell.DialogManager.ShowMessageDialog(
+                                new ShowDialogOption
+                                {
+                                    Context = LanguageService.GetString(
+                                        "ResourceQuantityUpdateTipMessage"
+                                    ),
+                                    ShowPrimaryButton = true,
+                                    PrimaryText = LanguageService.GetString(
+                                        "Code_5b232e2ec655bd5b"
+                                    ),
+                                    CloseText = LanguageService.GetString("Display_SDecline"),
+                                }
+                            );
                         if (confirmation != ContentDialogResult.Primary)
                             return;
                     }
                 }
                 this.PauseIcon = "\uE769";
-                _ = Task.Run(async () => await GameContext.StartInstallGameResource(InstallOption.CreateProdownlad(), ResourceParameter));
+                _ = Task.Run(async () =>
+                    await GameContext.StartInstallGameResource(
+                        InstallOption.CreateProdownlad(),
+                        ResourceParameter
+                    )
+                );
             }
             else
             {
                 _buttonAction = ButtonActionType.PrepareUpdate;
-                _ = Task.Run(async()=> await UpdateGameAsync());
+                _ = Task.Run(async () => await UpdateGameAsync());
             }
         }
     }
@@ -85,33 +106,58 @@ partial class KuroGameContextViewModelV2
     async Task ForceStopGameAsync()
     {
         var context = GameContext;
-        var confirmation = await WindowManager.Shell.DialogManager.ShowMessageDialog(new ShowDialogOption
-        {
-            Context = LanguageService.GetStringByText("强制退出可能导致未保存的游戏进度丢失，确定要退出游戏吗？"),
-            ShowPrimaryButton = true,
-            PrimaryText = LanguageService.GetStringByText("强制退出游戏"),
-            CloseText = LanguageService.GetString("Display_SDecline"),
-        });
+        var confirmation = await WindowManager.Shell.DialogManager.ShowMessageDialog(
+            new ShowDialogOption
+            {
+                Context = LanguageService.GetStringByText(
+                    "强制退出可能导致未保存的游戏进度丢失，确定要退出游戏吗？"
+                ),
+                ShowPrimaryButton = true,
+                PrimaryText = LanguageService.GetStringByText("强制退出游戏"),
+                CloseText = LanguageService.GetString("Display_SDecline"),
+            }
+        );
         if (confirmation != ContentDialogResult.Primary)
             return;
 
         try
         {
             var stopped = await context.StopGameAsync();
-            await WindowManager.Shell.TipShow.ShowMessageAsync(
-                LanguageService.GetStringByText(stopped ? "游戏已退出" : "未检测到正在运行的游戏"),
-                stopped ? Symbol.Accept : Symbol.Message);
+            SystemEventMessager.Publish(
+                new SystemMessagerModel()
+                {
+                    Delay = 3,
+                    Level = SystemMessageLevel.Success,
+                    Message = LanguageService.GetStringByText(
+                        stopped ? "游戏已退出" : "未检测到正在运行的游戏"
+                    ),
+                }
+            );
         }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 1223)
         {
-            await WindowManager.Shell.TipShow.ShowMessageAsync(
-                LanguageService.GetStringByText("已取消强制退出游戏"), Symbol.Message);
+            SystemEventMessager.Publish(
+                new SystemMessagerModel()
+                {
+                    Delay = 3,
+                    Level = SystemMessageLevel.Success,
+                    Message = LanguageService.GetStringByText("已取消强制退出游戏"),
+                }
+            );
         }
         catch (Exception ex)
         {
             Logger.WriteError($"强制退出游戏失败：{ex.Message}");
-            await WindowManager.Shell.TipShow.ShowMessageAsync(
-                LanguageService.GetStringByText("强制退出游戏失败，请重试或检查权限。"), Symbol.Clear);
+            SystemEventMessager.Publish(
+                new SystemMessagerModel()
+                {
+                    Delay = 3,
+                    Level = SystemMessageLevel.Success,
+                    Message = LanguageService.GetStringByText(
+                        "强制退出游戏失败，请重试或检查权限。"
+                    ),
+                }
+            );
         }
     }
 
@@ -121,7 +167,7 @@ partial class KuroGameContextViewModelV2
         var status = await this.GameContext.GetGameContextStatusAsync(this.CTS.Token);
         if (status == null)
             return;
-        if(GameContext.ProdDownloadState== null)
+        if (GameContext.ProdDownloadState == null)
         {
             this.PreDownloadIcon = "\uEBD3";
             await StartPreDownloadGame();
@@ -142,14 +188,23 @@ partial class KuroGameContextViewModelV2
     [RelayCommand]
     async Task ShowGameLocalTokenWindow()
     {
-        if (!(GameContext.ContextName == nameof(WavesMainGameContextV2) || GameContext.ContextName == nameof(PunishMainGameContextV2)))
+        if (
+            !(
+                GameContext.ContextName == nameof(WavesMainGameContextV2)
+                || GameContext.ContextName == nameof(PunishMainGameContextV2)
+            )
+        )
         {
-            await WindowManager.Shell.DialogManager.ShowMessageDialog(new ShowDialogOption()
-            {
-                Context = LanguageService.GetStringByText("不支持的游戏类型")
-            });
+            await WindowManager.Shell.DialogManager.ShowMessageDialog(
+                new ShowDialogOption()
+                {
+                    Context = LanguageService.GetStringByText("不支持的游戏类型"),
+                }
+            );
             return;
         }
-        await WindowManager.Shell.DialogManager.ShowGameLocalTokenAsync(this.GameContext.ContextName);
+        await WindowManager.Shell.DialogManager.ShowGameLocalTokenAsync(
+            this.GameContext.ContextName
+        );
     }
 }

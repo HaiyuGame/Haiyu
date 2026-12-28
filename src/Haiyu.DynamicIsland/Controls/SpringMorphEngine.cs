@@ -113,8 +113,6 @@ internal sealed class SpringMorphEngine
 
     private void OnRendering(object? sender, object e)
     {
-        // 禁止将 `e` 强转为 RenderingEventArgs：在 Native AOT + 裁剪模式下，
-        // CsWinRT 的 EventHandler<object> 可能不保留该类型投影，会导致 `e is not RenderingEventArgs` 每帧静默返回。
         long now = Stopwatch.GetTimestamp();
         double dt;
         if (!_hasLastTime)
@@ -164,11 +162,70 @@ internal sealed class SpringMorphEngine
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static void IntegrateChannel(ref double value, ref double velocity, double target, double dt)
     {
-        // 阻尼谐振子的半隐式欧拉积分。
-        double displacement = target - value;
-        double acceleration = displacement * Stiffness - velocity * Damping;
-        velocity += acceleration * dt;
-        value += velocity * dt;
+        const double PositionEps = 1e-3;
+        const double VelocityEps = 1e-2;
+
+        double displacement = value - target;
+        if (Math.Abs(displacement) <= PositionEps && Math.Abs(velocity) <= VelocityEps)
+        {
+            value = target;
+            velocity = 0.0;
+            return;
+        }
+
+        if (dt <= 0.0) return;
+
+        dt = Math.Min(dt, 1.0 / 15.0);
+
+        double omega = Math.Sqrt(Math.Max(Stiffness, 1e-9));
+        double zeta = Damping / (2.0 * omega);
+
+        double d1;
+        double v1;
+
+        if (Math.Abs(zeta - 1.0) < 1e-4)
+        {
+            double exp = Math.Exp(-omega * dt);
+            double a = velocity + omega * displacement;
+            d1 = (displacement + a * dt) * exp;
+            v1 = (velocity - omega * a * dt) * exp;
+        }
+        else if (zeta < 1.0)
+        {
+            double omegaD = omega * Math.Sqrt(1.0 - zeta * zeta);
+            double exp = Math.Exp(-zeta * omega * dt);
+            double sin = Math.Sin(omegaD * dt);
+            double cos = Math.Cos(omegaD * dt);
+            double b = (velocity + zeta * omega * displacement) / omegaD;
+
+            d1 = exp * (displacement * cos + b * sin);
+            v1 = exp * (velocity * cos
+                        - ((zeta * omega * velocity + Stiffness * displacement) / omegaD) * sin);
+        }
+        else
+        {
+            double root = omega * Math.Sqrt(zeta * zeta - 1.0);
+            double r1 = -zeta * omega + root;
+            double r2 = -zeta * omega - root;
+            double c1 = (velocity - r2 * displacement) / (r1 - r2);
+            double c2 = displacement - c1;
+            double e1 = Math.Exp(r1 * dt);
+            double e2 = Math.Exp(r2 * dt);
+
+            d1 = c1 * e1 + c2 * e2;
+            v1 = c1 * r1 * e1 + c2 * r2 * e2;
+        }
+
+        if (Math.Abs(d1) <= PositionEps && Math.Abs(v1) <= VelocityEps)
+        {
+            value = target;
+            velocity = 0.0;
+        }
+        else
+        {
+            value = target + d1;
+            velocity = v1;
+        }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

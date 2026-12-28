@@ -23,6 +23,7 @@
         <Grid
             Width="22"
             Height="22"
+            Margin="6,0,0,0"
             VerticalAlignment="Center"
             Background="{x:Bind notify:NotificationCompactView.CreateAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}"
             CornerRadius="6">
