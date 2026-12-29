@@ -122,6 +122,10 @@ public class AppContext<T> : IAppContext<T>
                 },
             },
         };
+        this.NotifyIcon.LeftDoubleClick += (s, e) =>
+        {
+            this.ShowWindowCommand.Execute(null);
+        };
     }
 
     IAsyncRelayCommand ShowWindowCommand =>
@@ -225,7 +229,9 @@ public class AppContext<T> : IAppContext<T>
             IUpdateService? service = null;
             var source = await WindowManager.AppSettings.GetUpdateTypeAsync();
             if (source == "Cloudflare")
-                service = Instance.Host.Services.GetRequiredKeyedService<IUpdateService>("Cloudflare");
+                service = Instance.Host.Services.GetRequiredKeyedService<IUpdateService>(
+                    "Cloudflare"
+                );
             else if (source == "Github")
             {
                 service =
@@ -243,12 +249,25 @@ public class AppContext<T> : IAppContext<T>
             if (service == null)
                 return;
             bool available;
-            try { available = await service.CheckProgramUpdateAsync(Haiyu.App.AppVersion, token); }
-            catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+            try
+            {
+                available = await service.CheckProgramUpdateAsync(Haiyu.App.AppVersion, token);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                return;
+            }
             catch (System.IO.InvalidDataException) when (source == "Cloudflare")
             {
-                Instance.Host.Services.GetRequiredService<SystemEventPublisher>().Publish(
-                    new SystemMessagerModel { Message = LanguageService.GetStringByText("获取更新信息失败"), Delay = 5 });
+                Instance
+                    .Host.Services.GetRequiredService<SystemEventPublisher>()
+                    .Publish(
+                        new SystemMessagerModel
+                        {
+                            Message = LanguageService.GetStringByText("获取更新信息失败"),
+                            Delay = 5,
+                        }
+                    );
                 return;
             }
             if (available)

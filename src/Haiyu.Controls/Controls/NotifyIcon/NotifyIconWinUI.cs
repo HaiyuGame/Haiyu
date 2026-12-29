@@ -26,9 +26,9 @@ public partial class NotifyIconWinUI : Control, IDisposable
         add => leftDoubleClickDelegate += value;
         remove => leftDoubleClickDelegate -= value;
     }
-    private LeftClickDelegate leftClickDelegate;
-    private LeftDoubleClickDelegate leftDoubleClickDelegate;
-    private RightClickDelegate rightClickDelegate;
+    private LeftClickDelegate? leftClickDelegate;
+    private LeftDoubleClickDelegate? leftDoubleClickDelegate;
+    private RightClickDelegate? rightClickDelegate;
     #endregion
 
     private IntPtr _iconHandle;
@@ -209,7 +209,6 @@ public partial class NotifyIconWinUI : Control, IDisposable
                     this.leftDoubleClickDelegate?.Invoke(this, new());
                     break;
                 case WM_RBUTTONDOWN:
-                    Debug.WriteLine("右键");
                     this.rightClickDelegate?.Invoke(this, new());
                     ShowContextMenu();
                     break;

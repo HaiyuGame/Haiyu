@@ -78,6 +78,8 @@ public partial class CreateForGameContextViewModel : DialogViewModelBase
                 SelectServer.Key
             );
         }
+        if (GameContext == null)
+            return;
         var files = await GameLogService.LocateGameLogsAsync(this.GameContext, this.CTS.Token);
         if (files == null)
         {
