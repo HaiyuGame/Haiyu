@@ -1,6 +1,7 @@
 using System.Collections.Specialized;
 using Haiyu.Common.WindowContext;
 using Haiyu.Pages.GamePages;
+using Haiyu.Services.Guide;
 using Microsoft.UI.Xaml.Hosting;
 
 namespace Haiyu.Pages;
@@ -46,6 +47,9 @@ public sealed partial class ShellPage : Page, IDisposable
         if (overlay.IsShow()) overlay.Back();
         else ApplyPageBackdrop(e.SourcePageType);
         ViewModel.SetSelectItem(e.SourcePageType);
+        var scope = HaiyuGuideScopes.ResolveFromPageType(e.SourcePageType);
+        ViewModel.Guide.SetCurrentScope(scope);
+        ViewModel.DynamicIsland.SetCurrentScope(scope);
         this.ViewModel.WindowManager.Shell.NavigationService.ClearHistory();
         GC.Collect();
     }
@@ -59,7 +63,11 @@ public sealed partial class ShellPage : Page, IDisposable
         if (visible && XamlRoot != null)
             previousFocus = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(XamlRoot) as Control;
         frame.Visibility = visible ? Visibility.Collapsed : Visibility.Visible;
+        var activePageType = visible ? overlay.CurrentContent?.GetType() : frame.Content?.GetType();
         ApplyPageBackdrop(visible ? null : frame.Content?.GetType());
+        var scope = HaiyuGuideScopes.ResolveFromPageType(activePageType);
+        ViewModel.Guide.SetCurrentScope(scope);
+        ViewModel.DynamicIsland.SetCurrentScope(scope);
         if (!visible)
         {
             if (previousFocus?.IsLoaded == true) previousFocus.Focus(FocusState.Programmatic);
@@ -121,6 +129,17 @@ public sealed partial class ShellPage : Page, IDisposable
         dynamicIsland.SelectedItem = null;
         dynamicIsland.IdleDotCommand = null;
         ViewModel.DynamicIsland.Dispose();
+        guideOverlay.StepsSource = null;
+        guideOverlay.FlowTabsSource = null;
+        guideOverlay.SelectedFlowTab = null;
+        guideOverlay.SelectedStep = null;
+        guideOverlay.NextStepCommand = null;
+        guideOverlay.PreviousStepCommand = null;
+        guideOverlay.JumpToStepCommand = null;
+        guideOverlay.SwitchFlowCommand = null;
+        guideOverlay.ToggleOverviewCommand = null;
+        guideOverlay.DismissCommand = null;
+        ViewModel.Guide.Dispose();
         titlebar.SetCenterExclusionWidth(0);
         Bindings.StopTracking();
     }
@@ -130,6 +149,33 @@ public sealed partial class ShellPage : Page, IDisposable
         Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e
     )
     {
+        if (e.Key == Windows.System.VirtualKey.F1)
+        {
+            e.Handled = true;
+            ViewModel.Guide.ToggleCurrentScopeGuideCommand.Execute(null);
+            return;
+        }
+
+        if (ViewModel.Guide.IsOpen)
+        {
+            switch (e.Key)
+            {
+                case Windows.System.VirtualKey.Escape:
+                    e.Handled = true;
+                    ViewModel.Guide.DismissCommand.Execute(null);
+                    return;
+                case Windows.System.VirtualKey.Right:
+                case Windows.System.VirtualKey.Enter:
+                    e.Handled = true;
+                    ViewModel.Guide.NextStepCommand.Execute(null);
+                    return;
+                case Windows.System.VirtualKey.Left:
+                    e.Handled = true;
+                    ViewModel.Guide.PreviousStepCommand.Execute(null);
+                    return;
+            }
+        }
+
         if (e.Key != Windows.System.VirtualKey.F12)
             return;
 

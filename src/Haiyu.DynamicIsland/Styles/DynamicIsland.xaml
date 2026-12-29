@@ -35,14 +35,14 @@
             <media:AttachedCardShadow
                 x:Key="DynamicIslandShellShadow"
                 BlurRadius="24"
-                CornerRadius="20"
+                CornerRadius="12"
                 Opacity="0.42"
                 Offset="0,8,0"
                 Color="#FF000000" />
             <media:AttachedCardShadow
                 x:Key="DynamicIslandFlyoutShadow"
                 BlurRadius="18"
-                CornerRadius="20"
+                CornerRadius="12"
                 Opacity="0.38"
                 Offset="0,6,0"
                 Color="#FF000000" />
@@ -70,14 +70,14 @@
             <media:AttachedCardShadow
                 x:Key="DynamicIslandShellShadow"
                 BlurRadius="24"
-                CornerRadius="20"
+                CornerRadius="12"
                 Opacity="0.42"
                 Offset="0,8,0"
                 Color="#FF000000" />
             <media:AttachedCardShadow
                 x:Key="DynamicIslandFlyoutShadow"
                 BlurRadius="18"
-                CornerRadius="20"
+                CornerRadius="12"
                 Opacity="0.38"
                 Offset="0,6,0"
                 Color="#FF000000" />
@@ -105,14 +105,14 @@
             <media:AttachedCardShadow
                 x:Key="DynamicIslandShellShadow"
                 BlurRadius="20"
-                CornerRadius="20"
+                CornerRadius="12"
                 Opacity="0.16"
                 Offset="0,8,0"
                 Color="#FF0F172A" />
             <media:AttachedCardShadow
                 x:Key="DynamicIslandFlyoutShadow"
                 BlurRadius="16"
-                CornerRadius="20"
+                CornerRadius="12"
                 Opacity="0.14"
                 Offset="0,6,0"
                 Color="#FF0F172A" />
@@ -140,14 +140,14 @@
             <media:AttachedCardShadow
                 x:Key="DynamicIslandShellShadow"
                 BlurRadius="0"
-                CornerRadius="20"
+                CornerRadius="12"
                 Opacity="0"
                 Offset="0,0,0"
                 Color="#00000000" />
             <media:AttachedCardShadow
                 x:Key="DynamicIslandFlyoutShadow"
                 BlurRadius="0"
-                CornerRadius="20"
+                CornerRadius="12"
                 Opacity="0"
                 Offset="0,0,0"
                 Color="#00000000" />
@@ -258,7 +258,7 @@
         <Setter Property="MinHeight" Value="0" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
-        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="CornerRadius" Value="8" />
         <Setter Property="UseSystemFocusVisuals" Value="False" />
         <Setter Property="Background" Value="{ThemeResource DynamicIslandItemBackgroundBrush}" />
         <Setter Property="BorderBrush" Value="Transparent" />
@@ -321,7 +321,7 @@
         <Setter Property="VerticalContentAlignment" Value="Stretch" />
         <Setter Property="IsTabStop" Value="False" />
         <Setter Property="IsDefaultShadowEnabled" Value="False" />
-        <Setter Property="CornerRadius" Value="15" />
+        <Setter Property="CornerRadius" Value="12" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="FlyoutPresenter">
@@ -481,13 +481,13 @@
                                     HorizontalAlignment="Center"
                                     VerticalAlignment="Top"
                                     Background="Transparent"
-                                    CornerRadius="18">
+                                    CornerRadius="12">
 
                                     <controls:InAppAcrylicVisual
                                         x:Name="PART_Backdrop"
                                         HorizontalAlignment="Stretch"
                                         VerticalAlignment="Stretch"
-                                        CornerRadius="18"
+                                        CornerRadius="12"
                                         IsPointerSpotlightEnabled="True"
                                         SpotlightRadius="160" />
 
@@ -496,14 +496,14 @@
                                         HorizontalAlignment="Stretch"
                                         VerticalAlignment="Stretch"
                                         Background="{TemplateBinding Background}"
-                                        CornerRadius="18"
+                                        CornerRadius="12"
                                         IsHitTestVisible="False" />
 
                                     <Border
                                         x:Name="PART_AuraOverlay"
                                         HorizontalAlignment="Stretch"
                                         VerticalAlignment="Stretch"
-                                        CornerRadius="18"
+                                        CornerRadius="12"
                                         IsHitTestVisible="False" />
 
                                     <local:UnconstrainedCenterPanel
@@ -533,7 +533,7 @@
                                         VerticalAlignment="Stretch"
                                         BorderBrush="{TemplateBinding BorderBrush}"
                                         BorderThickness="1"
-                                        CornerRadius="18"
+                                        CornerRadius="15"
                                         IsHitTestVisible="False" />
                                 </Grid>
                             </Grid>

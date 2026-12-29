@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:cui="using:CommunityToolkit.WinUI.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:guide="using:Haiyu.Guide.Attached"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:labs="using:CommunityToolkit.WinUI.Controls"
     xmlns:local="using:Haiyu.Pages"
@@ -24,6 +25,7 @@
         <Border
             Padding="3"
             HorizontalAlignment="Center"
+            guide:GuideAnchor.Id="home.tab-switcher"
             ui:Effects.Shadow="{ThemeResource HaiyuCardShadow}"
             Background="{ThemeResource HaiyuCardBackgroundBrush}"
             BorderBrush="{ThemeResource HaiyuCardBorderBrush}"

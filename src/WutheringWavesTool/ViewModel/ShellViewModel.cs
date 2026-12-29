@@ -3,6 +3,7 @@ using Haiyu.Pages.GamePages;
 using Haiyu.DynamicIsland.Messages;
 using Haiyu.DynamicIsland.ViewModels;
 using Haiyu.DynamicIsland.Views.ServerSelect.Services;
+using Haiyu.Guide.ViewModels;
 using Haiyu.ViewModel.GameViewModels;
 using Haiyu.ViewModel.GameViewModels.GameContexts;
 using Microsoft.UI.Xaml.Input;
@@ -31,7 +32,8 @@ public sealed partial class ShellViewModel : ViewModelBase
         SystemEventPublisher systemEventPublisher,
         ITaskManager taskManager,
         RuntimeStatusViewModel runtimeStatus,
-        DynamicIslandHostViewModel dynamicIsland
+        DynamicIslandHostViewModel dynamicIsland,
+        GuideHostViewModel guide
     )
     {
         AppContext = appContext;
@@ -44,6 +46,7 @@ public sealed partial class ShellViewModel : ViewModelBase
         TaskManager = taskManager;
         RuntimeStatus = runtimeStatus;
         DynamicIsland = dynamicIsland;
+        Guide = guide;
         RegisterMessanger();
     }
 
@@ -75,6 +78,8 @@ public sealed partial class ShellViewModel : ViewModelBase
     public RuntimeStatusViewModel RuntimeStatus { get; }
 
     public DynamicIslandHostViewModel DynamicIsland { get; }
+
+    public GuideHostViewModel Guide { get; }
 
     [ObservableProperty]
     public partial Visibility GamerRoleListsVisibility { get; set; } = Visibility.Collapsed;
@@ -397,6 +402,7 @@ public sealed partial class ShellViewModel : ViewModelBase
         await this.KuroAccountService.SetAutoUser();
         await RefreshHeaderUser();
         await OpenMain();
+        await Guide.InitializeAsync();
         await AppContext.UpdateAppAsync();
         _ = Task.Run(async () => await TaskManager.InitializeAutoLaunchTasksAsync());
     }
@@ -483,6 +489,7 @@ public sealed partial class ShellViewModel : ViewModelBase
     protected override void OnDisposing()
     {
         RuntimeStatus.Stop();
+        Guide.Dispose();
         base.OnDisposing();
     }
 }

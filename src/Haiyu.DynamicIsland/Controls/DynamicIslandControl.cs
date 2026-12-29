@@ -77,7 +77,8 @@ public partial class DynamicIslandControl : Control
     private SpriteVisual? _auraVisual;
 
     private bool _isPointerOver;
-    private bool _pressedInCompact;
+    private bool _isShellPressed;
+    private bool _pendingCompactExpand;
     private bool _isIdleHovered;
     private bool _isIdlePressed;
     private bool _isSyncingPips;
@@ -261,7 +262,7 @@ public partial class DynamicIslandControl : Control
             nameof(ExpandedCornerRadius),
             typeof(double),
             typeof(DynamicIslandControl),
-            new PropertyMetadata(24.0, OnGeometryPropertyChanged)
+            new PropertyMetadata(12.0, OnGeometryPropertyChanged)
         );
 
     public double ExtendedCornerRadius
@@ -275,7 +276,7 @@ public partial class DynamicIslandControl : Control
             nameof(ExtendedCornerRadius),
             typeof(double),
             typeof(DynamicIslandControl),
-            new PropertyMetadata(24.0, OnGeometryPropertyChanged)
+            new PropertyMetadata(12.0, OnGeometryPropertyChanged)
         );
 
     public double CompactMaxCornerRadius
@@ -590,6 +591,9 @@ public partial class DynamicIslandControl : Control
             _shell.PointerEntered += OnShellPointerEntered;
             _shell.PointerExited += OnShellPointerExited;
             _shell.PointerPressed += OnShellPointerPressed;
+            _shell.PointerReleased += OnShellPointerReleased;
+            _shell.PointerCanceled += OnShellPointerCanceled;
+            _shell.PointerCaptureLost += OnShellPointerCaptureLost;
             _shell.Tapped += OnShellTapped;
             _shell.PointerWheelChanged += OnWheelSwitch;
         }
@@ -636,6 +640,9 @@ public partial class DynamicIslandControl : Control
             _shell.PointerEntered -= OnShellPointerEntered;
             _shell.PointerExited -= OnShellPointerExited;
             _shell.PointerPressed -= OnShellPointerPressed;
+            _shell.PointerReleased -= OnShellPointerReleased;
+            _shell.PointerCanceled -= OnShellPointerCanceled;
+            _shell.PointerCaptureLost -= OnShellPointerCaptureLost;
             _shell.Tapped -= OnShellTapped;
             _shell.PointerWheelChanged -= OnWheelSwitch;
         }
@@ -664,6 +671,8 @@ public partial class DynamicIslandControl : Control
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        _isShellPressed = false;
+        _pendingCompactExpand = false;
         _spring.Stop();
         StopIdleAnimations();
         DetachItemsSource();
@@ -1027,7 +1036,8 @@ public partial class DynamicIslandControl : Control
     private void OnShellPointerExited(object sender, PointerRoutedEventArgs e)
     {
         _isPointerOver = false;
-        _pressedInCompact = false;
+        _isShellPressed = false;
+        _pendingCompactExpand = false;
         UpdateAuraOpacity(hovered: false);
         if (State == DynamicIslandState.Compact && !_lastMeasuredSize.IsEmpty)
         {
@@ -1037,24 +1047,67 @@ public partial class DynamicIslandControl : Control
 
     private void OnShellPointerPressed(object sender, PointerRoutedEventArgs e)
     {
-        _pressedInCompact = State == DynamicIslandState.Compact;
-        if (_pressedInCompact)
+        if (
+            State == DynamicIslandState.Compact
+            && !IsInsideButtonBase(e.OriginalSource as DependencyObject, _shell)
+        )
         {
-            AnimateShellScale(0.96f, 90);
+            _isShellPressed = true;
+            _pendingCompactExpand = true;
+            if (!_lastMeasuredSize.IsEmpty)
+            {
+                UpdateSpringTargetFromSize(_lastMeasuredSize, immediate: false);
+            }
+        }
+    }
+
+    private void OnShellPointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_isShellPressed)
+        {
+            return;
+        }
+
+        // 仅解除视觉按压态，保留 _pendingCompactExpand 供紧随其后的 Tapped 消费。
+        _isShellPressed = false;
+        if (State == DynamicIslandState.Compact && !_lastMeasuredSize.IsEmpty)
+        {
+            UpdateSpringTargetFromSize(_lastMeasuredSize, immediate: false);
+        }
+    }
+
+    private void OnShellPointerCanceled(object sender, PointerRoutedEventArgs e)
+    {
+        ResetShellPressState();
+    }
+
+    private void OnShellPointerCaptureLost(object sender, PointerRoutedEventArgs e)
+    {
+        ResetShellPressState();
+    }
+
+    private void ResetShellPressState()
+    {
+        bool hadPress = _isShellPressed;
+        _isShellPressed = false;
+        _pendingCompactExpand = false;
+        if (hadPress && State == DynamicIslandState.Compact && !_lastMeasuredSize.IsEmpty)
+        {
+            UpdateSpringTargetFromSize(_lastMeasuredSize, immediate: false);
         }
     }
 
     private void OnShellTapped(object sender, TappedRoutedEventArgs e)
     {
-        bool shouldExpand = _pressedInCompact
+        bool shouldExpand = _pendingCompactExpand
             && State == DynamicIslandState.Compact
             && !IsInsideButtonBase(e.OriginalSource as DependencyObject, _shell);
-        _pressedInCompact = false;
+        _isShellPressed = false;
+        _pendingCompactExpand = false;
 
         if (shouldExpand)
         {
             e.Handled = true;
-            AnimateShellScale(1.0f, 180);
             State = DynamicIslandState.Expanded;
         }
     }
@@ -1103,7 +1156,8 @@ public partial class DynamicIslandControl : Control
         _appliedState = state;
         if (state != DynamicIslandState.Compact)
         {
-            _pressedInCompact = false;
+            _isShellPressed = false;
+            _pendingCompactExpand = false;
         }
         bool showIdle = ShowIdleDot;
         IsHitTestVisible = state != DynamicIslandState.Hidden || showIdle;
@@ -1215,6 +1269,12 @@ public partial class DynamicIslandControl : Control
             if (_isPointerOver)
             {
                 w += Math.Max(0.0, HoverWidthExpansion);
+            }
+            if (_isShellPressed)
+            {
+                // 通过弹簧同步收紧布局尺寸，避免 Composition Scale 导致外部亚克力层与阴影错位。
+                w = Math.Max(MinCompactWidth - 8.0, w - 8.0);
+                h = Math.Max(28.0, h - 2.0);
             }
             r = Math.Min(h * 0.5, CompactMaxCornerRadius);
         }
@@ -2143,20 +2203,6 @@ public partial class DynamicIslandControl : Control
                 }
             }
         );
-    }
-
-    private void AnimateShellScale(float targetScale, int durationMs)
-    {
-        if (_shell is null)
-        {
-            return;
-        }
-
-        var visual = ElementCompositionPreview.GetElementVisual(_shell);
-        using var anim = visual.Compositor.CreateVector3KeyFrameAnimation();
-        anim.Duration = TimeSpan.FromMilliseconds(durationMs);
-        anim.InsertKeyFrame(1f, new Vector3(targetScale, targetScale, 1f));
-        visual.StartAnimation("Scale", anim);
     }
 
     private void SetShellOpacityAndScale(float opacity, float scale)

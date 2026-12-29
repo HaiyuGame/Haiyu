@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:control="using:Haiyu.Controls"
     xmlns:converter="using:Haiyu.Converter"
+    xmlns:guideStyles="using:Haiyu.Guide.Styles"
     xmlns:islandStyles="using:Haiyu.DynamicIsland.Styles"
     xmlns:local="using:Haiyu"
     xmlns:media="using:CommunityToolkit.WinUI.Media"
@@ -39,6 +40,7 @@
                 <ResourceDictionary Source="ms-appx:///Haiyu.Controls/Controls/Styles/SettingsCardStyle.xaml" />
                 <ResourceDictionary Source="ms-appx:///Haiyu.DynamicIsland/Styles/DynamicIsland.xaml" />
                 <islandStyles:DynamicIslandTemplates />
+                <guideStyles:GuideOverlay />
                 <ResourceDictionary Source="ms-appx:///CommunityToolkit.WinUI.Controls.Segmented/Segmented/Segmented.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <converter:BoolReversalConvert x:Key="BoolReversalConvert" />

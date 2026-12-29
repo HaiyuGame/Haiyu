@@ -16,8 +16,10 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly Dictionary<string, DynamicIslandCapsuleDescriptor> _descriptors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, RegisteredEntry> _registered = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _logicalActiveIds = new(StringComparer.Ordinal);
     private readonly ObservableCollection<IDynamicIslandItem> _activeItems = new();
     private readonly ReadOnlyObservableCollection<IDynamicIslandItem> _readOnlyActiveItems;
+    private string _currentScope = string.Empty;
     private int _nextOrder;
     private IDynamicIslandItem? _currentItem;
     private DynamicIslandState _currentState = DynamicIslandState.Hidden;
@@ -91,6 +93,125 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
         _registered.Values.Any(e => e.Item.IsPreloaded)
         || _descriptors.Values.Any(d => d.IsPreloaded);
 
+    public string CurrentScope => _currentScope;
+
+    public bool IsCapsuleAllowedInCurrentScope(string id)
+    {
+        if (string.IsNullOrEmpty(id))
+        {
+            return false;
+        }
+
+        return !_descriptors.TryGetValue(id, out var descriptor)
+            || descriptor.IsAllowedInScope(_currentScope);
+    }
+
+    public void SetCurrentScope(string? scopeKey)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        string nextScope = scopeKey ?? string.Empty;
+        if (string.Equals(_currentScope, nextScope, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        _currentScope = nextScope;
+        OnPropertyChanged(nameof(CurrentScope));
+
+        // 1. 对策略为 Release 且已不在允许作用域内的胶囊，直接释放实例与独立子作用域。
+        var toRelease = new List<string>();
+        foreach (var id in _registered.Keys)
+        {
+            if (
+                _descriptors.TryGetValue(id, out var descriptor)
+                && descriptor.OutsideScopePolicy == DynamicIslandOutsideScopePolicy.Release
+                && !descriptor.IsAllowedInScope(_currentScope)
+            )
+            {
+                toRelease.Add(id);
+            }
+        }
+
+        foreach (var id in toRelease)
+        {
+            Release(id);
+        }
+
+        // 2. 对逻辑活跃集合按新作用域重新投影到可见队列 _activeItems（支持 Suppress 暂隐与切回自动复现）。
+        bool listChanged = false;
+        bool revealedHigherOrEqual = false;
+        var current = _currentItem;
+
+        foreach (var id in _logicalActiveIds.ToList())
+        {
+            if (!_registered.TryGetValue(id, out var entry))
+            {
+                _logicalActiveIds.Remove(id);
+                continue;
+            }
+
+            var item = entry.Item;
+            bool allowed = IsCapsuleAllowedInCurrentScope(id);
+            bool isShown = _activeItems.Contains(item);
+
+            if (!allowed && isShown)
+            {
+                _activeItems.Remove(item);
+                item.OnIslandStateChanged(DynamicIslandState.Hidden);
+                listChanged = true;
+            }
+            else if (allowed && !isShown)
+            {
+                _activeItems.Add(item);
+                if (!item.IsActive)
+                {
+                    item.OnActivated();
+                }
+                listChanged = true;
+
+                if (
+                    current is null
+                    || _currentState == DynamicIslandState.Hidden
+                    || (int)item.Priority <= (int)current.Priority
+                )
+                {
+                    revealedHigherOrEqual = true;
+                }
+            }
+        }
+
+        if (!listChanged)
+        {
+            return;
+        }
+
+        SortActiveItems();
+        NotifyActiveListChanged();
+
+        if (_currentItem is not null && !_activeItems.Contains(_currentItem))
+        {
+            SelectFallbackOrHide();
+        }
+        else if (revealedHigherOrEqual && _activeItems.Count > 0)
+        {
+            CurrentItem = _activeItems[0];
+            if (_currentState == DynamicIslandState.Hidden)
+            {
+                CurrentState = DynamicIslandState.Compact;
+            }
+            else if (_currentState == DynamicIslandState.Extended && !CurrentItem.CanExtend)
+            {
+                CurrentState = DynamicIslandState.Expanded;
+            }
+        }
+
+        NotifyActiveItemState();
+    }
+
     public void Register(IDynamicIslandItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -105,6 +226,12 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
 
         if (item.IsActive)
         {
+            _logicalActiveIds.Add(item.Id);
+            if (!IsCapsuleAllowedInCurrentScope(item.Id))
+            {
+                return;
+            }
+
             InsertActiveOrdered(item);
             if (_currentItem is null
                 || _currentState == DynamicIslandState.Hidden
@@ -160,11 +287,32 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
             return;
         }
 
+        bool allowed = IsCapsuleAllowedInCurrentScope(id);
+        if (!allowed)
+        {
+            if (
+                _descriptors.TryGetValue(id, out var descriptor)
+                && descriptor.OutsideScopePolicy == DynamicIslandOutsideScopePolicy.Release
+            )
+            {
+                return;
+            }
+
+            var suppressedItem = EnsureLoaded(id);
+            if (suppressedItem is not null)
+            {
+                _logicalActiveIds.Add(id);
+            }
+            return;
+        }
+
         var item = EnsureLoaded(id);
         if (item is null)
         {
             return;
         }
+
+        _logicalActiveIds.Add(id);
 
         if (!_activeItems.Contains(item))
         {
@@ -179,7 +327,6 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
 
         if (!shouldTakeFocus)
         {
-            // 低优先级胶囊在更高优先级胶囊展示期间仅静默入列，待高优先级释放后按 1→2→3→4 自动显示。
             NotifyActiveItemState();
             return;
         }
@@ -214,6 +361,7 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
             return;
         }
 
+        _logicalActiveIds.Remove(id);
         var item = entry.Item;
         item.OnIslandStateChanged(DynamicIslandState.Hidden);
 
@@ -242,11 +390,33 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
             return;
         }
 
+        bool allowed = IsCapsuleAllowedInCurrentScope(id);
+        if (!allowed)
+        {
+            if (
+                _descriptors.TryGetValue(id, out var descriptor)
+                && descriptor.OutsideScopePolicy == DynamicIslandOutsideScopePolicy.Release
+            )
+            {
+                return;
+            }
+
+            // Suppress 策略：保持逻辑活跃并按需加载以承接后台更新，仅在当前页面暂隐不抢占焦点。
+            var suppressedItem = EnsureLoaded(id);
+            if (suppressedItem is not null)
+            {
+                _logicalActiveIds.Add(id);
+            }
+            return;
+        }
+
         var item = EnsureLoaded(id);
         if (item is null)
         {
             return;
         }
+
+        _logicalActiveIds.Add(id);
 
         if (!_activeItems.Contains(item))
         {
@@ -322,7 +492,8 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
         bool addedAny = false;
         foreach (var item in preloaded)
         {
-            if (!_activeItems.Contains(item))
+            _logicalActiveIds.Add(item.Id);
+            if (IsCapsuleAllowedInCurrentScope(item.Id) && !_activeItems.Contains(item))
             {
                 _activeItems.Add(item);
                 item.OnActivated();
@@ -334,6 +505,11 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
         {
             SortActiveItems();
             NotifyActiveListChanged();
+        }
+
+        if (_activeItems.Count == 0)
+        {
+            return;
         }
 
         CurrentItem = _activeItems[0];
@@ -467,6 +643,7 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
             _descriptors.Remove(id);
         }
 
+        _logicalActiveIds.Remove(id);
         if (!_registered.Remove(id, out var entry))
         {
             if (removeDescriptor)
@@ -478,6 +655,7 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
 
         OnPropertyChanged(nameof(HasPreloadedItems));
 
+        _logicalActiveIds.Remove(id);
         var item = entry.Item;
         item.OnIslandStateChanged(DynamicIslandState.Hidden);
 
@@ -587,6 +765,7 @@ public sealed partial class DynamicIslandService : ObservableObject, IDynamicIsl
         _transientVersion++;
 
         var entries = _registered.Values.ToList();
+        _logicalActiveIds.Clear();
         _activeItems.Clear();
         _registered.Clear();
         _descriptors.Clear();

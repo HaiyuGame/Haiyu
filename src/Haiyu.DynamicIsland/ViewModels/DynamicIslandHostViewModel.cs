@@ -35,6 +35,11 @@ public sealed partial class DynamicIslandHostViewModel : ObservableObject, IDisp
 
     public IDynamicIslandService Service => _service;
 
+    /// <summary>
+    /// 将当前页面作用域同步给灵动岛调度服务。
+    /// </summary>
+    public void SetCurrentScope(string? scopeKey) => _service.SetCurrentScope(scopeKey);
+
     public ReadOnlyObservableCollection<IDynamicIslandItem> ActiveItems => _service.ActiveItems;
 
     public IDynamicIslandItem? CurrentItem

@@ -53,7 +53,10 @@ public sealed class DynamicIslandBuilder
         string id,
         string kind,
         DynamicIslandPriority priority = DynamicIslandPriority.Media,
-        bool isPreloaded = false
+        bool isPreloaded = false,
+        IReadOnlyCollection<string>? visibleScopes = null,
+        IReadOnlyCollection<string>? hiddenScopes = null,
+        DynamicIslandOutsideScopePolicy outsideScopePolicy = DynamicIslandOutsideScopePolicy.Suppress
     )
         where TCapsule : class, IDynamicIslandItem
     {
@@ -64,6 +67,9 @@ public sealed class DynamicIslandBuilder
                 Kind = kind,
                 Priority = priority,
                 IsPreloaded = isPreloaded,
+                VisibleScopes = visibleScopes,
+                HiddenScopes = hiddenScopes,
+                OutsideScopePolicy = outsideScopePolicy,
                 Factory = static (sp, islandService) =>
                     ActivatorUtilities.CreateInstance<TCapsule>(sp, islandService),
             }
@@ -89,14 +95,25 @@ public sealed class DynamicIslandBuilder
         string id,
         string kind,
         DynamicIslandPriority priority = DynamicIslandPriority.Media,
-        bool isPreloaded = false
+        bool isPreloaded = false,
+        IReadOnlyCollection<string>? visibleScopes = null,
+        IReadOnlyCollection<string>? hiddenScopes = null,
+        DynamicIslandOutsideScopePolicy outsideScopePolicy = DynamicIslandOutsideScopePolicy.Suppress
     )
         where TCapsule : class, IDynamicIslandItem
         where TService : class
         where TServiceImpl : class, TService
     {
         Services.AddScoped<TService, TServiceImpl>();
-        return AddLazyCapsule<TCapsule>(id, kind, priority, isPreloaded);
+        return AddLazyCapsule<TCapsule>(
+            id,
+            kind,
+            priority,
+            isPreloaded,
+            visibleScopes,
+            hiddenScopes,
+            outsideScopePolicy
+        );
     }
 
     /// <summary>

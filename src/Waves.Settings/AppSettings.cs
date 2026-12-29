@@ -104,6 +104,46 @@ public partial class AppSettings : SettingBase
         var configured = await GetMusicCachePathAsync(ct).ConfigureAwait(false);
         return string.IsNullOrWhiteSpace(configured) ? MusicCacheFolder : configured.Trim();
     }
+
+    /// <summary>
+    /// 读取已完成或已查看的操作指引键列表（Native AOT 安全，复用现有 JsonContext）。
+    /// </summary>
+    public async Task<List<string>> GetCompletedGuideIdsAsync(CancellationToken ct = default)
+    {
+        var raw = await ReadAsync("CompletedGuideIds", ct).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return new List<string>();
+        }
+
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize(
+                raw,
+                AppSettingJsonContext.Default.ListString
+            ) ?? new List<string>();
+        }
+        catch
+        {
+            return new List<string>();
+        }
+    }
+
+    /// <summary>
+    /// 保存已完成或已查看的操作指引键列表（Native AOT 安全，复用现有 JsonContext）。
+    /// </summary>
+    public async Task SetCompletedGuideIdsAsync(
+        IReadOnlyCollection<string> ids,
+        CancellationToken ct = default
+    )
+    {
+        var list = ids is List<string> existing ? existing : ids.ToList();
+        var raw = System.Text.Json.JsonSerializer.Serialize(
+            list,
+            AppSettingJsonContext.Default.ListString
+        );
+        await WriteAsync(raw, "CompletedGuideIds", ct).ConfigureAwait(false);
+    }
 }
 
 public class MainWindowSetting

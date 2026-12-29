@@ -9,6 +9,7 @@ using Haiyu.DynamicIsland.Views.GameTask.Services;
 using Haiyu.DynamicIsland.Views.Music.Services;
 using Haiyu.DynamicIsland.Views.Notification.Services;
 using Haiyu.DynamicIsland.Views.ServerSelect.Services;
+using Haiyu.Guide.Services;
 using Haiyu.Pages.Communitys;
 using Haiyu.Pages.Dialogs.WavesRecords;
 using Haiyu.Pages.Toolkits;
@@ -18,6 +19,7 @@ using Haiyu.Plugin.Contracts;
 using Haiyu.ServiceHost;
 using Haiyu.ServiceHost.Contracts;
 using Haiyu.ServiceHost.Services;
+using Haiyu.Services.Guide;
 using Haiyu.Services.Navigations.NavigationViewServices;
 using Haiyu.Services.Tasks;
 using Haiyu.ViewModel.Communitys;
@@ -119,7 +121,6 @@ public static class InstanceBuilderExtensions
             (Service) =>
             {
                 Service.AddSingleton<WinUiApplicationHost>();
-                // Resolve App only inside Application.Start on the STA thread.
                 Service.AddSingleton<App>();
                 #region View and ViewModel
                 Service
@@ -140,7 +141,6 @@ public static class InstanceBuilderExtensions
                     .AddSingleton<IRuntimeStatusService, RuntimeStatusService>()
                     .AddDynamicIsland(island =>
                     {
-                        // 固定四级优先级：1 应用通知 > 2 上下文操作 > 3 后台状态 > 4 媒体播放
                         island.AddLazyCapsule<SystemNotificationIslandItemViewModel>(
                             id: SystemNotificationCapsuleCoordinator.CapsuleId,
                             kind: SystemNotificationCapsuleCoordinator.CapsuleKind,
@@ -148,11 +148,18 @@ public static class InstanceBuilderExtensions
                             isPreloaded: false
                         );
                         island.AddCoordinator<SystemNotificationCapsuleCoordinator>();
-                        island.AddLazyCapsule<ServerSelectIslandItemViewModel, IServerSelectService, ServerSelectService>(
+                        island.AddLazyCapsule<
+                            ServerSelectIslandItemViewModel,
+                            IServerSelectService,
+                            ServerSelectService
+                        >(
                             id: ServerSelectCapsuleCoordinator.CapsuleId,
                             kind: "server-select",
                             priority: DynamicIslandPriority.Context,
-                            isPreloaded: false
+                            isPreloaded: false,
+                            visibleScopes: (string[])
+                                [HaiyuGuideScopes.WavesV2, HaiyuGuideScopes.PunishV2],
+                            outsideScopePolicy: DynamicIslandOutsideScopePolicy.Release
                         );
                         island.AddCoordinator<ServerSelectCapsuleCoordinator>();
                         island.AddLazyCapsule<GameTaskIslandItemViewModel>(
@@ -162,12 +169,21 @@ public static class InstanceBuilderExtensions
                             isPreloaded: false
                         );
                         island.AddCoordinator<GameTaskCapsuleCoordinator>();
-                        island.AddLazyCapsule<MusicIslandItemViewModel, IMusicPlayerService, MusicPlayerService>(
+                        island.AddLazyCapsule<
+                            MusicIslandItemViewModel,
+                            IMusicPlayerService,
+                            MusicPlayerService
+                        >(
                             id: "music",
                             kind: "music",
                             priority: DynamicIslandPriority.Media,
                             isPreloaded: false
                         );
+                    })
+                    .AddGuide(guide =>
+                    {
+                        guide.UsePersistence<Haiyu.Services.Guide.AppSettingsGuidePersistence>();
+                        guide.AddFlowProvider<Haiyu.Services.Guide.HaiyuGuideFlowProvider>();
                     })
                     .AddTransient<RuntimeStatusViewModel>()
                     .AddSingleton<AppSettings>()
@@ -270,7 +286,10 @@ public static class InstanceBuilderExtensions
                     .AddSingleton<IKuroClient, global::Haiyu.KuroClient.KuroClient>()
                     .AddTransient<IPlayerCardService, PlayerCardService>()
                     .AddSingleton<IScreenCaptureService, ScreenCaptureService>()
-                    .AddTransient<IOfficialLauncherRecordService, Haiyu.Services.OfficialLauncherRecordService>()
+                    .AddTransient<
+                        IOfficialLauncherRecordService,
+                        Haiyu.Services.OfficialLauncherRecordService
+                    >()
                     .AddSingleton<IGameWikiClient, GameWikiClient>()
                     .AddTransient<IViewFactorys, ViewFactorys>()
                     .AddSingleton<IThemeService, ThemeService>()

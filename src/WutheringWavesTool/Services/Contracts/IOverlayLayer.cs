@@ -7,6 +7,9 @@ public interface IOverlayLayer : IDisposable
 {
     Grid? OwnerControl { get; set; }
 
+    /// <summary>当前叠加层正在展示的内容视图；未打开时返回 null。</summary>
+    UIElement? CurrentContent { get; }
+
     event EventHandler? Changed;
 
     void Show(UIElement ui, OverlayDirection direction = OverlayDirection.Right);

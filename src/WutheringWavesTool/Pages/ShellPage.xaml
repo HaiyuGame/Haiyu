@@ -11,6 +11,8 @@
     xmlns:control="using:Haiyu.Controls"
     xmlns:cui="using:CommunityToolkit.WinUI"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:guide="using:Haiyu.Guide.Attached"
+    xmlns:guideControls="using:Haiyu.Guide.Controls"
     xmlns:helper="using:Haiyu.Controls"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:island="using:Haiyu.DynamicIsland.Controls"
@@ -63,6 +65,7 @@
                             Padding="0"
                             HorizontalAlignment="Stretch"
                             VerticalAlignment="Stretch"
+                            guide:GuideAnchor.Id="shell.runtime-status"
                             AutomationProperties.Name="{x:Bind helper:LanguageService.GetString('Shell_RuntimeStatusName')}"
                             BorderThickness="0"
                             CornerRadius="0"
@@ -88,6 +91,7 @@
                         Margin="8,5,0,0"
                         VerticalAlignment="Center"
                         cui:Effects.Shadow="{ThemeResource TitleBarButtonShadow}"
+                        guide:GuideAnchor.Id="shell.account-bar"
                         Background="Transparent">
                         <Grid
                             Background="{ThemeResource TitleBarButtonBackgroundBrush}"
@@ -275,8 +279,35 @@
                                     Height="32"
                                     Margin="0"
                                     Padding="0"
-                                    Command="{x:Bind ViewModel.RefreshCurrentPageCommand}"
+                                    guide:GuideAnchor.Id="shell.guide-trigger"
+                                    AutomationProperties.Name="操作指引"
+                                    Command="{x:Bind ViewModel.Guide.ToggleCurrentScopeGuideCommand}"
                                     CornerRadius="7,0,0,7"
+                                    Style="{ThemeResource TransparentButtonStyle}"
+                                    ToolTipService.ToolTip="操作指引 (F1)">
+                                    <Grid>
+                                        <FontIcon
+                                            FontFamily="Segoe Fluent Icons"
+                                            FontSize="13"
+                                            Glyph="&#xE897;" />
+                                        <Ellipse
+                                            Width="6"
+                                            Height="6"
+                                            Margin="0,-10,-12,0"
+                                            HorizontalAlignment="Right"
+                                            VerticalAlignment="Top"
+                                            Fill="{ThemeResource SystemAccentColorLight1}"
+                                            IsHitTestVisible="False"
+                                            Visibility="{x:Bind ViewModel.Guide.HasUnseenGuideForCurrentScope, Mode=OneWay}" />
+                                    </Grid>
+                                </Button>
+                                <Button
+                                    Width="36"
+                                    Height="32"
+                                    Margin="0"
+                                    Padding="0"
+                                    Command="{x:Bind ViewModel.RefreshCurrentPageCommand}"
+                                    CornerRadius="0"
                                     Style="{ThemeResource TransparentButtonStyle}"
                                     ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Display_RefreshCurrentPage')}">
                                     <FontIcon
@@ -420,6 +451,7 @@
                             Padding="0"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
+                            guide:GuideAnchor.Id="shell.settings-btn"
                             Background="Transparent"
                             Command="{x:Bind ViewModel.OpenSettingCommand}"
                             Control.IsTemplateFocusTarget="True"
@@ -440,7 +472,25 @@
                         CornerRadius="8" />
                 </Grid>
             </NavigationView>
+            <!--  仅用于左侧导航栏聚光灯框选的零交互占位锚点  -->
+            <Border
+                Width="80"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Stretch"
+                guide:GuideAnchor.Id="shell.nav-rail"
+                IsHitTestVisible="False" />
         </Grid>
+        <!--  仅用于标题栏中央灵动岛聚光灯框选的零交互占位锚点  -->
+        <Border
+            Grid.RowSpan="2"
+            Width="220"
+            Height="42"
+            Margin="0,5,0,0"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Top"
+            guide:GuideAnchor.Id="shell.dynamic-island"
+            guide:GuideAnchor.Shape="Pill"
+            IsHitTestVisible="False" />
         <island:DynamicIslandControl
             x:Name="dynamicIsland"
             Grid.RowSpan="2"
@@ -455,5 +505,37 @@
             SelectedItem="{x:Bind ViewModel.DynamicIsland.CurrentItem, Mode=TwoWay}"
             ShowIdleDot="{x:Bind ViewModel.DynamicIsland.ShowMusicIdleDot, Mode=OneWay}"
             State="{x:Bind ViewModel.DynamicIsland.CurrentState, Mode=TwoWay}" />
+        <guideControls:GuideOverlayControl
+            x:Name="guideOverlay"
+            Grid.RowSpan="2"
+            CanGoPrevious="{x:Bind ViewModel.Guide.CanGoPrevious, Mode=OneWay}"
+            Canvas.ZIndex="30"
+            CurrentAnchorId="{x:Bind ViewModel.Guide.CurrentAnchorId, Mode=OneWay}"
+            DismissCommand="{x:Bind ViewModel.Guide.DismissCommand}"
+            FlowTabsSource="{x:Bind ViewModel.Guide.FlowTabs, Mode=OneWay}"
+            FlowTitle="{x:Bind ViewModel.Guide.FlowTitle, Mode=OneWay}"
+            SelectedFlowTab="{x:Bind ViewModel.Guide.SelectedFlowTab, Mode=OneWay}"
+            SelectedStep="{x:Bind ViewModel.Guide.SelectedStep, Mode=OneWay}"
+            HasMultipleFlows="{x:Bind ViewModel.Guide.HasMultipleFlows, Mode=OneWay}"
+            HasStepTip="{x:Bind ViewModel.Guide.HasStepTip, Mode=OneWay}"
+            HighlightCornerRadius="{x:Bind ViewModel.Guide.CurrentHighlightCornerRadius, Mode=OneWay}"
+            HighlightPadding="{x:Bind ViewModel.Guide.CurrentHighlightPadding, Mode=OneWay}"
+            HighlightShape="{x:Bind ViewModel.Guide.CurrentHighlightShape, Mode=OneWay}"
+            IsOpen="{x:Bind ViewModel.Guide.IsOpen, Mode=OneWay}"
+            IsOverviewExpanded="{x:Bind ViewModel.Guide.IsOverviewExpanded, Mode=OneWay}"
+            JumpToStepCommand="{x:Bind ViewModel.Guide.JumpToStepCommand}"
+            NextStepCommand="{x:Bind ViewModel.Guide.NextStepCommand}"
+            OverviewToggleText="{x:Bind ViewModel.Guide.OverviewToggleText, Mode=OneWay}"
+            PreferredPlacement="{x:Bind ViewModel.Guide.CurrentPreferredPlacement, Mode=OneWay}"
+            PreviousStepCommand="{x:Bind ViewModel.Guide.PreviousStepCommand}"
+            PrimaryActionText="{x:Bind ViewModel.Guide.PrimaryActionText, Mode=OneWay}"
+            StepBadgeText="{x:Bind ViewModel.Guide.StepBadgeText, Mode=OneWay}"
+            StepDescription="{x:Bind ViewModel.Guide.StepDescription, Mode=OneWay}"
+            StepIconGlyph="{x:Bind ViewModel.Guide.StepIconGlyph, Mode=OneWay}"
+            StepTip="{x:Bind ViewModel.Guide.StepTip, Mode=OneWay}"
+            StepTitle="{x:Bind ViewModel.Guide.StepTitle, Mode=OneWay}"
+            StepsSource="{x:Bind ViewModel.Guide.Steps, Mode=OneWay}"
+            SwitchFlowCommand="{x:Bind ViewModel.Guide.SwitchFlowCommand}"
+            ToggleOverviewCommand="{x:Bind ViewModel.Guide.ToggleOverviewCommand}" />
     </Grid>
 </Page>

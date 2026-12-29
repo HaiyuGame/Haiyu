@@ -10,6 +10,7 @@
     xmlns:control="using:Haiyu.Controls"
     xmlns:convert="using:Haiyu.Converter.DownloadState"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:guide="using:Haiyu.Guide.Attached"
     xmlns:helper="using:Haiyu.Controls"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:item="using:Waves.Core.Models"
@@ -59,7 +60,10 @@
             HorizontalAlignment="Right"
             VerticalAlignment="Top"
             Orientation="Horizontal">
-            <Button Padding="8" Style="{ThemeResource TitleBarButtonStyle}">
+            <Button
+                Padding="8"
+                guide:GuideAnchor.Id="punish.more-menu"
+                Style="{ThemeResource TitleBarButtonStyle}">
                 <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE712;" />
                 <Button.Flyout>
                     <MenuFlyout Placement="Bottom">
@@ -475,6 +479,7 @@
                         </Grid>
                         <Grid
                             Grid.Row="1"
+                            guide:GuideAnchor.Id="punish.launch-bar"
                             BorderBrush="{ThemeResource LayerOnMicaBaseAltFillColorSecondaryBrush}"
                             BorderThickness="1"
                             CornerRadius="4"
@@ -760,6 +765,7 @@
             </Grid.ColumnDefinitions>
             <control:CardSwitcher
                 x:Name="switcher"
+                guide:GuideAnchor.Id="punish.card-switcher"
                 StartCardIndex="{x:Bind ViewModel.SwatchIndex, Mode=OneWay}"
                 Style="{ThemeResource DefaultCardsSwitcher}">
                 <control:CardSwitcher.Card1>

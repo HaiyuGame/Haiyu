@@ -22,6 +22,21 @@ public interface IDynamicIslandService : INotifyPropertyChanged
 
     bool HasPreloadedItems { get; }
 
+    /// <summary>
+    /// 当前活跃页面作用域键（由导航总入口统一同步）。
+    /// </summary>
+    string CurrentScope { get; }
+
+    /// <summary>
+    /// 更新当前页面作用域，自动按各胶囊的 <c>VisibleScopes</c> / <c>HiddenScopes</c> 与离开策略过滤展示队列。
+    /// </summary>
+    void SetCurrentScope(string? scopeKey);
+
+    /// <summary>
+    /// 判断指定胶囊在当前页面作用域下是否允许展示。
+    /// </summary>
+    bool IsCapsuleAllowedInCurrentScope(string id);
+
     void Register(IDynamicIslandItem item);
 
     void RegisterDescriptor(DynamicIslandCapsuleDescriptor descriptor);

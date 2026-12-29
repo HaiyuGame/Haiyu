@@ -4,8 +4,7 @@ using Haiyu.DynamicIsland.Models;
 namespace Haiyu.DynamicIsland.Contracts;
 
 /// <summary>
-/// 可挂载到灵动岛中的纯业务/状态契约接口。
-/// 有意不包含任何 UI 类型（如 <see cref="UIElement"/>、<see cref="DataTemplate"/>）及布局尺寸配置。
+/// 可挂载到灵动岛中的纯业务/状态契约接口。、
 /// </summary>
 public interface IDynamicIslandItem
 {

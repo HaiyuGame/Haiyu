@@ -140,6 +140,7 @@
     <ProjectReference Include="..\Waves.Settings\Waves.Settings.csproj" />
     <ProjectReference Include="..\Haiyu.Controls\Haiyu.Controls.csproj" />
     <ProjectReference Include="..\Haiyu.DynamicIsland\Haiyu.DynamicIsland.csproj" />
+    <ProjectReference Include="..\Haiyu.Guide\Haiyu.Guide.csproj" />
     <ProjectReference Include="..\Haiyu.Charts.WinUI\Haiyu.Charts.WinUI.csproj" />
     <ProjectReference Include="..\Haiyu.Pickers\Haiyu.Pickers.csproj" />
   </ItemGroup>

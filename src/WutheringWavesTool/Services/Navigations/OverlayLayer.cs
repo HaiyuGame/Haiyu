@@ -30,6 +30,8 @@ public sealed partial class OverlayLayer : IOverlayLayer
 
     public bool IsShow() => content != null;
 
+    public UIElement? CurrentContent => content?.Children.FirstOrDefault();
+
     public void Show(UIElement ui, OverlayDirection direction = OverlayDirection.Right) =>
         TryShow(ui, null, direction);
 

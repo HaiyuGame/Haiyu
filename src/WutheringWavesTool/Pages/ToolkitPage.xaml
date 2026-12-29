@@ -6,6 +6,7 @@
     xmlns:animatedvisuals="using:Microsoft.UI.Xaml.Controls.AnimatedVisuals"
     xmlns:cui="using:CommunityToolkit.WinUI.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:guide="using:Haiyu.Guide.Attached"
     xmlns:helper="using:Haiyu.Controls"
     xmlns:i="using:Microsoft.Xaml.Interactivity"
     xmlns:local="using:Haiyu.Pages"
@@ -24,7 +25,6 @@
         HorizontalScrollBarVisibility="Hidden"
         VerticalScrollBarVisibility="Hidden">
         <StackPanel Orientation="Vertical" Spacing="5">
-
             <StackPanel.ChildrenTransitions>
                 <TransitionCollection>
                     <EntranceThemeTransition FromVerticalOffset="50" IsStaggeringEnabled="True" />
@@ -41,10 +41,10 @@
                     Padding="8"
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
+                    guide:GuideAnchor.Id="toolkit.import-abi"
                     Command="{x:Bind ViewModel.ImportABIRuntimeCommand}"
                     Style="{ThemeResource TitleBarButtonStyle}">
                     <StackPanel Orientation="Horizontal" Spacing="5">
-
                         <FontIcon
                             VerticalAlignment="Center"
                             FontFamily="Segoe Fluent Icons"
@@ -58,6 +58,7 @@
                 </Button>
             </Grid>
             <cui:SettingsCard
+                guide:GuideAnchor.Id="toolkit.token-reader"
                 Description="{x:Bind helper:LanguageService.GetString('Display_CallProtocol')}"
                 Header="{x:Bind helper:LanguageService.GetString('Display_TokenReader')}"
                 Style="{ThemeResource HaiyuSettingsCardStyle}">
@@ -81,6 +82,7 @@
                 </Button>
             </cui:SettingsCard>
             <cui:SettingsCard
+                guide:GuideAnchor.Id="toolkit.monitor"
                 Description="{x:Bind helper:LanguageService.GetString('Tool_MoniterDescription')}"
                 Header="{x:Bind helper:LanguageService.GetString('Tool_MoniterHeader')}"
                 Style="{ThemeResource HaiyuSettingsCardStyle}">
@@ -123,6 +125,7 @@
                 </StackPanel>
             </cui:SettingsCard>
             <cui:SettingsCard
+                guide:GuideAnchor.Id="toolkit.clear-memory"
                 Description="{x:Bind helper:LanguageService.GetString('Toolkit_ClearToolDescription')}"
                 Header="{x:Bind helper:LanguageService.GetString('Toolkit_ClearToolHeader')}"
                 Style="{ThemeResource HaiyuSettingsCardStyle}">
@@ -146,6 +149,7 @@
                 </Button>
             </cui:SettingsCard>
             <cui:SettingsCard
+                guide:GuideAnchor.Id="toolkit.log-decrypt"
                 Description="{x:Bind helper:LanguageService.GetString('Toolkit_LogDecryptDescription')}"
                 Header="{x:Bind helper:LanguageService.GetString('Toolkit_LogDecryptHeader')}"
                 Style="{ThemeResource HaiyuSettingsCardStyle}">
@@ -169,6 +173,7 @@
                 </Button>
             </cui:SettingsCard>
             <cui:SettingsCard
+                guide:GuideAnchor.Id="toolkit.gameOfficial-wavesGameConfig"
                 Description="{x:Bind helper:LanguageService.GetString('Toolkit_OfficialRecordDescription')}"
                 Header="{x:Bind helper:LanguageService.GetString('Toolkit_OfficialRecordHeader')}"
                 Style="{ThemeResource HaiyuSettingsCardStyle}">
@@ -205,6 +210,7 @@
                 </StackPanel>
             </cui:SettingsCard>
             <cui:SettingsCard
+                guide:GuideAnchor.Id="toolkit.record-archor"
                 Description="{x:Bind helper:LanguageService.GetString('ToolPage_RecordSubtitle')}"
                 Header="{x:Bind helper:LanguageService.GetString('ToolPage_RecordHeader')}"
                 Style="{ThemeResource HaiyuSettingsCardStyle}">
@@ -317,7 +323,6 @@
                     </ItemsPanelTemplate>
                 </ItemsControl.ItemsPanel>
             </ItemsControl>
-
         </StackPanel>
     </ScrollViewer>
 </Page>
