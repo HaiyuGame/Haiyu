@@ -72,6 +72,12 @@ public partial class CreateForGameContextViewModel : DialogViewModelBase
     [RelayCommand]
     async Task Invoke()
     {
+        if(this.GameContext == null && this.SelectServer != null)
+        {
+            this.GameContext = Instance.Host.Services.GetRequiredKeyedService<IGameContextV2>(
+                SelectServer.Key
+            );
+        }
         var files = await GameLogService.LocateGameLogsAsync(this.GameContext, this.CTS.Token);
         if (files == null)
         {

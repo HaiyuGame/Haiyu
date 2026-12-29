@@ -41,6 +41,8 @@ public sealed class DialogManager : IDialogManager
     public async Task<object?> ShowDialogAsync<T>(object data = null)
         where T : ContentDialog, IDialog
     {
+        if (_dialog != null)
+            return null;
         var root = Root;
 
         await using var dialogScope = this._serviceScopeFactory.CreateAsyncScope();
@@ -90,21 +92,10 @@ public sealed class DialogManager : IDialogManager
 
     public void CloseDialog()
     {
-        var dialog = _dialog;
-        _dialog = null;
-
-        if (dialog == null)
+        if (_dialog == null)
             return;
-        dialog.Hide();
-        //if (context is ViewModelBase viewModel)
-        //{
-        //    if (!viewModel.IsDisposed)
-        //        viewModel.Dispose();
-        //}
-        //else if (context is IDisposable disposable)
-        //{
-        //    disposable.Dispose();
-        //}
+        _dialog.Hide();
+        _dialog = null;
     }
 
     public async Task<Result?> GetDialogResultAsync<T, Result>(object? data)
