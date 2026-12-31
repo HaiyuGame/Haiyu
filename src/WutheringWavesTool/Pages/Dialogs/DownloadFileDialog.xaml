@@ -1,0 +1,71 @@
+<UserControl
+    x:Class="Haiyu.Pages.Dialogs.DownloadFileDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:helper="using:Haiyu.Controls">
+    <Grid Background="{ThemeResource SolidBackgroundFillColorBaseBrush}">
+        <Grid
+            x:Name="DragRegion"
+            Height="32"
+            VerticalAlignment="Top"
+            Background="Transparent" />
+        <Grid Margin="24,26,24,20" RowSpacing="14">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Margin="0,0,28,0" ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition />
+                </Grid.ColumnDefinitions>
+                <Border
+                    Width="46"
+                    Height="46"
+                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                    CornerRadius="12">
+                    <FontIcon
+                        FontSize="22"
+                        Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                        Glyph="&#xE896;" />
+                </Border>
+                <StackPanel
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Spacing="2">
+                    <TextBlock
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource CaptionTextBlockStyle}"
+                        Text="正在下载" />
+                    <TextBlock
+                        x:Name="FileLabel"
+                        FontSize="17"
+                        FontWeight="SemiBold"
+                        Text="{x:Bind ViewModel.FileName}"
+                        TextTrimming="CharacterEllipsis"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.FileName}" />
+                </StackPanel>
+            </Grid>
+            <ProgressBar
+                Grid.Row="1"
+                AutomationProperties.AutomationId="DownloadProgress"
+                AutomationProperties.Name="下载进度"
+                IsIndeterminate="{x:Bind ViewModel.IsIndeterminate, Mode=OneWay}"
+                Maximum="100"
+                Value="{x:Bind ViewModel.Progress, Mode=OneWay}" />
+            <Grid Grid.Row="2" VerticalAlignment="Bottom">
+                <TextBlock
+                    VerticalAlignment="Center"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind ViewModel.ProgressText, Mode=OneWay}" />
+                <Button
+                    MinWidth="88"
+                    HorizontalAlignment="Right"
+                    AutomationProperties.AutomationId="CancelDownload"
+                    Command="{x:Bind ViewModel.LoadedCancelCommand}"
+                    Content="{x:Bind helper:LanguageService.GetString('Display_SDecline')}" />
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

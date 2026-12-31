@@ -1,5 +1,4 @@
 using Haiyu.Common.Contracts;
-using Haiyu.Models.Dialogs;
 
 namespace Haiyu.Pages.Dialogs
 {
@@ -12,18 +11,10 @@ namespace Haiyu.Pages.Dialogs
     {
         InitializeComponent();
         ViewModel = viewModel;
+
         RequestedTheme = themeService.CurrentTheme;
     }
 
         public GameLauncherCacheViewModel ViewModel { get; }
-
-        public void SetData(object data)
-        {
-            if (data is GameLauncherCacheArgs args)
-            {
-                ViewModel.SetData(args);
-            }
-        }
-
     }
 }

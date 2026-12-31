@@ -12,6 +12,4 @@ public sealed partial class SelectDownloadGameDialogV2 : ContentDialog, IDialog
     }
 
     public SelectDownloadGameViewModelV2 ViewModel { get; }
-
-    public void SetData(object data) => ViewModel.SetData(data);
 }

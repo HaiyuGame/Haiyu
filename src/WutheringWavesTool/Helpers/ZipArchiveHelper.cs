@@ -45,57 +45,27 @@ public static class ZipArchiveHelper
                 totalUncompressedSize += entry.Length;
             }
 
-            using SemaphoreSlim semaphore = new SemaphoreSlim(
-                1,1
-            );
-
-            var tasks = new List<Task>(archive.Entries.Count);
-
+            var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(targetFolder))
+                + Path.DirectorySeparatorChar;
             foreach (var entry in archive.Entries)
             {
                 token.ThrowIfCancellationRequested();
+                var destinationPath = Path.GetFullPath(entry.FullName, root);
+                if (!destinationPath.StartsWith(root, StringComparison.Ordinal))
+                    throw new InvalidDataException("ZIP 条目超出导入目录。");
 
-                string destinationPath = Path.Combine(targetFolder, entry.FullName);
-
-                // 处理目录条目
-                if (
-                    string.IsNullOrEmpty(entry.Name)
-                    || entry.FullName.EndsWith("/")
-                    || entry.FullName.EndsWith("\\")
-                )
+                if (string.IsNullOrEmpty(entry.Name) || entry.FullName.EndsWith('/') || entry.FullName.EndsWith('\\'))
                 {
                     Directory.CreateDirectory(destinationPath);
                     continue;
                 }
-                string? directory = Path.GetDirectoryName(destinationPath);
-                if (!string.IsNullOrEmpty(directory))
-                    Directory.CreateDirectory(directory);
-                await semaphore.WaitAsync(token);
 
-                tasks.Add(
-                    Task.Run(
-                        async () =>
-                        {
-                            try
-                            {
-                                await ExtractEntryAsync(entry, destinationPath, token);
-                                long newProcessed = Interlocked.Add(
-                                    ref processedSize,
-                                    entry.Length
-                                );
-                                double percent = (double)newProcessed / totalUncompressedSize;
-                                progress?.Report(Math.Min(percent, 1.0));
-                            }
-                            finally
-                            {
-                                semaphore.Release();
-                            }
-                        },
-                        token
-                    )
-                );
+                Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
+                await ExtractEntryAsync(entry, destinationPath, token).ConfigureAwait(false);
+                processedSize += entry.Length;
+                if (totalUncompressedSize > 0)
+                    progress?.Report((double)processedSize / totalUncompressedSize);
             }
-            await Task.WhenAll(tasks);
             progress?.Report(1.0);
         }
     }

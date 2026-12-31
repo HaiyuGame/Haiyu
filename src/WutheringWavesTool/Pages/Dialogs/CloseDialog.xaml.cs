@@ -51,7 +51,5 @@ namespace Haiyu.Pages.Dialogs
                 new CloseWindowResult() { IsExit = this.isExit, IsMinTaskBar = this.isMin }
             );
         }
-
-        public void SetData(object data) { }
     }
 }

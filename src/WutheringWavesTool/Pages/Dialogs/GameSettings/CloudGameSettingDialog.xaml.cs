@@ -19,16 +19,4 @@ public sealed partial class CloudGameSettingDialog : ContentDialog,IDialog
     }
 
     public CloudGameSettingViewModel ViewModel { get; }
-
-    public void SetData(object data)
-    {
-        if(data is GameType type)
-        {
-            this.ViewModel.CloudGameContext = type switch
-            {
-                GameType.Waves => Instance.Host.Services.GetRequiredKeyedService<IKuroCloudGameContext>(nameof(KuroCloudGameContext)),
-                _ => Instance.Host.Services.GetRequiredKeyedService<IKuroCloudGameContext>(nameof(KuroCloudGameContext))
-            };  
-        }
-    }
 }

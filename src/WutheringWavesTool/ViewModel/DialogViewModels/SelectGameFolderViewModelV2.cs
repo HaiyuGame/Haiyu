@@ -22,6 +22,15 @@ public sealed partial class SelectGameFolderViewModelV2 : DialogViewModelBase
         PickersService = this.AppContext.WindowManager.Shell.PickersService;
         WindowManager = windowManager;
         GrayOpenService = grayOpenService;
+
+        if (dialogSession.Parameter is GameFolderDialogRequest request)
+        {
+            SetData(request.ContextType, request.Parameter);
+        }
+        else if (dialogSession.Parameter is Type type)
+        {
+            SetData(type);
+        }
     }
 
     public GameResourceParameter? Parameter { get; private set; }

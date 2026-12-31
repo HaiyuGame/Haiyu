@@ -38,7 +38,7 @@
                 Padding="0"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Top"
-                Command="{x:Bind ViewModel.CloseCommand}"
+                AutomationProperties.AutomationId="CloseGameResources" Command="{x:Bind ViewModel.CloseCommand}"
                 CornerRadius="35"
                 Style="{ThemeResource TransparentButtonStyle}">
                 <FontIcon

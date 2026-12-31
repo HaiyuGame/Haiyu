@@ -14,6 +14,4 @@ public sealed partial class GrayMenuDialog : ContentDialog, IDialog
     }
 
     public GrayMenuViewModel ViewModel { get; }
-
-    public void SetData(object data) { }
 }

@@ -1,6 +1,7 @@
 using Haiyu.Common.Contracts;
 using Haiyu.Common.WindowContext;
 using Haiyu.Models.Options;
+using Haiyu.Plugin.Models;
 
 namespace Haiyu.Services;
 
@@ -96,6 +97,8 @@ public sealed class WindowManager : IWindowManager
                 );
         }
         #endregion
+        if (winEx.Content is FrameworkElement root)
+            root.RequestedTheme = shell.Service.ServiceProvider.GetRequiredService<IThemeService>().CurrentTheme;
         winEx.Activate();
     }
 
@@ -567,6 +570,34 @@ public sealed class WindowManager : IWindowManager
             }
             throw;
         }
+    }
+
+    public async Task<DownloadFileDoneInfo> ShowDownloadFileDialogAsync(DownloadFileInfo info)
+    {
+        ArgumentNullException.ThrowIfNull(info);
+        const string key = nameof(DownloadFileDialog);
+        // 同一窗口只能处理一次请求，不能让第二个调用方拿到前一个文件。
+        if (_windowContext.TryGetValue(key, out var existing))
+        {
+            existing.GetWindow().Activate();
+            return new DownloadFileDoneInfo();
+        }
+
+        var option = new WindowManagerOption
+        {
+            Key = key,
+            Parameter = info,
+            WindowConfig = new WindowsOption
+            {
+                Title = "正在下载",
+                Width = 440,
+                Height = 172,
+                IsExtendWindowTitle = true,
+            },
+        };
+        var owner = WinRT.Interop.WindowNative.GetWindowHandle(Shell.GetWindow());
+        return await CreateWindowBaseAsync<DownloadFileDialog, DownloadFileDoneInfo>(option, owner)
+            ?? new DownloadFileDoneInfo();
     }
 
     public void CreateWindowBase<T>(WindowManagerOption managerOption, nint ownerId)

@@ -28,8 +28,4 @@ public sealed partial class LocalUserManagerDialog : ContentDialog,IDialog
     }
 
     public LocalUserManagerViewModel ViewModel { get; }
-
-    public void SetData(object data)
-    {
-    }
 }

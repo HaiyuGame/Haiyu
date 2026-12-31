@@ -32,6 +32,7 @@
         </Grid.RowDefinitions>
         <TextBlock VerticalAlignment="Center" Text="{x:Bind helper:LanguageService.GetString('Display_ClaritySelection')}" />
         <ComboBox
+            IsEnabled="{x:Bind ViewModel.SettingsReady, Mode=OneWay}"
             Grid.Column="1"
             HorizontalAlignment="Stretch"
             VerticalAlignment="Center"
@@ -48,6 +49,7 @@
             VerticalAlignment="Center"
             Text="{x:Bind helper:LanguageService.GetString('Display_FrameRate')}" />
         <ComboBox
+            IsEnabled="{x:Bind ViewModel.SettingsReady, Mode=OneWay}"
             Grid.Row="1"
             Grid.Column="1"
             HorizontalAlignment="Stretch"
@@ -58,9 +60,11 @@
             VerticalAlignment="Center"
             Text="{x:Bind helper:LanguageService.GetString('Display_ImageQualityEnhancement')}" />
         <ToggleSwitch
+            IsEnabled="{x:Bind ViewModel.SettingsReady, Mode=OneWay}"
             Grid.Row="2"
             Grid.Column="1"
             VerticalAlignment="Center"
+            AutomationProperties.AutomationId="CloudImageEnhancement"
             IsOn="{x:Bind ViewModel.Enable, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
             OffContent="{x:Bind helper:LanguageService.GetString('Display_LatchingPowerDown')}"
             OnContent="{x:Bind helper:LanguageService.GetString('Display_On')}" />
@@ -70,9 +74,11 @@
             VerticalAlignment="Center"
             Text="{x:Bind helper:LanguageService.GetString('Display_NetworkStatus')}" />
         <ToggleSwitch
+            IsEnabled="{x:Bind ViewModel.SettingsReady, Mode=OneWay}"
             Grid.Row="3"
             Grid.Column="1"
             VerticalAlignment="Center"
+            AutomationProperties.AutomationId="CloudNetworkPanel"
             IsOn="{x:Bind ViewModel.ShowNetworkState, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
             OffContent="{x:Bind helper:LanguageService.GetString('Display_LatchingPowerDown')}"
             OnContent="{x:Bind helper:LanguageService.GetString('Display_On')}" />
@@ -81,6 +87,7 @@
             VerticalAlignment="Center"
             Text="自动选择最低延迟节点" />
         <ToggleSwitch
+            IsEnabled="{x:Bind ViewModel.SettingsReady, Mode=OneWay}"
             Grid.Row="4"
             Grid.Column="1"
             VerticalAlignment="Center"
@@ -93,6 +100,7 @@
             Grid.ColumnSpan="2"
             Width="80"
             HorizontalAlignment="Center"
+            AutomationProperties.AutomationId="CloseCloudSettings"
             Command="{x:Bind ViewModel.CloseCommand}"
             Content="{x:Bind helper:LanguageService.GetString('Display_Off')}" />
     </Grid>

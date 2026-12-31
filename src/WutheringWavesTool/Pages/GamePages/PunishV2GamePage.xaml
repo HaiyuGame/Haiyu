@@ -535,7 +535,7 @@
                                         Text="{x:Bind ViewModel.DisplayVersion, Mode=OneWay}" />
                                 </Grid>
                             </Button>
-                            <Button
+                            <Button AutomationProperties.AutomationId="GameOptions"
                                 Grid.Row="1"
                                 Grid.Column="1"
                                 Width="60"
@@ -588,12 +588,12 @@
                                             </MenuFlyoutItem.Icon>
                                         </MenuFlyoutItem>
                                         <MenuFlyoutSeparator />
-                                        <MenuFlyoutItem Command="{x:Bind ViewModel.ShowGameResourceCommand}" Text="{x:Bind helper:LanguageService.GetString('Display_GameResourceManagement')}">
+                                        <MenuFlyoutItem AutomationProperties.AutomationId="GameResourcesButton" Command="{x:Bind ViewModel.ShowGameResourceCommand}" Text="{x:Bind helper:LanguageService.GetString('Display_GameResourceManagement')}">
                                             <MenuFlyoutItem.Icon>
                                                 <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEF19;" />
                                             </MenuFlyoutItem.Icon>
                                         </MenuFlyoutItem>
-                                        <MenuFlyoutItem Command="{x:Bind ViewModel.ShowGameSettingCommand}" Text="{x:Bind helper:LanguageService.GetString('Display_GameSettings')}">
+                                        <MenuFlyoutItem AutomationProperties.AutomationId="GameSettingsButton" Command="{x:Bind ViewModel.ShowGameSettingCommand}" Text="{x:Bind helper:LanguageService.GetString('Display_GameSettings')}">
                                             <MenuFlyoutItem.Icon>
                                                 <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE713;" />
                                             </MenuFlyoutItem.Icon>

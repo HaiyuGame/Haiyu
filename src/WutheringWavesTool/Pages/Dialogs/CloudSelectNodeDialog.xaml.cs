@@ -14,13 +14,5 @@ namespace Haiyu.Pages.Dialogs
         }
 
         public CloudSelectNodeViewModel ViewModel { get; }
-
-        public void SetData(object data)
-        {
-            if (data is string strValue)
-            {
-                this.ViewModel.Id = strValue;
-            }
-        }
     }
 }

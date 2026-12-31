@@ -18,13 +18,4 @@ public sealed partial class UpdateAppDialog : ContentDialog,IDialog
     }
 
     public UpdateAppViewModel ViewModel { get; }
-
-    public void SetData(object data)
-    {
-        if(data is DisplayVersionInfo info)
-        {
-            this.ViewModel.SetInfo(info);
-        }
-    }
-
 }

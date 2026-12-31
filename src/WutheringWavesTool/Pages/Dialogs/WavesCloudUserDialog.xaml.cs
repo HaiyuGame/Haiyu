@@ -17,10 +17,5 @@ namespace Haiyu.Pages.Dialogs
     }
 
         public WavesCloudUserViewModel ViewModel { get; }
-
-        public void SetData(object data)
-        {
-
-        }
     }
 }

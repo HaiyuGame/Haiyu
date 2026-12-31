@@ -12,13 +12,4 @@ public sealed partial class GameResourceDialogV2 : ContentDialog, IDialog
     }
 
     public GameResourceViewModelV2 ViewModel { get; }
-
-    public void SetData(object data)
-    {
-        if (data is string str)
-        {
-            this.ViewModel.SetData(str);
-        }
-    }
-
 }

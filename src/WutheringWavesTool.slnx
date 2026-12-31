@@ -7,6 +7,7 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
+  <Folder Name="/Core/" />
   <Folder Name="/Extensions/">
     <Project Path="Extensions/Cacheing/Cacheing.csproj" Id="58d2c531-3efc-4ed9-81b1-791cacbc954c">
       <BuildType Solution="All|*" Project="Debug" />

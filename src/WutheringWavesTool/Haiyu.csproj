@@ -297,6 +297,9 @@
     <None Update="Assets\HpatchzResource\hpatchz.exe">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <Page Update="Pages\Dialogs\DownloadFileDialog.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Update="Controls\OverlayLayerHeaderControl.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>

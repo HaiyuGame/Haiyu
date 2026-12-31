@@ -20,6 +20,7 @@ public interface IDialogManager
         where T : ContentDialog, IDialog;
     public Task ShowLocalUserManagerAsync();
     public Task ShowUpdateDialog(DisplayVersionInfo info);
+    Task<DownloadFileDoneInfo> ShowDownloadFileDialogAsync(DownloadFileInfo info);
     public Task<SelectDownloadFolderResult> ShowSelectGameFolderV2Async(Type type, GameResourceParameter? parameter = null);
     public Task<SelectDownloadFolderResult?> ShowSelectDownloadFolderV2Async(Type type, GameResourceParameter? parameter = null);
     public Task<CloseWindowResult?> ShowCloseWindowResult();

@@ -14,8 +14,6 @@ public sealed partial class LoginDialog : ContentDialog, IDialog
 
     public LoginGameViewModel ViewModel { get; }
 
-    public void SetData(object data) { }
-
     private void SelectorBar_SelectionChanged(
         SelectorBar sender,
         SelectorBarSelectionChangedEventArgs args

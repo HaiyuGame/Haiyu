@@ -19,6 +19,11 @@ public sealed partial class SelectDownloadGameViewModelV2 : DialogViewModelBase
     {
         Pickers = windowManager.Shell.PickersService;
         GrayOpenService = grayOpenService;
+
+        if (dialogSession.Parameter is object parameter)
+        {
+            SetData(parameter);
+        }
     }
 
     private GameResourceParameter? Parameter;

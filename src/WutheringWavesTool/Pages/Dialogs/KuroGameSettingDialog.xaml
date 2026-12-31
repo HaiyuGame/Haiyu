@@ -122,7 +122,7 @@
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
                     AutomationProperties.Name="{x:Bind helper:LanguageService.GetString('Display_Off')}"
-                    Command="{x:Bind ViewModel.CancelCommand}"
+                    AutomationProperties.AutomationId="CancelGameSettings" Command="{x:Bind ViewModel.CancelCommand}"
                     Style="{ThemeResource TransparentButtonStyle}">
                     <FontIcon
                         FontFamily="Segoe Fluent Icons"

@@ -11,6 +11,7 @@ public sealed partial class LocalGameTokenDialog : ContentDialog,IDialog
     {
         InitializeComponent();
         ViewModel = viewModel;
+
         RequestedTheme = themeService.CurrentTheme;
     }
 
@@ -20,13 +21,4 @@ public sealed partial class LocalGameTokenDialog : ContentDialog,IDialog
     public void Dispose()
     {
     }
-
-    public async void SetData(object value)
-    {
-        if(value is string contextName)
-        {
-            await this.ViewModel.RefreshContextName(contextName);
-        }
-    }
-
 }

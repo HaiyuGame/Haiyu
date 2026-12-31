@@ -1,5 +1,4 @@
 using Haiyu.Common.Contracts;
-using Haiyu.Models.Dialogs;
 
 namespace Haiyu.Pages.Dialogs
 {
@@ -16,9 +15,5 @@ namespace Haiyu.Pages.Dialogs
     }
 
         public QrLoginViewModel? ViewModel { get; }
-
-        public void SetData(object data)
-        {
-        }
     }
 }

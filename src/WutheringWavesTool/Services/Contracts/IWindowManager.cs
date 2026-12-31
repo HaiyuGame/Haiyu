@@ -1,6 +1,7 @@
 using Haiyu.Common.Contracts;
 using Haiyu.Common.WindowContext;
 using Haiyu.Models.Options;
+using Haiyu.Plugin.Models;
 
 namespace Haiyu.Services.Contracts;
 
@@ -23,6 +24,8 @@ public interface IWindowManager
     public Task CreateShellWindowAsync();
 
     public Task RemoveShellWindowAsync();
+
+    Task<DownloadFileDoneInfo> ShowDownloadFileDialogAsync(DownloadFileInfo info);
 
     Task CloseAllWindowsAsync();
 

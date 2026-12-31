@@ -15,8 +15,4 @@ public sealed partial class WebViewCabManagerDialog : ContentDialog, IDialog
     }
 
     public WebViewCabManagerViewModel ViewModel { get; }
-
-    public void SetData(object data)
-    {
-    }
 }

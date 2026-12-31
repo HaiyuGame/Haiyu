@@ -48,10 +48,13 @@ public sealed partial class CloudGameSettingViewModel : DialogViewModelBase
         this.AutoSelectLowestLatencyNode = cloudGameContext.AutoSelectLowestLatencyNode;
     }
 
+    [ObservableProperty]
+    public partial bool SettingsReady { get; private set; }
+
     [RelayCommand]
     async Task Loaded()
     {
-        //初始化画质设置
+        SettingsReady = false;
         if (
             Enum.TryParse<CloudQualityType>(
                 (
@@ -108,13 +111,15 @@ public sealed partial class CloudGameSettingViewModel : DialogViewModelBase
             )
         )
         {
-            this.ShowNetworkState = enable;
+            this.ShowNetworkState = netWorkEnable;
         }
+
+        SettingsReady = true;
     }
 
     async partial void OnSelectQualitysChanged(QualityWrapper? value)
     {
-        if (value == null || this.CloudGameContext == null)
+        if (!SettingsReady || value == null)
             return;
         await CloudGameContext.GameLocalConfig.SaveConfigAsync(
             CloudGameLocalSettingName.QualityType,
@@ -126,7 +131,7 @@ public sealed partial class CloudGameSettingViewModel : DialogViewModelBase
 
     async partial void OnSelectFpsChanged(int value)
     {
-        if (value == 0 || value == null)
+        if (!SettingsReady || value == 0)
             return;
         await CloudGameContext.GameLocalConfig.SaveConfigAsync(
             CloudGameLocalSettingName.Fps,
@@ -138,7 +143,7 @@ public sealed partial class CloudGameSettingViewModel : DialogViewModelBase
 
     async partial void OnEnableChanged(bool value)
     {
-        if (this.CloudGameContext == null)
+        if (!SettingsReady)
             return;
         await CloudGameContext.GameLocalConfig.SaveConfigAsync(
             CloudGameLocalSettingName.EnableImageEnhancement,
@@ -150,7 +155,7 @@ public sealed partial class CloudGameSettingViewModel : DialogViewModelBase
 
     async partial void OnShowNetworkStateChanged(bool value)
     {
-        if (this.CloudGameContext == null)
+        if (!SettingsReady)
             return;
         await CloudGameContext.GameLocalConfig.SaveConfigAsync(
             CloudGameLocalSettingName.EnableNetworkPanel,
@@ -162,7 +167,7 @@ public sealed partial class CloudGameSettingViewModel : DialogViewModelBase
 
     async partial void OnAutoSelectLowestLatencyNodeChanged(bool value)
     {
-        if (value == CloudGameContext.AutoSelectLowestLatencyNode)
+        if (!SettingsReady || value == CloudGameContext.AutoSelectLowestLatencyNode)
             return;
 
         if (!await CloudGameContext.SetAutoSelectLowestLatencyNodeAsync(value))

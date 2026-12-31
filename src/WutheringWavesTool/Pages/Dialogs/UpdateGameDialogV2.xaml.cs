@@ -1,5 +1,4 @@
 using Haiyu.Common.Contracts;
-using Haiyu.Models.Dialogs;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -30,22 +29,4 @@ public sealed partial class UpdateGameDialogV2 : ContentDialog,
     }
 
     public UpdateGameViewModelV2 ViewModel { get; }
-
-
-    public void SetData(object data)
-    {
-        if (data is UpdateGameDialogRequest request)
-        {
-            var context = Instance.Host.Services.GetRequiredKeyedService<IGameContextV2>(request.ContextName);
-            ViewModel.SetData(context, request.Operation, request.Parameter);
-        }
-        else if (data is Tuple<string, UpdateGameType> tuple)
-        {
-            if (Instance.Host.Services.GetRequiredKeyedService<IGameContextV2>(tuple.Item1) is IGameContextV2 context)
-            {
-                this.ViewModel.SetData(context, tuple.Item2);
-            }
-        }
-
-    }
 }

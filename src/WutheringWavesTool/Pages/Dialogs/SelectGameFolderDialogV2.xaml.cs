@@ -4,7 +4,6 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices.WindowsRuntime;
 using Haiyu.Common.Contracts;
-using Haiyu.Models.Dialogs;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
@@ -31,18 +30,4 @@ public sealed partial class SelectGameFolderDialogV2
     }
 
     public SelectGameFolderViewModelV2 ViewModel { get; }
-
-
-    public void SetData(object data)
-    {
-        if (data is GameFolderDialogRequest request)
-        {
-            ViewModel.SetData(request.ContextType, request.Parameter);
-        }
-        else if (data is Type type)
-        {
-            ViewModel.SetData(type);
-        }
-    }
-
 }

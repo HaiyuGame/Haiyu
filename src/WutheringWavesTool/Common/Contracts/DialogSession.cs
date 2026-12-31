@@ -8,6 +8,10 @@ public class DialogSession
 {
     private ContentDialog? _dialog;
 
+    public object? Parameter { get; internal set; }
+
+    public T? GetParameter<T>() => Parameter is T value ? value : default;
+
     public object? Result { get; internal set; }
 
     public bool IsClosed { get; private set; }

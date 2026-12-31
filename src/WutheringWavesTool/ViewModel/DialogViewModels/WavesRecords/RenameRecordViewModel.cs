@@ -15,26 +15,44 @@ public sealed partial class RenameRecordViewModel : DialogViewModelBase
         : base(dialogSession)
     {
         WavesRecordManager = wavesRecordManager;
+        if (dialogSession.Parameter is WavesRecordMergeRequest request)
+        {
+            InitializeCommand.Execute(request);
+        }
     }
 
     public WavesRecordManager WavesRecordManager { get; }
     public WavesAnalysisPlayerCard? CurrentSession { get; private set; }
 
     [ObservableProperty]
-    public partial string NewName { get; set; }
+    public partial string NewName { get; set; } = string.Empty;
 
-    public async Task Initialize(WavesRecordMergeRequest request)
-    {
-        var session = await this.WavesRecordManager.GetLocalWavesRecordAsync(request.SessionId);
-        ArgumentNullException.ThrowIfNull(session, "获取抽卡档案失效");
-        this.CurrentSession = session;
-        this.NewName = request.RecordName;
-    }
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveRecordCommand))]
+    public partial bool CanEdit { get; private set; }
+
+    [ObservableProperty]
+    public partial string LoadError { get; private set; } = string.Empty;
 
     [RelayCommand]
+    private async Task Initialize(WavesRecordMergeRequest request)
+    {
+        var session = await this.WavesRecordManager.GetLocalWavesRecordAsync(request.SessionId);
+        if (session is null)
+        {
+            LoadError = "抽卡档案已失效，请关闭后重新选择。";
+            return;
+        }
+        this.CurrentSession = session;
+        this.NewName = request.RecordName;
+        CanEdit = true;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanEdit))]
     async Task SaveRecord()
     {
-        ArgumentNullException.ThrowIfNull(this.CurrentSession, "获取抽卡档案失效，保存失败");
+        if (!CanEdit || CurrentSession is null)
+            return;
         this.CurrentSession.RecordName = this.NewName;
         await this.WavesRecordManager.CacheService.SaveAsync(this.CurrentSession);
         await this.CloseAsync();

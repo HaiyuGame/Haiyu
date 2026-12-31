@@ -10,6 +10,11 @@ public sealed partial class DeleteFileViewModel : DialogViewModelBase
     {
         this.ContextName = null;
         _windowManager = windowManager;
+
+        if (dialogManager.Parameter is string contextName)
+        {
+            SetDeleteFileArgs(contextName);
+        }
     }
 
     public string? ContextName { get; private set; }

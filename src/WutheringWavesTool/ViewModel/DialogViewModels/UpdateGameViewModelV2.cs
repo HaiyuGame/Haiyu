@@ -24,6 +24,19 @@ public sealed partial class UpdateGameViewModelV2 : DialogViewModelBase
         this.App = app;
         _windowManager = windowManager;
         PickersService = this.AppContext.WindowManager.Shell.PickersService;
+
+        if (dialogSession.Parameter is UpdateGameDialogRequest request)
+        {
+            var context = Instance.Host.Services.GetRequiredKeyedService<IGameContextV2>(request.ContextName);
+            SetData(context, request.Operation, request.Parameter);
+        }
+        else if (dialogSession.Parameter is Tuple<string, UpdateGameType> tuple)
+        {
+            if (Instance.Host.Services.GetRequiredKeyedService<IGameContextV2>(tuple.Item1) is IGameContextV2 context)
+            {
+                SetData(context, tuple.Item2);
+            }
+        }
     }
 
     public IGameContextV2 GameContext { get; private set; }

@@ -15,6 +15,11 @@ public sealed partial class CloudSelectNodeViewModel : DialogViewModelBase
         : base(dialogSession)
     {
         this.KuroCloudGameContext = kuroCloudGameContext;
+
+        if (dialogSession.Parameter is string strValue)
+        {
+            Id = strValue;
+        }
     }
 
     [ObservableProperty]

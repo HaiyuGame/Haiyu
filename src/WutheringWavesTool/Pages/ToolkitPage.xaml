@@ -33,29 +33,37 @@
             </StackPanel.ChildrenTransitions>
 
             <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition />
+                    <ColumnDefinition Width="auto" />
+                </Grid.ColumnDefinitions>
                 <TextBlock
                     FontFamily="{ThemeResource DefaultFont}"
                     FontSize="18"
                     Text="{x:Bind helper:LanguageService.GetString('Display_Tools')}" />
-                <Button
-                    Padding="8"
+                <StackPanel
                     HorizontalAlignment="Right"
                     VerticalAlignment="Center"
-                    guide:GuideAnchor.Id="toolkit.import-abi"
-                    Command="{x:Bind ViewModel.ImportABIRuntimeCommand}"
-                    Style="{ThemeResource TitleBarButtonStyle}">
-                    <StackPanel Orientation="Horizontal" Spacing="5">
-                        <FontIcon
-                            VerticalAlignment="Center"
-                            FontFamily="Segoe Fluent Icons"
-                            FontSize="14"
-                            Glyph="&#xE7B8;" />
-                        <TextBlock
-                            VerticalAlignment="Center"
-                            FontSize="14"
-                            Text="{x:Bind helper:LanguageService.GetString('Toolkit_ImportABI')}" />
-                    </StackPanel>
-                </Button>
+                    Orientation="Horizontal">
+                    <Button
+                        Padding="8"
+                        guide:GuideAnchor.Id="toolkit.import-abi"
+                        Command="{x:Bind ViewModel.ImportABIRuntimeCommand}"
+                        Style="{ThemeResource TitleBarButtonStyle}">
+                        <StackPanel Orientation="Horizontal" Spacing="5">
+                            <FontIcon
+                                VerticalAlignment="Center"
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="14"
+                                Glyph="&#xE7B8;" />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontSize="14"
+                                Text="{x:Bind helper:LanguageService.GetString('Toolkit_ImportABI')}" />
+                        </StackPanel>
+                    </Button>
+
+                </StackPanel>
             </Grid>
             <cui:SettingsCard
                 guide:GuideAnchor.Id="toolkit.token-reader"

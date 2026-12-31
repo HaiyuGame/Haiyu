@@ -5,7 +5,13 @@ namespace Haiyu.ViewModel.DialogViewModels;
 public sealed partial class GameResourceViewModelV2 : DialogViewModelBase
 {
     public GameResourceViewModelV2(DialogSession dialogSession)
-        : base(dialogSession) { }
+        : base(dialogSession)
+    {
+        if (dialogSession.Parameter is string str)
+        {
+            SetData(str);
+        }
+    }
 
     public string ContextName { get; private set; }
     public IGameContextV2 GameContext { get; private set; }

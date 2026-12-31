@@ -22,6 +22,11 @@ public partial class CreateForGameContextViewModel : DialogViewModelBase
         WindowManager = windowManager;
         WavesRecordManager = wavesRecordManager;
         ViewFactorys = viewFactorys;
+
+        if (dialogSession.Parameter is string contextName)
+        {
+            ContextName = contextName;
+        }
     }
 
     [GeneratedRegex(

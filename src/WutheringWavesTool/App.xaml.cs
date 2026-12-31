@@ -134,8 +134,8 @@ public partial class App : ClientApplication
         Instance.Host.Services.GetKeyedService<LoggerService>("AppLog").WriteInfo("启动程序中……");
 
         await LanguageService.InitAsync(Instance.Host.Services.GetRequiredService<AppSettings>());
-        await Instance.Host.Services.GetRequiredService<IAppContext<App>>().LauncherAsync(this);
         await SetTheme();
+        await Instance.Host.Services.GetRequiredService<IAppContext<App>>().LauncherAsync(this);
         _screenCaptureService = Instance.Host.Services.GetRequiredService<IScreenCaptureService>();
         _screenCaptureService.Register();
     }

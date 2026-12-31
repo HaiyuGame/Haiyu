@@ -11,13 +11,15 @@ namespace Haiyu.Services;
 
 public sealed class DialogManager : IDialogManager
 {
-    public DialogManager(IServiceScopeFactory serviceScopeFactory)
+    public DialogManager(IServiceScopeFactory serviceScopeFactory, IWindowManager windowManager)
     {
         _serviceScopeFactory = serviceScopeFactory;
+        _windowManager = windowManager;
     }
 
     ContentDialog? _dialog = null;
     private readonly IServiceScopeFactory _serviceScopeFactory;
+    private readonly IWindowManager _windowManager;
 
     public XamlRoot Root { get; private set; }
 
@@ -38,7 +40,7 @@ public sealed class DialogManager : IDialogManager
         await this.ShowDialogAsync<GameResourceDialogV2>(contextName);
     }
 
-    public async Task<object?> ShowDialogAsync<T>(object data = null)
+    public async Task<object?> ShowDialogAsync<T>(object? data = null)
         where T : ContentDialog, IDialog
     {
         if (_dialog != null)
@@ -51,14 +53,11 @@ public sealed class DialogManager : IDialogManager
 
         var session = provider.GetRequiredService<DialogSession>();
 
+        session.Parameter = data;
+
         var dialog = provider.GetRequiredService<T>();
 
         dialog.XamlRoot = root;
-
-        if (data is not null)
-        {
-            dialog.SetData(data);
-        }
 
         session.Attach(dialog);
 
@@ -84,6 +83,9 @@ public sealed class DialogManager : IDialogManager
             }
         }
     }
+
+    public Task<DownloadFileDoneInfo> ShowDownloadFileDialogAsync(DownloadFileInfo info) =>
+        _windowManager.ShowDownloadFileDialogAsync(info);
 
     public async Task ShowUpdateDialog(DisplayVersionInfo info)
     {

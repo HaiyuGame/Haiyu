@@ -1,5 +1,4 @@
 using Haiyu.Common.Contracts;
-using Haiyu.Models.Dialogs;
 using Haiyu.ViewModel.DialogViewModels.WavesRecords;
 using Waves.Settings;
 
@@ -20,13 +19,5 @@ namespace Haiyu.Pages.Dialogs.WavesRecords
         }
 
         public CreateForGameContextViewModel ViewModel { get; }
-
-        public void SetData(object data) 
-        {
-            if(data is string contextName)
-            {
-                this.ViewModel.ContextName = contextName;
-            }
-        }
     }
 }

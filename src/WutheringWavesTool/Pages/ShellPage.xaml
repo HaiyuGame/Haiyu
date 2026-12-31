@@ -284,7 +284,8 @@
                                     Command="{x:Bind ViewModel.Guide.ToggleCurrentScopeGuideCommand}"
                                     CornerRadius="7,0,0,7"
                                     Style="{ThemeResource TransparentButtonStyle}"
-                                    ToolTipService.ToolTip="操作指引 (F1)">
+                                    ToolTipService.ToolTip="操作指引 (F1)"
+                                    Visibility="Collapsed">
                                     <Grid>
                                         <FontIcon
                                             FontFamily="Segoe Fluent Icons"
@@ -514,8 +515,6 @@
             DismissCommand="{x:Bind ViewModel.Guide.DismissCommand}"
             FlowTabsSource="{x:Bind ViewModel.Guide.FlowTabs, Mode=OneWay}"
             FlowTitle="{x:Bind ViewModel.Guide.FlowTitle, Mode=OneWay}"
-            SelectedFlowTab="{x:Bind ViewModel.Guide.SelectedFlowTab, Mode=OneWay}"
-            SelectedStep="{x:Bind ViewModel.Guide.SelectedStep, Mode=OneWay}"
             HasMultipleFlows="{x:Bind ViewModel.Guide.HasMultipleFlows, Mode=OneWay}"
             HasStepTip="{x:Bind ViewModel.Guide.HasStepTip, Mode=OneWay}"
             HighlightCornerRadius="{x:Bind ViewModel.Guide.CurrentHighlightCornerRadius, Mode=OneWay}"
@@ -529,6 +528,8 @@
             PreferredPlacement="{x:Bind ViewModel.Guide.CurrentPreferredPlacement, Mode=OneWay}"
             PreviousStepCommand="{x:Bind ViewModel.Guide.PreviousStepCommand}"
             PrimaryActionText="{x:Bind ViewModel.Guide.PrimaryActionText, Mode=OneWay}"
+            SelectedFlowTab="{x:Bind ViewModel.Guide.SelectedFlowTab, Mode=OneWay}"
+            SelectedStep="{x:Bind ViewModel.Guide.SelectedStep, Mode=OneWay}"
             StepBadgeText="{x:Bind ViewModel.Guide.StepBadgeText, Mode=OneWay}"
             StepDescription="{x:Bind ViewModel.Guide.StepDescription, Mode=OneWay}"
             StepIconGlyph="{x:Bind ViewModel.Guide.StepIconGlyph, Mode=OneWay}"

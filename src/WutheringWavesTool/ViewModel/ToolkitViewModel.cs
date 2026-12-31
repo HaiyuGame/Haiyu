@@ -62,27 +62,28 @@ public sealed partial class ToolkitViewModel : ViewModelBase
     [RelayCommand]
     async Task ImportABIRuntime()
     {
+        var target = AppSettings.ABIRuntimeSavePath;
+        var staging = $"{target}.install-{Guid.NewGuid():N}";
+        var backup = $"{target}.backup-{Guid.NewGuid():N}";
+        string? archive = null;
         try
         {
-            var zipFile =
-                await this.AppContext.WindowManager.Shell.PickersService.GetFileOpenPicker([
-                    "*.zip",
-                ]);
-            if (zipFile == null || string.IsNullOrWhiteSpace(zipFile.Path))
-            {
-                return;
-            }
-            using (ZipArchive zipArch = new ZipArchive(File.OpenRead(zipFile.Path)))
-            {
-                if (!zipArch.Entries.Any(x => x.Name == "Haiyu.ABI.dll"))
+            var download = await AppContext.WindowManager.ShowDownloadFileDialogAsync(
+                new Haiyu.Plugin.Models.DownloadFileInfo
                 {
-                    await this.AppContext.WindowManager.Shell.TipShow.ShowMessageAsync(
-                        "Import Error!",
-                        Symbol.Clear
-                    );
-                    return;
+                    DownloadUrl = PluginPackageDownloadHelper.ABIDownloadUrl,
+                    LocalFileName = "Haiyu.ABI.zip",
                 }
-            }
+            );
+            if (!download.IsSuccess || string.IsNullOrWhiteSpace(download.LocalFilePath))
+                return;
+
+            archive = download.LocalFilePath;
+            await ZipFile.ExtractToDirectoryAsync(archive, staging, false, CTS.Token);
+            if (!File.Exists(Path.Combine(staging, "Haiyu.ABI.dll")))
+                throw new InvalidDataException(LanguageService.GetString("AbiRuntime_PackageMissing"));
+
+            CTS.Token.ThrowIfCancellationRequested();
             var moniter = this.AppContext.WindowManager.GetWindowContext("MonitorTool");
             if (moniter != null)
             {
@@ -97,25 +98,37 @@ public sealed partial class ToolkitViewModel : ViewModelBase
                 await this.AppContext.ABIRuntimeService.Close();
                 await Task.Delay(3000);
             }
-            if (Directory.Exists(AppSettings.ABIRuntimeSavePath))
-                Directory.Delete(AppSettings.ABIRuntimeSavePath, true);
             await this.AppContext.WindowManager.Shell.TipShow.ShowMessageAsync(
                 LanguageService.GetString("Tool_StartImport"),
                 Symbol.Message
             );
-            IProgress<double> p = new Progress<double>(p => Debug.WriteLine(p));
-            await ZipArchiveHelper.UnZipFileAsync(
-                zipFile.Path,
-                AppSettings.ABIRuntimeSavePath,
-                p,
-                this.CTS.Token
-            );
+            var runtime = AppContext.ABIRuntimeService;
+            if (Directory.Exists(target))
+                Directory.Move(target, backup);
+            var installed = false;
+            try
+            {
+                Directory.Move(staging, target);
+                installed = true;
+                if (!await runtime.Initialize(target))
+                    throw new InvalidOperationException(LanguageService.GetString("AbiRuntime_InitializeFailed"));
+            }
+            catch
+            {
+                if (installed)
+                {
+                    await runtime.Close();
+                    Directory.Move(target, staging);
+                }
+                if (Directory.Exists(backup))
+                    Directory.Move(backup, target);
+                throw;
+            }
+
+            CleanupDirectory(backup);
             await this.AppContext.WindowManager.Shell.TipShow.ShowMessageAsync(
                 LanguageService.GetString("Tool_ImportComplete"),
                 Symbol.Message
-            );
-            await this.AppContext.ABIRuntimeService.Initialize(
-                Waves.Settings.AppSettings.ABIRuntimeSavePath
             );
             await this.Loaded();
         }
@@ -125,7 +138,35 @@ public sealed partial class ToolkitViewModel : ViewModelBase
                 LanguageService.GetString("Tool_ImportError") + ex.Message,
                 Symbol.Message
             );
-            return;
+        }
+        finally
+        {
+            CleanupDirectory(staging);
+            if (archive != null)
+            {
+                try
+                {
+                    File.Delete(archive);
+                    Directory.Delete(Path.GetDirectoryName(archive)!);
+                }
+                catch (Exception ex)
+                {
+                    Logger.WriteError(ex.Message);
+                }
+            }
+        }
+
+        void CleanupDirectory(string path)
+        {
+            try
+            {
+                if (Directory.Exists(path))
+                    Directory.Delete(path, recursive: true);
+            }
+            catch (Exception ex)
+            {
+                Logger.WriteError(ex.Message);
+            }
         }
     }
 

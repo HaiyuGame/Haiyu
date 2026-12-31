@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text;
 using CommunityToolkit.Mvvm.Messaging;
 using Haiyu.Common.Contracts;
+using Haiyu.Models.Dialogs;
 using Waves.Core.Models.Messanger;
 using Waves.Core.Models.Options;
 using Waves.Core.Models.Enums;
@@ -16,6 +17,11 @@ public partial class SelectGameBunleViewModel : DialogViewModelBase
         : base(dialogSession)
     {
         RegisterMessager();
+
+        if (dialogSession.Parameter is SelectGameBunleRequest request)
+        {
+            SwitchCore(request.ContextName);
+        }
     }
 
     private readonly Dictionary<string, GamePackageType> _packageTypes = new();

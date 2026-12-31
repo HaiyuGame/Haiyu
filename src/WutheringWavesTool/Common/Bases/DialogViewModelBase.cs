@@ -11,6 +11,8 @@ public abstract partial class DialogViewModelBase : ViewModelBase
         _dialogSession = dialogSession;
     }
 
+    public DialogSession? Session => _dialogSession;
+
     public object? Result { get; set; }
 
     [RelayCommand]

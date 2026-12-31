@@ -53,6 +53,11 @@ public sealed partial class UpdateAppViewModel : DialogViewModelBase
         }
 
         AppContext = appContext;
+
+        if (dialogSession.Parameter is DisplayVersionInfo info)
+        {
+            SetInfo(info);
+        }
     }
 
     internal void SetInfo(DisplayVersionInfo info)

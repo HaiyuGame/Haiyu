@@ -7,7 +7,13 @@ namespace Haiyu.ViewModel;
 public sealed partial class KuroGameSettingViewModel : DialogViewModelBase
 {
     public KuroGameSettingViewModel(DialogSession dialogSession)
-        : base(dialogSession) { }
+        : base(dialogSession)
+    {
+        if (dialogSession.Parameter is GameSettingDialogConfig config)
+        {
+            SetConfig(config);
+        }
+    }
 
     private bool _shouldSave;
 

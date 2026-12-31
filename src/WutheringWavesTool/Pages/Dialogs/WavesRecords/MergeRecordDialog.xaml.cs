@@ -10,6 +10,12 @@ public sealed partial class MergeRecordDialog : ContentDialog, IDialog
     {
         InitializeComponent();
         ViewModel = viewModel;
+
+        if (viewModel.Session?.Parameter is WavesRecordMergeRequest request)
+        {
+            ViewModel.Initialize(request);
+        }
+
         RequestedTheme = Instance.Host.Services.GetRequiredService<IThemeService>().CurrentTheme;
         Closing += (_, args) => args.Cancel = ViewModel.IsBusy;
     }
@@ -20,10 +26,4 @@ public sealed partial class MergeRecordDialog : ContentDialog, IDialog
         string.IsNullOrWhiteSpace(message) ? Visibility.Collapsed : Visibility.Visible;
 
     public static bool IsIdle(bool isBusy) => !isBusy;
-
-    public void SetData(object data)
-    {
-        if (data is WavesRecordMergeRequest request)
-            ViewModel.Initialize(request);
-    }
 }

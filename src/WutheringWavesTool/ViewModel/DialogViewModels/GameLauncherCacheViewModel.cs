@@ -14,18 +14,22 @@ public sealed partial class GameLauncherCacheViewModel : DialogViewModelBase
     public IGameContextV2 GameContext { get; private set; }
 
     [ObservableProperty]
-    public partial ObservableCollection<KRSDKLauncherCacheWrapper> Items { get; private set; }
+    public partial ObservableCollection<KRSDKLauncherCacheWrapper> Items { get; private set; } = [];
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SetSelectCommand))]
     public partial bool IsLoading { get; set; }
 
-    public bool IsOk() => !IsLoading;
+    public bool IsOk() => !IsLoading && Items.Count > 0;
 
     public GameLauncherCacheViewModel(DialogSession dialogSession)
         : base(dialogSession)
     {
         RegisterMessager();
+        if (dialogSession.Parameter is GameLauncherCacheArgs args)
+        {
+            LoadCommand.Execute(args);
+        }
     }
 
     private void RegisterMessager()
@@ -62,11 +66,11 @@ public sealed partial class GameLauncherCacheViewModel : DialogViewModelBase
         Clipboard.SetContent(package);
     }
 
-    public async void SetData(GameLauncherCacheArgs args)
+    [RelayCommand]
+    private async Task LoadAsync(GameLauncherCacheArgs args)
     {
         IsLoading = true;
         this._args = args;
-        Items = [];
         var gameContext = Instance.Host.Services.GetRequiredKeyedService<IGameContextV2>(
             args.GameContextName
         );
@@ -84,6 +88,9 @@ public sealed partial class GameLauncherCacheViewModel : DialogViewModelBase
         {
             var code = KrKeyHelper.Xor(item.OauthCode, 5);
             var userPlayers = await gameContext.QueryPlayerInfoAsync(code);
+
+            if (Session?.IsClosed == true)
+                return;
 
             if (userPlayers == null)
             {
@@ -125,10 +132,4 @@ public sealed partial class GameLauncherCacheViewModel : DialogViewModelBase
         await this.Close();
     }
 
-    public override void AfterClose()
-    {
-        this.Items.Clear();
-        this.Items = null;
-        base.AfterClose();
-    }
 }

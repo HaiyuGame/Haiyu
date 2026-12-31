@@ -4,7 +4,7 @@ using System.Security.Cryptography;
 
 namespace Haiyu.Plugin.Services;
 
-internal sealed class ParallelFileDownloader(HttpClient client, IProgress<double> progress)
+public sealed class ParallelFileDownloader(HttpClient client, IProgress<double> progress)
 {
     private const int PartSize = 4 * 1024 * 1024;
     private const int Workers = 4;
@@ -27,7 +27,7 @@ internal sealed class ParallelFileDownloader(HttpClient client, IProgress<double
     public async Task<string> DownloadAsync(
         string url,
         string name,
-        long size,
+        long? size,
         byte[]? hash,
         CancellationToken token
     )
@@ -38,6 +38,23 @@ internal sealed class ParallelFileDownloader(HttpClient client, IProgress<double
             || !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
         )
             throw new ArgumentException("安装包名称无效。", nameof(name));
+        return await DownloadCoreAsync(url, name, size ?? 0, hash, token).ConfigureAwait(false);
+    }
+
+    /// <summary>下载普通文件，不要求调用方提供大小或摘要。返回临时目录中的完整路径。</summary>
+    public Task<string> DownloadAsync(string url, string name, CancellationToken token = default) =>
+        DownloadCoreAsync(url, name, 0, null, token);
+
+    private async Task<string> DownloadCoreAsync(
+        string url, string name, long size, byte[]? hash, CancellationToken token
+    )
+    {
+        token.ThrowIfCancellationRequested();
+        if (string.IsNullOrWhiteSpace(name) || name != Path.GetFileName(name)
+            || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+            || name.EndsWith('.') || name.EndsWith(' '))
+            throw new ArgumentException("请提供有效的文件名，不含目录。", nameof(name));
+
         var directory = Directory.CreateTempSubdirectory("Haiyu-");
         var path = Path.Combine(directory.FullName, name);
         var partial = path + ".part";

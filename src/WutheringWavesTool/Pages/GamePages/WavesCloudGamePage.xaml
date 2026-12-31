@@ -323,7 +323,7 @@
                                 Text="{x:Bind ViewModel.StartGameText, Mode=OneWay}" />
                         </Grid>
                     </Button>
-                    <Button
+                    <Button AutomationProperties.AutomationId="CloudOptions"
                         Grid.Row="1"
                         Grid.Column="1"
                         Width="60"
@@ -336,7 +336,7 @@
                             Glyph="&#xEC7A;" />
                         <Button.Flyout>
                             <MenuFlyout>
-                                <MenuFlyoutItem Command="{x:Bind ViewModel.OpenSettingsDialogCommand}" Text="{x:Bind helper:LanguageService.GetString('Shell_NavigationSettings')}">
+                                <MenuFlyoutItem AutomationProperties.AutomationId="GameSettingsButton" Command="{x:Bind ViewModel.OpenSettingsDialogCommand}" Text="{x:Bind helper:LanguageService.GetString('Shell_NavigationSettings')}">
                                     <MenuFlyoutItem.Icon>
                                         <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xF8B0;" />
                                     </MenuFlyoutItem.Icon>

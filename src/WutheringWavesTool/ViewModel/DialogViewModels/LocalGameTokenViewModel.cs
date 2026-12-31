@@ -9,22 +9,30 @@ namespace Haiyu.ViewModel.DialogViewModels
     {
         public LocalGameTokenViewModel(DialogSession dialogSession) : base(dialogSession)
         {
+            if (dialogSession.Parameter is string contextName)
+            {
+                RefreshContextNameCommand.Execute(contextName);
+            }
         }
 
         public IGameContextV2 GameContext { get; private set; }
 
         [ObservableProperty]
-        public partial ObservableCollection<KuroGameTokenWrapper> Tokens { get; set; }
+        [NotifyCanExecuteChangedFor(nameof(SaveAndCloseCommand))]
+        public partial ObservableCollection<KuroGameTokenWrapper> Tokens { get; set; } = [];
+
+        private bool CanSave() => Tokens.Count > 0;
 
 
-        public async Task RefreshContextName(string contextName)
+        [RelayCommand]
+        private async Task RefreshContextName(string contextName)
         {
             this.GameContext = Instance.Host.Services.GetRequiredKeyedService<IGameContextV2>(contextName);
             await RefreshLocalTokenAsync(this.CTS.Token);
 
         }
 
-        [RelayCommand]
+        [RelayCommand(CanExecute = nameof(CanSave))]
         public async Task SaveAndClose()
         {
             var tokens = this.Tokens.Where(x=>x.IsSelect==true).FirstOrDefault();

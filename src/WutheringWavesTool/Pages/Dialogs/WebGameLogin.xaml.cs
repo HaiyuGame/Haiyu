@@ -15,8 +15,4 @@ public sealed partial class WebGameLogin : ContentDialog, IDialog
     }
 
     public WebGameViewModel ViewModel { get; }
-
-    public void SetData(object data)
-    {
-    }
 }

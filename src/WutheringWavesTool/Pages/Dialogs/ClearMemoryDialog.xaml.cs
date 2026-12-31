@@ -1,5 +1,4 @@
 using Haiyu.Common.Contracts;
-using Haiyu.Models.Dialogs;
 using Waves.Settings;
 
 // To learn more about WinUI, the WinUI project structure,
@@ -19,7 +18,5 @@ namespace Haiyu.Pages.Dialogs
         }
 
         public ClearMemoryViewModel ViewModel { get; }
-
-        public void SetData(object data) { }
     }
 }

@@ -25,19 +25,22 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-
-        <!--  Header  -->
         <Grid Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Center" Spacing="2">
                 <TextBlock
                     FontFamily="{ThemeResource DefaultFont}"
                     FontSize="16"
                     Text="{x:Bind helper:LanguageService.GetString('WebViewEnv_ManagerHeader')}" />
-                <TextBlock Foreground="{ThemeResource SystemColorGrayTextBrush}">
+                <TextBlock Foreground="{ThemeResource SystemColorGrayTextBrush}" TextTrimming="CharacterEllipsis">
                     <Run Text="{x:Bind ViewModel.CurrentVersion, Mode=OneWay}" />
                 </TextBlock>
             </StackPanel>
             <StackPanel
+                Grid.Column="1"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Top"
                 Orientation="Horizontal"
@@ -52,6 +55,19 @@
                         Glyph="&#xE72C;" />
                 </Button>
                 <Button
+                    AutomationProperties.AutomationId="DownloadWebViewRuntime"
+                    AutomationProperties.Name="下载并导入 WebView2 运行时"
+                    Command="{x:Bind ViewModel.DownloadRuntimeCommand}"
+                    Style="{ThemeResource TransparentButtonStyle}"
+                    ToolTipService.ToolTip="下载并导入 WebView2 运行时">
+                    <FontIcon
+                        FontFamily="Segoe Fluent Icons"
+                        FontSize="16"
+                        Glyph="&#xE896;" />
+                </Button>
+                <Button
+                    AutomationProperties.AutomationId="ImportWebViewZip"
+                    AutomationProperties.Name="{x:Bind helper:LanguageService.GetString('WebViewEnv_ImportRT')}"
                     Command="{x:Bind ViewModel.SelectCabFilesCommand}"
                     Style="{ThemeResource TransparentButtonStyle}"
                     ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('WebViewEnv_ImportRT')}">
@@ -72,7 +88,6 @@
             </StackPanel>
         </Grid>
 
-        <!--  Import progress  -->
         <ProgressBar
             Grid.Row="1"
             Margin="0,0,0,8"
@@ -81,7 +96,6 @@
             Visibility="{x:Bind ViewModel.IsImporting, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}"
             Value="{x:Bind ViewModel.ZipArchiveProgress, Mode=OneWay}" />
 
-        <!--  Runtime list  -->
         <Grid Grid.Row="2">
             <TextBlock
                 HorizontalAlignment="Center"
@@ -156,14 +170,12 @@
                 Padding="12,8"
                 Command="{x:Bind ViewModel.ApplySelectCommand}"
                 Content="{x:Bind helper:LanguageService.GetString('Display_Apply')}"
-                CornerRadius="8"
                 Style="{ThemeResource AccentButtonStyle}" />
             <Button
                 MinWidth="100"
                 Padding="12,8"
                 Command="{x:Bind ViewModel.CloseCommand}"
-                Content="{x:Bind helper:LanguageService.GetString('Display_Complete')}"
-                CornerRadius="8" />
+                Content="{x:Bind helper:LanguageService.GetString('Display_Complete')}" />
         </StackPanel>
     </Grid>
 </ContentDialog>

@@ -1,5 +1,4 @@
 using Haiyu.Common.Contracts;
-using Haiyu.Models.Dialogs;
 
 namespace Haiyu.Pages.Dialogs;
 
@@ -19,14 +18,4 @@ public sealed partial class SelectGameBunleDialog : ContentDialog, IDialog
         };
     }
     public SelectGameBunleViewModel ViewModel { get; }
-
-
-    public void SetData(object data) 
-    {
-        if(data is SelectGameBunleRequest request)
-        {
-            this.ViewModel.SwitchCore(request.ContextName);
-        }
-    }
-
 }

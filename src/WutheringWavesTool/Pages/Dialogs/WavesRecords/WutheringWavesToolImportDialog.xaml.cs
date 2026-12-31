@@ -10,16 +10,16 @@ public sealed partial class WutheringWavesToolImportDialog : ContentDialog, IDia
     {
         InitializeComponent();
         ViewModel = viewModel;
+
+        if (viewModel.Session?.Parameter is WavesRecordMergeRequest request)
+        {
+            ViewModel.Initialize(request, isExcel: true);
+        }
+
         RequestedTheme = Instance.Host.Services.GetRequiredService<IThemeService>().CurrentTheme;
         Closing += (_, args) => args.Cancel = ViewModel.IsBusy;
     }
 
     // 共用预览、重合度及合并状态，格式转换在读取服务中完成。
     public MergeRecordViewModel ViewModel { get; }
-
-    public void SetData(object data)
-    {
-        if (data is WavesRecordMergeRequest request)
-            ViewModel.Initialize(request, isExcel: true);
-    }
 }

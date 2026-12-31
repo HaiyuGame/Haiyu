@@ -1,5 +1,6 @@
 using Haiyu.Common.Contracts;
 using Haiyu.Common.KuroWebView;
+using Haiyu.Plugin.Models;
 
 namespace Haiyu.ViewModel.DialogViewModels;
 
@@ -35,6 +36,7 @@ public partial class WebViewCabManagerViewModel : DialogViewModelBase
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SelectCabFilesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(DownloadRuntimeCommand))]
     [NotifyCanExecuteChangedFor(nameof(RefreshCommand))]
     [NotifyCanExecuteChangedFor(nameof(ApplySelectCommand))]
     public partial bool IsImporting { get; set; }
@@ -73,27 +75,53 @@ public partial class WebViewCabManagerViewModel : DialogViewModelBase
     }
 
     [RelayCommand(CanExecute = nameof(CanOperate))]
-    public async Task SelectCabFilesAsync()
+    public Task SelectCabFilesAsync() => ImportRuntimeAsync(download: false);
+
+    [RelayCommand(CanExecute = nameof(CanOperate))]
+    private Task DownloadRuntimeAsync() => ImportRuntimeAsync(download: true);
+
+    private async Task ImportRuntimeAsync(bool download)
     {
-        var cabFile = await PickersService.GetFileOpenPicker([".zip"]);
-        if (cabFile is null || !File.Exists(cabFile.Path))
+        if (IsImporting)
             return;
 
         var extractRoot = Path.Combine(AppSettings.WebViewFixRuntime, Guid.NewGuid().ToString("N"));
+        string? downloadedFile = null;
         IsImporting = true;
         ZipArchiveProgress = 0;
-
         try
         {
-            IProgress<double> progress = new Progress<double>(async value =>
+            string zipPath;
+            if (download)
             {
-                _windowManager.Shell.TryInvoke(() =>
+                var result = await _windowManager.ShowDownloadFileDialogAsync(new DownloadFileInfo
                 {
-                    ZipArchiveProgress = Math.Clamp(value * 100d, 0d, 100d);
+                    DownloadUrl = PluginPackageDownloadHelper.WebCoreDownloadUrl,
+                    LocalFileName = "FixWebView.zip",
                 });
-            });
+                if (!result.IsSuccess || string.IsNullOrWhiteSpace(result.LocalFilePath))
+                    return;
 
-            await ZipArchiveHelper.UnZipFileAsync(cabFile.Path, extractRoot, progress, CTS.Token);
+                downloadedFile = zipPath = result.LocalFilePath;
+            }
+            else
+            {
+                var file = await PickersService.GetFileOpenPicker([".zip"]);
+                if (file is null || !File.Exists(file.Path))
+                    return;
+
+                zipPath = file.Path;
+            }
+
+            if (!IsAlive)
+                return;
+
+            var progress = new Progress<double>(value =>
+            {
+                if (IsImporting && IsAlive)
+                    ZipArchiveProgress = Math.Clamp(value * 100d, 0d, 100d);
+            });
+            await ZipArchiveHelper.UnZipFileAsync(zipPath, extractRoot, progress, CTS.Token);
 
             var runtimeFolder = FindRuntimeFolder(extractRoot);
             if (runtimeFolder is null)
@@ -127,6 +155,19 @@ public partial class WebViewCabManagerViewModel : DialogViewModelBase
         }
         finally
         {
+            // 仅清理下载器创建的临时文件，本地选择的 ZIP 始终保留。
+            if (downloadedFile != null)
+            {
+                try
+                {
+                    File.Delete(downloadedFile);
+                    Directory.Delete(Path.GetDirectoryName(downloadedFile)!);
+                }
+                catch (Exception ex)
+                {
+                    Logger.WriteError(ex.Message);
+                }
+            }
             IsImporting = false;
             ZipArchiveProgress = 0;
         }

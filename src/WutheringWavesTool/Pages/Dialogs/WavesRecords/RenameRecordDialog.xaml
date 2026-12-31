@@ -18,10 +18,16 @@
             <ColumnDefinition />
             <ColumnDefinition />
         </Grid.ColumnDefinitions>
-        <TextBox Grid.ColumnSpan="2" Text="{x:Bind ViewModel.NewName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <TextBox
+            Grid.ColumnSpan="2"
+            AutomationProperties.AutomationId="RecordName"
+            IsEnabled="{x:Bind ViewModel.CanEdit, Mode=OneWay}"
+            PlaceholderText="{x:Bind ViewModel.LoadError, Mode=OneWay}"
+            Text="{x:Bind ViewModel.NewName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
         <Button
             Grid.Row="1"
             HorizontalAlignment="Stretch"
+            AutomationProperties.AutomationId="SaveRecord"
             Command="{x:Bind ViewModel.SaveRecordCommand}"
             Content="{x:Bind helper:LanguageService.GetString('Display_SAVING')}" />
         <Button
