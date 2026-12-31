@@ -1,80 +1,72 @@
-using ABI.Models;
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 using ABIRuntime.Abstractions;
-using ABIRuntime.Runtime;
+using Haiyu.IPC.Models;
 using Haiyu.Plugin.Common.LegacyMessageBox;
-using Microsoft.Extensions.Hosting;
 
 namespace Haiyu.Services;
 
 public sealed class ABIRuntimeService
 {
-    private readonly SemaphoreSlim _initializeGate = new(1, 1);
-    private volatile bool _initialized;
+    public ABIRuntimeService? Runtime => IsRunning ? this : null;
+    public bool IsRunning { get; private set; }
 
-    public PrivilegedRuntime? Runtime { get; private set; }
-    public bool IsRunning => _initialized && Runtime is { IsConnected: true };
-
-    /// <summary>
-    /// 初始化后台ABI运行时
-    /// </summary>
-    public async Task<bool> Initialize(string baseDirectory)
+    public async Task<bool> QueryIsRunningAsync(CancellationToken token = default)
     {
-        await _initializeGate.WaitAsync();
         try
         {
-            if (_initialized && Runtime is not null)
-                return true;
-
-            string corePath = Path.Combine(baseDirectory,"Haiyu.ABI.dll");
-            if (!File.Exists(corePath))
-            {
-                throw new Exception(LanguageService.GetString("AbiRuntime_PackageMissing"));
-            }
-            try
-            {
-                if (Runtime == null || Runtime.RunFlage != 0)
-                {
-                    Runtime = new PrivilegedRuntime(corePath);
-                }
-                Progress<IPrivilegedProgress<ABISystemConfigProgress>> progress = new Progress<
-                    IPrivilegedProgress<ABISystemConfigProgress>
-                >(p =>
-                {
-                    if (p.Data is { } configProgress)
-                    {
-                        Debug.WriteLine($"Run{configProgress.IsRuning}");
-                    }
-                });
-                var result = await this.Runtime.InvokeAsync(
-                    ABIRuntime.Contract.ABISystemConfigContract,
-                    new ABISystemConfigRequest() { BaseDirectory = baseDirectory },
-                    progress,
-                    default
-                );
-                _initialized = result.IsSuccess;
-                return _initialized;
-            }
-            catch (Exception)
-            {
-                LegacyMessageBox.ShowError(
-                    LanguageService.GetString("AbiRuntime_InitializeFailed"),
-                    LanguageService.GetString("Dialog_ShowError")
-                );
-                return false;
-            }
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(2));
+            var reply = await DesktopPages.Client.CallAsync(new(FrameKind.Query, "abi", "status"), timeout.Token);
+            return IsRunning = reply.Data is [1];
         }
-        finally
+        catch (Exception)
         {
-            _initializeGate.Release();
+            return IsRunning = false;
+        }
+    }
+
+    public async Task<bool> Initialize(string baseDirectory)
+    {
+        try
+        {
+            await DesktopPages.Client.CallAsync(new(FrameKind.Command, "abi", "initialize"));
+            return IsRunning = true;
+        }
+        catch (Exception)
+        {
+            LegacyMessageBox.ShowError(LanguageService.GetString("AbiRuntime_InitializeFailed"),
+                LanguageService.GetString("Dialog_ShowError"));
+            return IsRunning = false;
         }
     }
 
     public async Task Close()
     {
-        if (Runtime == null)
-            return;
-        await Runtime.DisposeAsync();
-        Runtime = null;
-        _initialized = false;
+        await DesktopPages.Client.CallAsync(new(FrameKind.Command, "abi", "close"));
+        IsRunning = false;
+    }
+
+    public async Task<IPrivilegedResult<R>> InvokeAsync<
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] P,
+        [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] R>(
+        PrivilegedServiceContract<T, P, R> contract, T request,
+        IProgress<IPrivilegedProgress<P>>? progress = null, CancellationToken cancellationToken = default)
+        where R : class
+    {
+        var data = JsonSerializer.SerializeToUtf8Bytes(request, contract.RequestType);
+        await foreach (var frame in DesktopPages.Client.ReadAsync(
+            new(FrameKind.Command, "abi", contract.Operation, data), cancellationToken))
+        {
+            if (frame.Kind == FrameKind.Event)
+                progress?.Report(new PrivilegedProgress<P>((PrivilegedStage)(frame.Revision >> 32),
+                    (int)frame.Revision, frame.Error ?? "",
+                    frame.Data == null ? default : JsonSerializer.Deserialize(frame.Data, contract.ProgressType)));
+            else if (frame.Kind == FrameKind.Result)
+                return new PrivilegedResult<R>(frame.Error == null, (int)frame.Revision, frame.Error ?? "",
+                    frame.Data == null ? null : JsonSerializer.Deserialize(frame.Data, contract.ResponseType));
+        }
+        throw new EndOfStreamException();
     }
 }

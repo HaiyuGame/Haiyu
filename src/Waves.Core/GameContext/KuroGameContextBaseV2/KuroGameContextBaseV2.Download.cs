@@ -15,6 +15,7 @@ partial class KuroGameContextBaseV2
         GameResourceParameter? parameter = null
     )
     {
+        if (DesktopCommand != null) return await DesktopCommand(new("download", folder, isDelete, parameter));
         if (
             string.IsNullOrWhiteSpace(folder)
             || Interlocked.CompareExchange(ref _resourceOperationActive, 1, 0) != 0
@@ -133,6 +134,7 @@ partial class KuroGameContextBaseV2
         GameResourceParameter? parameter = null
     )
     {
+        if (DesktopCommand != null) return await DesktopCommand(new("repair", Delete: isDelete, Skip: skipFilePath, Selection: parameter));
         if (!IoCircuitBreaker.TryAcquire())
             return false;
         if (Interlocked.CompareExchange(ref _resourceOperationActive, 1, 0) != 0)

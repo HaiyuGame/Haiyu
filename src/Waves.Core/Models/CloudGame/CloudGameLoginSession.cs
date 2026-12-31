@@ -9,15 +9,20 @@ public partial class CloudGameLoginSession:ObservableObject
     public partial CloudGameLoginData OrginData { get; set; }
 
     [ObservableProperty]
+    [System.Text.Json.Serialization.JsonInclude]
     public partial PhoneTokenData PhoneToken { get; internal set; }
 
     [ObservableProperty]
+    [System.Text.Json.Serialization.JsonInclude]
     public partial AccessData AccessData { get; internal set; }
 
     [ObservableProperty]
+    [System.Text.Json.Serialization.JsonInclude]
     public partial EndLoginData EndLoginData { get; internal set; }
+    [System.Text.Json.Serialization.JsonInclude]
     public string TraceId { get; internal set; }
 
+    [System.Text.Json.Serialization.JsonInclude]
     public DateTime SaveTime { get; internal set; }
 
     public string GetId() => $"{OrginData.Username}";

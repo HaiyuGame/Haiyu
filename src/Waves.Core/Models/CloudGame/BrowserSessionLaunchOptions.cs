@@ -28,10 +28,12 @@ namespace Waves.Core.Models.CloudGame
 
         public int StreamDpi { get; init; } = 120;
 
+        [System.Text.Json.Serialization.JsonInclude]
         public CloudGameStreamSession StreamOptions { get; internal set; }
 
         public string DispatchMessage { get; set; }
 
+        [System.Text.Json.Serialization.JsonInclude]
         public bool IsComplete { get; internal set; }
 
         internal BrowserSessionLaunchOptions Clone()

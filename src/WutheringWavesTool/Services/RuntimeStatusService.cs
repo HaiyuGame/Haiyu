@@ -5,14 +5,17 @@ namespace Haiyu.Services;
 public sealed partial class RuntimeStatusService(RpcService rpc, ABIRuntimeService abi)
     : IRuntimeStatusService
 {
-    public Task<RuntimeStatusSnapshot> GetSnapshotAsync(CancellationToken token) =>
-        Task.Run(() => new RuntimeStatusSnapshot(
+    public async Task<RuntimeStatusSnapshot> GetSnapshotAsync(CancellationToken token)
+    {
+        bool abiRunning = await abi.QueryIsRunningAsync(token).ConfigureAwait(false);
+        return await Task.Run(() => new RuntimeStatusSnapshot(
             rpc.IsListening ? rpc.Port : null,
-            abi.IsRunning,
+            abiRunning,
             Environment.WorkingSet,
             GC.GetTotalMemory(forceFullCollection: false),
             GetDefaultHeapBytes()
-        ), token);
+        ), token).ConfigureAwait(false);
+    }
 
     public Task CollectAsync() => Task.Run(GC.Collect);
 

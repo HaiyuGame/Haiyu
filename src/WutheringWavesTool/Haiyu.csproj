@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 	<Sdk Name="PublishWithSatoriGC" Version="11.0.0-satori.42242472725.2" />
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -427,4 +427,8 @@
 		<PRIResource Remove="Services\CloudGameServices\**" />
 	</ItemGroup>
   <Import Project="Build\MsixNativeAotPayload.targets" />
+  <ItemGroup>
+    <ProjectReference Include="..\Haiyu.IPC\Haiyu.IPC.csproj" />
+  </ItemGroup>
+  <Import Project="Build\DesktopLife.targets" />
 </Project>

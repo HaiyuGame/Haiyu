@@ -13,6 +13,7 @@ namespace Waves.Core.GameContext
 
         public async Task<bool> StartGameAsync()
         {
+            if (DesktopCommand != null) return await DesktopCommand(new("launch"));
             var arguments =
                 await GameLocalConfig.GetConfigAsync(GameLocalSettingName.StartGameArguments)
                 ?? string.Empty;
@@ -143,6 +144,7 @@ namespace Waves.Core.GameContext
 
         public TimeSpan GetGameTime()
         {
+            if (DesktopCommand != null) return RuntimeState.SessionTime;
             if (!_isStarting || _playGameTime == DateTime.MinValue)
                 return TimeSpan.Zero;
             var elapsed = DateTime.UtcNow - _playGameTime;
@@ -151,6 +153,7 @@ namespace Waves.Core.GameContext
 
         public async Task<bool> StopGameAsync()
         {
+            if (DesktopCommand != null) return await DesktopCommand(new("stop"));
             await _gameProcessLock.WaitAsync();
             try
             {

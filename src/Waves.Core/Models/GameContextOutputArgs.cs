@@ -4,6 +4,7 @@ public class GameContextOutputArgs
 {
     internal static readonly AsyncLocal<long> CurrentGeneration = new();
 
+    [System.Text.Json.Serialization.JsonConstructor]
     public GameContextOutputArgs()
     {
         this.CreateTime = DateTime.Now;
@@ -80,14 +81,20 @@ public class GameContextOutputArgs
     public double ProgressPercentage =>
         TotalSize > 0 ? Math.Round((CurrentSize * 100.0) / TotalSize, 2) : 0;
 
+    [System.Text.Json.Serialization.JsonInclude]
     public int CurrentStepIndex { get; internal set; }
 
     /// <summary>
     /// 是否为预下载
     /// </summary>
+    [System.Text.Json.Serialization.JsonInclude]
     public bool Prod { get; internal set; }
+    [System.Text.Json.Serialization.JsonInclude]
     public double ZipSpeed { get; internal set; }
+    [System.Text.Json.Serialization.JsonInclude]
     public bool IsCancel { get; internal set; }
+    [System.Text.Json.Serialization.JsonInclude]
     public double DiffSpeed { get; internal set; }
+    [System.Text.Json.Serialization.JsonInclude]
     public DateTime CreateTime { get; internal set; }
 }

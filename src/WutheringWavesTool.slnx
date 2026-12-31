@@ -7,7 +7,14 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Folder Name="/Core/" />
+  <Folder Name="/Core/">
+    <Project Path="Haiyu.IPC/Haiyu.IPC.csproj">
+      <BuildType Solution="All|*" Project="Debug" />
+    </Project>
+    <Project Path="Haiyu.DesktopLifeProgram/Haiyu.DesktopLifeProgram.csproj" Id="85053b7f-41cf-431a-bbb0-8cd602c9701e">
+      <BuildType Solution="All|*" Project="Debug" />
+    </Project>
+  </Folder>
   <Folder Name="/Extensions/">
     <Project Path="Extensions/Cacheing/Cacheing.csproj" Id="58d2c531-3efc-4ed9-81b1-791cacbc954c">
       <BuildType Solution="All|*" Project="Debug" />
@@ -89,6 +96,9 @@
     <File Path=".editorconfig" />
   </Folder>
   <Folder Name="/Tests/">
+    <Project Path="HaiyuIPCTest/HaiyuIPCTest.csproj">
+      <BuildType Solution="All|*" Project="Debug" />
+    </Project>
     <Project Path="Tests/KuroGameDownloadProgram/KuroGameDownloadProgram.csproj" Id="3d00fcfd-9df9-4241-b422-ce04accdfa6f">
       <BuildType Solution="All|*" Project="Debug" />
     </Project>

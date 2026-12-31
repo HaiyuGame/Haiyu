@@ -286,6 +286,10 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
             this.GameContext = Instance.Host.Services.GetRequiredKeyedService<IGameContextV2>(name);
             GameContext.ProgressState.OnProgressChanged += ProgressState_OnProgressChanged;
             GameContext.RuntimeStateChanged += GameContext_RuntimeStateChanged;
+            _pageEvents = CancellationTokenSource.CreateLinkedTokenSource(token);
+            _ = global::Haiyu.Services.DesktopPages.ObserveGameAsync(
+                (global::Waves.Core.GameContext.KuroGameContextBaseV2)GameContext,
+                name, WindowManager.Shell.GetWindow(), _pageEvents.Token);
             GameContext_RuntimeStateChanged(GameContext, GameContext.RuntimeState);
             CurrentProgressValue = 0;
             ProgressState_OnProgressChanged(GameContext.ProgressState);
@@ -324,8 +328,13 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
         }
     }
 
+    private CancellationTokenSource? _pageEvents;
+
     private void DetachProgress()
     {
+        _pageEvents?.Cancel();
+        _pageEvents?.Dispose();
+        _pageEvents = null;
         Interlocked.Increment(ref _progressRenderVersion);
         if (GameContext is null)
             return;

@@ -50,9 +50,6 @@ public sealed partial class ShellViewModel : ViewModelBase
         RegisterMessanger();
     }
 
-    [ObservableProperty]
-    public partial NotifyIconMenu SystemMenu { get; set; }
-
     public IAppContext<App> AppContext { get; }
     public IViewFactorys ViewFactorys { get; }
     public IWallpaperService WallpaperService { get; }
@@ -278,6 +275,8 @@ public sealed partial class ShellViewModel : ViewModelBase
         else
         {
             var result = await AppContext.WindowManager.Shell.DialogManager.ShowCloseWindowResult();
+            if (result is null)
+                return;
             if (result.IsExit)
             {
                 Instance.Host.Services.GetRequiredService<WinUiApplicationHost>().RequestShutdown();
@@ -296,10 +295,7 @@ public sealed partial class ShellViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    void ExitWindow()
-    {
-        Instance.Host.Services.GetRequiredService<WinUiApplicationHost>().RequestShutdown();
-    }
+    Task ExitWindow() => global::Haiyu.Services.DesktopPages.ShutdownAllAsync();
 
     [RelayCommand]
     void OpenSetting()
@@ -404,7 +400,7 @@ public sealed partial class ShellViewModel : ViewModelBase
         await OpenMain();
         await Guide.InitializeAsync();
         await AppContext.UpdateAppAsync();
-        _ = Task.Run(async () => await TaskManager.InitializeAutoLaunchTasksAsync());
+
     }
 
 

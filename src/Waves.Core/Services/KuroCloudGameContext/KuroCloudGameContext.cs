@@ -59,6 +59,9 @@ public class KuroCloudGameContext : IKuroCloudGameContext
         );
     }
 
+    public Func<GameContext.CloudStart?, Task>? DesktopQueue { get; set; }
+    private CloudGameLoginSession? activeQueue;
+
     public async Task StartGameAsync(
         CloudGameLoginSession session,
         IEnumerable<CloudGameNode> nodes,
@@ -67,6 +70,11 @@ public class KuroCloudGameContext : IKuroCloudGameContext
         uint payType
     )
     {
+        if (DesktopQueue != null)
+        {
+            await DesktopQueue(new(session, nodes.ToArray(), node, options, payType));
+            return;
+        }
         using var http = CloudGameDataHelper.CreateWebCloudClient(session);
         var bizData = CloudGameDataHelper.CreateCloudBizData(
             nodes.Select(x => new BizCloudNode()
@@ -146,6 +154,7 @@ public class KuroCloudGameContext : IKuroCloudGameContext
             }
             if (_queqeTimer != null)
                 _queqeTimer.Dispose();
+            activeQueue = session;
             queqeCTS = new();
             _queqeTimer = new PeriodicTimer(System.TimeSpan.FromSeconds(2));
             _ = Task.Run(async () => await QueqeTask(session, paramData, launchOption));
@@ -154,7 +163,19 @@ public class KuroCloudGameContext : IKuroCloudGameContext
 
     public async Task StopQueueAsync()
     {
+        if (DesktopQueue != null)
+        {
+            await DesktopQueue(null);
+            return;
+        }
+        var session = Interlocked.Exchange(ref activeQueue, null);
         await ClearActiveAsync();
+        if (session is not null)
+        {
+            using var client = CloudGameDataHelper.CreateWebCloudClient(session);
+            client.Timeout = TimeSpan.FromSeconds(4);
+            await WavesCloudGameService.CancelQueqeAsync(client, session);
+        }
     }
 
     /// <summary>
@@ -191,6 +212,8 @@ public class KuroCloudGameContext : IKuroCloudGameContext
         BrowserSessionLaunchOptions launchOption
     )
     {
+        var source = queqeCTS;
+        var timer = _queqeTimer;
         var option = launchOption.Clone();
         if (_queqeTimer == null || _queqeTimer.Period == TimeSpan.Zero || queqeCTS == null)
         {
@@ -209,7 +232,8 @@ public class KuroCloudGameContext : IKuroCloudGameContext
                 {
                     return;
                 }
-                await _queqeTimer.WaitForNextTickAsync(queqeCTS.Token).ConfigureAwait(false);
+                if (source == null || timer == null || !ReferenceEquals(source, queqeCTS)
+                    || !await timer.WaitForNextTickAsync(source.Token).ConfigureAwait(false)) return;
                 if (errCount > 2000)
                 {
                     //排队失败,66*5分钟超时
@@ -227,6 +251,7 @@ public class KuroCloudGameContext : IKuroCloudGameContext
                     http,
                     session
                 );
+                if (!ReferenceEquals(source, queqeCTS) || source.IsCancellationRequested) return;
                 if (queueResult == null)
                 {
                     errCount++;
@@ -300,7 +325,11 @@ public class KuroCloudGameContext : IKuroCloudGameContext
         }
         finally
         {
-            await ClearActiveAsync(false).ConfigureAwait(false);
+            if (ReferenceEquals(source, queqeCTS))
+            {
+                activeQueue = null;
+                await ClearActiveAsync(false).ConfigureAwait(false);
+            }
         }
     }
 
@@ -310,6 +339,7 @@ public class KuroCloudGameContext : IKuroCloudGameContext
     /// <returns></returns>
     public async Task ClearActiveAsync(bool resetState = true)
     {
+        _lastQueueData = null;
         Interlocked.Exchange(ref _queqeTimer, null)?.Dispose();
         var cts = Interlocked.Exchange(ref queqeCTS, null);
         if (cts != null)

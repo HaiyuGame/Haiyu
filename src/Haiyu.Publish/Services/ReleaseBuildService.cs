@@ -114,6 +114,7 @@ public sealed class ReleaseBuildService
         AppendLog($"已更新 Haiyu App.xaml.cs 版本：{version}");
         await RunAsync("dotnet", $"publish \"{appProject}\" -c {configuration} -r win-x64 --self-contained true -p:WindowsPackageType=None -p:PublishProfile=win-x64 -o \"{appPublish}\"");
         EnsureFile(Path.Combine(appPublish, "Haiyu.exe"), "主程序发布结果");
+        EnsureFile(Path.Combine(appPublish, "DesktopLife", "Haiyu.DesktopLifeProgram.exe"), "后台服务发布结果");
 
         int removedPdbCount = DeleteFiles(appPublish, "*.pdb");
         AppendLog($"已清理 {removedPdbCount} 个 PDB 调试文件");

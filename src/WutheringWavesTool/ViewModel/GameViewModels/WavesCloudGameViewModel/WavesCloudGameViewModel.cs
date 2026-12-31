@@ -184,18 +184,26 @@ public sealed partial class WavesCloudGameViewModel : ViewModelBase
         });
     }
 
+    private CancellationTokenSource? _cloudEvents;
     protected override void OnDisposing()
     {
+        _cloudEvents?.Cancel();
+        _cloudEvents?.Dispose();
         KuroCloudGameContext.CloudGameProcessTracker.OnProgressChanged -=
             CloudGameProcessTracker_OnProgressChanged;
     }
 
     [RelayCommand]
     Task Loaded() =>
-        RunWhileAliveAsync(async _ =>
+        RunWhileAliveAsync(async loadToken =>
         {
             try
             {
+                _cloudEvents?.Cancel();
+                _cloudEvents?.Dispose();
+                _cloudEvents = CancellationTokenSource.CreateLinkedTokenSource(LifetimeToken);
+                _ = global::Haiyu.Services.DesktopPages.ObserveCloudAsync(
+                    KuroCloudGameContext, WindowManager.Shell.GetWindow(), _cloudEvents.Token);
                 IsRefreshing = true;
                 WallpaperService.SetMediaForUrl(
                     WallpaperShowType.Image,

@@ -10,6 +10,7 @@ using Haiyu.DynamicIsland.Views.Music.Services;
 using Haiyu.DynamicIsland.Views.Notification.Services;
 using Haiyu.DynamicIsland.Views.ServerSelect.Services;
 using Haiyu.Guide.Services;
+using Haiyu.IPC.Clients;
 using Haiyu.Pages.Communitys;
 using Haiyu.Pages.Dialogs.WavesRecords;
 using Haiyu.Pages.Toolkits;
@@ -121,6 +122,7 @@ public static class InstanceBuilderExtensions
             (Service) =>
             {
                 Service.AddSingleton<WinUiApplicationHost>();
+                Service.AddSingleton(_ => new LifeClient());
                 Service.AddSingleton<App>();
                 #region View and ViewModel
                 Service
@@ -297,9 +299,7 @@ public static class InstanceBuilderExtensions
                     .AddSingleton<IThemeService, ThemeService>()
                     .AddSingleton<IKuroAccountService, KuroAccountService>()
                     .AddSingleton<IGameLogService, GameLogService>()
-                    .AddSingleton<AutoKuroGameSignService>()
-                    .AddSingleton<AutoKuroClientSignService>()
-                    .AddSingleton<ITaskManager, TaskManager>(s => CreateTask(s))
+                    .AddSingleton<ITaskManager, RemoteTaskManager>()
                     .AddSingleton<CloudConfigManager>(
                         (s) =>
                         {
@@ -385,15 +385,4 @@ public static class InstanceBuilderExtensions
         return builder;
     }
 
-    private static TaskManager CreateTask(IServiceProvider s)
-    {
-        TaskManager taskManager = new TaskManager(s.GetRequiredService<AppSettings>());
-        #region 自动签到
-        var autoSignTask = s.GetRequiredService<AutoKuroGameSignService>();
-        var kuroTask = s.GetRequiredService<AutoKuroClientSignService>();
-        taskManager.RegsiterTask(autoSignTask);
-        taskManager.RegsiterTask(kuroTask);
-        #endregion
-        return taskManager;
-    }
 }

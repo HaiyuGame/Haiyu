@@ -168,6 +168,7 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposabl
         }
 
         await InitSettingAsync();
+        if (DesktopCommand != null) return;
         await SynchronizeGameProcessAsync();
         StartGameRunTimer();
     }
@@ -215,6 +216,7 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposabl
 
     public async Task<bool> StopCannelTaskAsync()
     {
+        if (DesktopCommand != null) return await DesktopCommand(new("cancel"));
         try
         {
             if (_currentRunningAction != null)
@@ -277,6 +279,7 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposabl
 
     public async Task<bool> PauseDownloadAsync()
     {
+        if (DesktopCommand != null) return await DesktopCommand(new("pause"));
         if (DownloadState != null)
         {
             if (DownloadState.IsActive && _currentRunningAction != null)
@@ -336,6 +339,7 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposabl
 
     public async Task<bool> ResumeDownloadAsync()
     {
+        if (DesktopCommand != null) return await DesktopCommand(new("resume"));
         if (DownloadState != null)
         {
             if (DownloadState.IsPaused)
@@ -356,6 +360,7 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposabl
 
     public async Task SetDownloadSpeedAsync(long mbValue)
     {
+        if (DesktopCommand != null) { await DesktopCommand(new("speed", Speed: mbValue)); return; }
         await this.GameLocalConfig.SaveConfigAsync(
             GameLocalSettingName.LimitSpeed,
             mbValue.ToString()
@@ -403,10 +408,13 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposabl
         return await GetLocalFileVersionAsync("libxess.dll", "Xess");
     }
 
+    public Func<CancellationToken, Task<GameContextStatus>>? DesktopStatus { get; set; }
+
     public async Task<GameContextStatus> GetGameContextStatusAsync(
         CancellationToken token = default
     )
     {
+        if (DesktopStatus != null) return await DesktopStatus(token);
         GameContextStatus status = new GameContextStatus();
         var localVersion = await GameLocalConfig.GetConfigAsync(
             GameLocalSettingName.LocalGameVersion
@@ -417,7 +425,7 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposabl
         var gameProgramFile = await GameLocalConfig.GetConfigAsync(
             GameLocalSettingName.GameLauncherBassProgram
         );
-        await SynchronizeGameProcessAsync(token);
+        if (DesktopCommand == null) await SynchronizeGameProcessAsync(token);
         var updateing = await GameLocalConfig.GetConfigAsync(
             GameLocalSettingName.LocalGameUpdateing
         );

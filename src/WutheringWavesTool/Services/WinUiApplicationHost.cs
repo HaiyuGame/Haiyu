@@ -4,8 +4,8 @@ using Microsoft.UI.Dispatching;
 namespace Haiyu.Services;
 
 /// <summary>
-/// Root lifetime owner. WinUI runs on the entry STA, below the Generic Host.
-/// WindowManager remains the owner of window contexts and their scopes.
+/// 应用生命周期根协调器。WinUI 运行在入口 STA 线程上，受 Generic Host 管理。
+/// WindowManager 负责管理窗口上下文及其作用域。
 /// </summary>
 public sealed class WinUiApplicationHost(IHostApplicationLifetime lifetime)
 {
@@ -15,6 +15,7 @@ public sealed class WinUiApplicationHost(IHostApplicationLifetime lifetime)
     private Task _initialization = Task.CompletedTask;
     private Task? _shutdown;
     private bool _hostDisposed;
+    private int _shuttingDown;
 
     public void Run(IHost host)
     {
@@ -37,7 +38,7 @@ public sealed class WinUiApplicationHost(IHostApplicationLifetime lifetime)
         }
         finally
         {
-            // Also cover failure before XAML launch, or an unexpected loop exit.
+            // 兜底处理 XAML 启动前失败或消息循环意外退出。
             SynchronizationContext.SetSynchronizationContext(null);
             try
             {
@@ -47,7 +48,19 @@ public sealed class WinUiApplicationHost(IHostApplicationLifetime lifetime)
             finally
             {
                 if (!_hostDisposed)
-                    host.Dispose();
+                {
+                    try
+                    {
+                        if (host is IAsyncDisposable asyncHost)
+                            asyncHost.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(3));
+                        else
+                            host.Dispose();
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine($"[ApplicationHost] Host fallback dispose failed: {ex}");
+                    }
+                }
                 _app = null;
                 _dispatcher = null;
             }
@@ -63,13 +76,13 @@ public sealed class WinUiApplicationHost(IHostApplicationLifetime lifetime)
     {
         try
         {
-            // Redirect secondary activations before starting background services.
+            // 在启动后台托管服务前将二次启动重定向到主实例。
             if (await _app!.RedirectToMainInstanceAsync())
             {
                 RequestShutdown();
                 return;
             }
-            // Await startup; do not leave hosted services running fire-and-forget.
+            // 等待宿主启动完成，避免后台服务以 fire-and-forget 方式脱离生命周期。
             await _host!.StartAsync(lifetime.ApplicationStopping);
             if (!lifetime.ApplicationStopping.IsCancellationRequested)
                 await launch();
@@ -87,12 +100,28 @@ public sealed class WinUiApplicationHost(IHostApplicationLifetime lifetime)
 
     public void RequestShutdown()
     {
+        if (Interlocked.Exchange(ref _shuttingDown, 1) != 0)
+            return;
         lifetime.StopApplication();
-        Process.GetCurrentProcess().Kill();
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (_app is { IsLaunchStarted: true })
+                    await DesktopPages.CloudCommandAsync(null).WaitAsync(TimeSpan.FromSeconds(1));
+            }
+            catch { }
+            finally
+            {
+                Process.GetCurrentProcess().Kill();
+            }
+        });
     }
 
     private void QueueShutdown()
     {
+        if (Volatile.Read(ref _shuttingDown) != 0)
+            return;
         _dispatcher?.TryEnqueue(() => _shutdown ??= ShutdownAsync());
     }
 
@@ -101,8 +130,9 @@ public sealed class WinUiApplicationHost(IHostApplicationLifetime lifetime)
         await _initialization;
         try
         {
-            // Keep the dispatcher and window scopes alive while services stop.
-            await _host!.StopAsync();
+            // 停止托管服务期间保持调度器和窗口作用域有效。
+            using var stopCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await _host!.StopAsync(stopCts.Token);
         }
         catch (Exception ex)
         {
@@ -124,12 +154,24 @@ public sealed class WinUiApplicationHost(IHostApplicationLifetime lifetime)
             {
                 try
                 {
-                    // Dispose UI-affine singleton services before the loop ends.
+                    // 在消息循环结束前释放依赖 UI 线程的单例服务。
                     _hostDisposed = true;
-                    _host!.Dispose();
+                    if (_host is IAsyncDisposable asyncHost)
+                        await asyncHost.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(3));
+                    else
+                        _host!.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[ApplicationHost] Host dispose failed: {ex}");
                 }
                 finally
                 {
+                    _ = Task.Run(async () =>
+                    {
+                        await Task.Delay(1500);
+                        Environment.Exit(Environment.ExitCode);
+                    });
                     _app!.Exit();
                 }
             }

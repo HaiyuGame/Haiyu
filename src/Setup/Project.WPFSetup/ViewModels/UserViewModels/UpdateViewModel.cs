@@ -6,6 +6,7 @@ using Project.WPFSetup.Resources;
 using Project.WPFSetup.Services;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Windows;
 
 namespace Project.WPFSetup.ViewModels.UserViewModels;
@@ -131,7 +132,9 @@ public partial class UpdateViewModel : ObservableObject
     [RelayCommand]
     async Task Loaded()
     {
-        Process[] processes = Process.GetProcessesByName("Haiyu");
+        Process[] processes = Process.GetProcessesByName("Haiyu")
+            .Concat(Process.GetProcessesByName("Haiyu.DesktopLifeProgram"))
+            .ToArray();
         if (processes.Length > 0)
         {
             var result = MessageBox.Show("Haiyu正在运行，是否关闭？", "警告", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.OK);

@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Linq;
 using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -79,7 +80,9 @@ public sealed partial class UninstallViewModel : ObservableRecipient
     [RelayCommand]
     async Task Loaded()
     {
-        Process[] processes = Process.GetProcessesByName("Haiyu");
+        Process[] processes = Process.GetProcessesByName("Haiyu")
+            .Concat(Process.GetProcessesByName("Haiyu.DesktopLifeProgram"))
+            .ToArray();
         if (processes.Length > 0)
         {
             var result = MessageBox.Show("Haiyu正在运行，是否关闭？", "警告", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.OK);

@@ -46,13 +46,14 @@ public class AppContext<T> : IAppContext<T>
     public IAppActivation AppActivation { get; }
     public ABIRuntimeService ABIRuntimeService { get; }
     public GrayOpenService GrayOpenService { get; }
-    public NotifyIconWinUI NotifyIcon { get; private set; }
+    private readonly CancellationTokenSource _controls = new();
 
     public async Task LauncherAsync(T app)
     {
         try
         {
-            RegisterNotifyIcon();
+            await DesktopPages.StartAsync();
+
             var xboxConfig = Instance.Host.Services.GetRequiredService<XBoxConfig>();
             this.App = app;
             #region Mirror
@@ -70,6 +71,7 @@ public class AppContext<T> : IAppContext<T>
             }
             catch (Exception ex) { }
             WindowManager.Shell.GetWindow().Activate();
+            _ = ListenAsync(_controls.Token);
             await InitGameCoreAsync();
             await CreateJumpListAsync();
         }
@@ -93,83 +95,48 @@ public class AppContext<T> : IAppContext<T>
         }
     }
 
-    private void RegisterNotifyIcon()
+    private async Task ListenAsync(CancellationToken token)
     {
-        this.NotifyIcon = new();
-        this.NotifyIcon.RegisterWin(new WindowEx());
-        this.NotifyIcon.CreateTrayIcon(
-            AppDomain.CurrentDomain.BaseDirectory + "\\Assets\\appLogo.ico",
-            "Haiyu"
-        );
-        this.NotifyIcon.ContextMenu = new NotifyIconMenu()
+        while (!token.IsCancellationRequested)
         {
-            Items = new List<NotifyIconMenuItem>()
+            try
             {
-                new()
+                await foreach (var message in DesktopPages.Client.ReadAsync(
+                    new(global::Haiyu.IPC.Models.FrameKind.Subscribe, "ui", "window"), token))
                 {
-                    Header = LanguageService.GetStringByText("显示主界面"),
-                    Command = this.ShowWindowCommand,
-                },
-                new()
-                {
-                    Header = LanguageService.GetString("Window_CloseMainWindow"),
-                    Command = this.LowPowerModeCommand,
-                },
-                new()
-                {
-                    Header = LanguageService.GetStringByText("退出启动器"),
-                    Command = this.ExitWindowCommand,
-                },
-            },
-        };
-        this.NotifyIcon.LeftDoubleClick += (s, e) =>
-        {
-            this.ShowWindowCommand.Execute(null);
-        };
+                    if (message.Key == "show")
+                    {
+                        var shell = WindowManager.Shell;
+                        shell?.TryInvoke(() =>
+                        {
+                            var win = shell.GetWindow();
+                            if (win.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter
+                                && presenter.State == Microsoft.UI.Windowing.OverlappedPresenterState.Minimized)
+                                presenter.Restore();
+                            shell.Show();
+                            win.Activate();
+                        });
+                    }
+                    else if (message.Key is "exit" or "shutdown")
+                    {
+                        Instance.Host.Services.GetRequiredService<WinUiApplicationHost>().RequestShutdown();
+                        return;
+                    }
+                }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+            catch (Exception ex)
+            {
+                LoggerService.WriteError(ex.Message);
+                if (!token.IsCancellationRequested) await Task.Delay(1000);
+            }
+        }
     }
-
-    IAsyncRelayCommand ShowWindowCommand =>
-        new AsyncRelayCommand(async () =>
-        {
-            if (WindowManager.GetWindowContext(IWindowManager.ShellKey) == null)
-            {
-                await WindowManager.CreateShellWindowAsync();
-            }
-            else
-            {
-                WindowManager.GetWindowContext(IWindowManager.ShellKey)!.Show();
-            }
-        });
-
-    IAsyncRelayCommand LowPowerModeCommand =>
-        new AsyncRelayCommand(async () =>
-        {
-            await WindowManager.RemoveShellWindowAsync();
-        });
-
-    IRelayCommand ExitWindowCommand =>
-        new RelayCommand(() =>
-        {
-            Instance.Host.Services.GetRequiredService<WinUiApplicationHost>().RequestShutdown();
-        });
 
     public void Shutdown()
     {
-        if (NotifyIcon is null)
-            return;
-
-        var trayWindow = NotifyIcon.Window;
-        try
-        {
-            NotifyIcon.ContextMenu = null;
-            NotifyIcon.Dispose();
-        }
-        finally
-        {
-            NotifyIcon = null!;
-            trayWindow?.Close();
-            App = null!;
-        }
+        _controls.Cancel();
+        App = null!;
     }
 
     private async Task InitGameCoreAsync()
@@ -178,6 +145,7 @@ public class AppContext<T> : IAppContext<T>
         foreach (var item in GameContextFactory.GetAllLocalContextName())
         {
             var context = Instance.Host.Services.GetRequiredKeyedService<IGameContextV2>(item);
+            DesktopPages.Attach((KuroGameContextBaseV2)context, item);
             await context.InitAsync();
         }
         foreach (var item in GameContextFactory.GetAllCloudContextName())
@@ -185,6 +153,7 @@ public class AppContext<T> : IAppContext<T>
             var context = Instance.Host.Services.GetRequiredKeyedService<IKuroCloudGameContext>(
                 item
             );
+            ((KuroCloudGameContext)context).DesktopQueue = DesktopPages.CloudCommandAsync;
             await context.InitAsync();
         }
         var wavesCloudService = Instance.Host.Services.GetRequiredService<IWavesCloudGameService>();

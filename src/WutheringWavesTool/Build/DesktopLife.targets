@@ -1,0 +1,24 @@
+<Project>
+  <PropertyGroup>
+    <DesktopProject>$(MSBuildThisFileDirectory)..\..\Haiyu.DesktopLifeProgram\Haiyu.DesktopLifeProgram.csproj</DesktopProject>
+    <DesktopOutput>$(MSBuildProjectDirectory)\obj\DesktopLife\$(Configuration)\win-x64\</DesktopOutput>
+  </PropertyGroup>
+  <!-- 不在命令行传入全局 -p:PublishAot，避免传播到 netstandard2.0 的分析器项目触发 NETSDK1207；由后台项目自身按 Configuration 决定是否启用 AOT。 -->
+  <Target Name="BuildDesktopLife" BeforeTargets="PrepareForBuild" Condition="'$(DesignTimeBuild)' != 'true' and '$(BuildingProject)' != 'false'">
+    <Exec Command="dotnet publish &quot;$(DesktopProject)&quot; -c $(Configuration) -r win-x64 -o &quot;$(DesktopOutput).&quot; --self-contained true --nologo" />
+  </Target>
+  <Target Name="CopyDesktopLifeToOutput" AfterTargets="Build" DependsOnTargets="BuildDesktopLife" Condition="'$(DesignTimeBuild)' != 'true' and '$(BuildingProject)' != 'false'">
+    <ItemGroup>
+      <_DesktopLifeFiles Remove="@(_DesktopLifeFiles)" />
+      <_DesktopLifeFiles Include="$(DesktopOutput)**\*" Exclude="$(DesktopOutput)**\*.pdb" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_DesktopLifeFiles)" DestinationFiles="@(_DesktopLifeFiles->'$(OutDir)DesktopLife\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyDesktopLifeToPublish" AfterTargets="Publish" DependsOnTargets="BuildDesktopLife" Condition="'$(DesignTimeBuild)' != 'true' and '$(BuildingProject)' != 'false'">
+    <ItemGroup>
+      <_DesktopLifePublishFiles Remove="@(_DesktopLifePublishFiles)" />
+      <_DesktopLifePublishFiles Include="$(DesktopOutput)**\*" Exclude="$(DesktopOutput)**\*.pdb" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_DesktopLifePublishFiles)" DestinationFiles="@(_DesktopLifePublishFiles->'$(PublishDir)DesktopLife\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

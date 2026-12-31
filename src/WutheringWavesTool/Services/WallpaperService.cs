@@ -121,6 +121,7 @@ public class WallpaperService : IWallpaperService
     {
         if (ReferenceEquals(Media, media))
         {
+            media.SuspendForBackground(true);
             Media = null;
             this.mediaCacheUrl = null;
             this.mediaFallbackUrl = null;

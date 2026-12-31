@@ -89,7 +89,7 @@ public sealed partial class ToolkitViewModel : ViewModelBase
             {
                 moniter.Close();
             }
-            if (this.AppContext.ABIRuntimeService.Runtime != null)
+            if (Directory.Exists(target))
             {
                 await this.AppContext.WindowManager.Shell.TipShow.ShowMessageAsync(
                     LanguageService.GetString("Toolkit_WaitABIExit"),
@@ -480,6 +480,7 @@ public sealed partial class ToolkitViewModel : ViewModelBase
         var result1 = await this.AppContext.ABIRuntimeService.Initialize(
             AppSettings.ABIRuntimeSavePath
         );
+        if (!result1) return;
         var result = await this.AppContext.ABIRuntimeService.Runtime!.InvokeAsync<
             XboxExtOpenRequest,
             XboxReportProcess,

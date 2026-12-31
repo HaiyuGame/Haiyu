@@ -350,7 +350,7 @@ public sealed partial class WavesCloudGameService : IWavesCloudGameService
     public async Task CancelQueqeAsync(HttpClient client, CloudGameLoginSession session)
     {
         using var response = await client.GetAsync("GamePlay/CancelQueue");
-        var body = await response.Content.ReadAsStringAsync();
+        response.EnsureSuccessStatusCode();
     }
 
     public HttpRequestMessage BuildClientData(

@@ -11,6 +11,7 @@ partial class KuroGameContextBaseV2
         string? downloadFolder = null,
         GameResourceParameter? parameter = null
     ) =>
+        DesktopCommand != null ? DesktopCommand(new("update", downloadFolder, Selection: parameter)) :
         QueueResourceOperationAsync(
             selection => GetUpdateGameResourceAsync(selection),
             new InstallOption { DownloadFolder = downloadFolder },
@@ -21,6 +22,7 @@ partial class KuroGameContextBaseV2
         string? downloadFolder = null,
         GameResourceParameter? parameter = null
     ) =>
+        DesktopCommand != null ? DesktopCommand(new("preload", downloadFolder, Selection: parameter)) :
         QueueResourceOperationAsync(
             selection => GetGameProdownloadResourceAsync(selection),
             new InstallOption { IsProd = true, DownloadFolder = downloadFolder },
@@ -612,6 +614,7 @@ partial class KuroGameContextBaseV2
 
     public async Task AdvanceInstallGameResourceAsync(GameResourceParameter? parameter = null)
     {
+        if (DesktopCommand != null) { await DesktopCommand(new("advance", Selection: parameter)); return; }
         if (
             GameResourceProvider
             is Services.GameResourceProvider.BundleGameResourceProvider provider
@@ -636,6 +639,7 @@ partial class KuroGameContextBaseV2
         GameResourceParameter? parameter = null
     )
     {
+        if (DesktopCommand != null) { await DesktopCommand(new("install", Install: option, Selection: parameter)); return; }
         if (
             (option.IsProd || option.IsAdvance)
             && GameResourceProvider

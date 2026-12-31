@@ -120,6 +120,6 @@ public sealed partial class UpdateAppViewModel : DialogViewModelBase
         info.Verb = "runas";
         info.UseShellExecute = true;
         Process.Start(info);
-        Instance.Host.Services.GetRequiredService<WinUiApplicationHost>().RequestShutdown();
+        await global::Haiyu.Services.DesktopPages.ShutdownAllAsync();
     }
 }

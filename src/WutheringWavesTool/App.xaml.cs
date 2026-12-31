@@ -24,6 +24,7 @@ public partial class App : ClientApplication
     private readonly WinUiApplicationHost _applicationHost;
     private IScreenCaptureService? _screenCaptureService;
     private bool _launchStarted;
+    internal bool IsLaunchStarted => _launchStarted;
 
     public static string AppVersion => "1.6.1";
 
@@ -146,6 +147,12 @@ public partial class App : ClientApplication
         this.UnhandledException -= App_UnhandledException;
         if (!_launchStarted)
             return;
+        try
+        {
+            await global::Haiyu.Services.DesktopPages.CloudCommandAsync(null)
+                .WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        catch (Exception error) { Debug.WriteLine(error); }
         try
         {
             if (_screenCaptureService is IDisposable disposable)
