@@ -485,18 +485,20 @@
 
                                     <controls:InAppAcrylicVisual
                                         x:Name="PART_Backdrop"
+                                        Margin="1"
                                         HorizontalAlignment="Stretch"
                                         VerticalAlignment="Stretch"
-                                        CornerRadius="12"
+                                        CornerRadius="11"
                                         IsPointerSpotlightEnabled="True"
                                         SpotlightRadius="160" />
 
                                     <Border
                                         x:Name="PART_TintLayer"
+                                        Margin="1"
                                         HorizontalAlignment="Stretch"
                                         VerticalAlignment="Stretch"
                                         Background="{TemplateBinding Background}"
-                                        CornerRadius="12"
+                                        CornerRadius="11"
                                         IsHitTestVisible="False" />
 
                                     <Border
@@ -533,7 +535,7 @@
                                         VerticalAlignment="Stretch"
                                         BorderBrush="{TemplateBinding BorderBrush}"
                                         BorderThickness="1"
-                                        CornerRadius="15"
+                                        CornerRadius="12"
                                         IsHitTestVisible="False" />
                                 </Grid>
                             </Grid>

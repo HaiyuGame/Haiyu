@@ -1,5 +1,7 @@
 using System.Collections;
 
+using CommunityToolkit.WinUI;
+using CommunityToolkit.WinUI.Media;
 using Haiyu.Controls;
 using Haiyu.DynamicIsland.Helpers;
 
@@ -505,6 +507,7 @@ public partial class DynamicIslandControl : Control
         {
             RebuildAuraBrush();
             UpdateIdleDotThemeBrushes();
+            SyncShadowCornerRadius(_spring.CurrentCornerRadius);
         };
         KeyDown += OnControlKeyDown;
     }
@@ -1874,16 +1877,17 @@ public partial class DynamicIslandControl : Control
         _shell.Height = height;
 
         var cr = new CornerRadius(cornerRadius);
+        var innerCr = new CornerRadius(Math.Max(0.0, cornerRadius - 1.0));
         _shell.CornerRadius = cr;
 
         if (_backdrop is not null)
         {
-            _backdrop.CornerRadius = cr;
+            _backdrop.CornerRadius = innerCr;
         }
 
         if (_tintLayer is not null)
         {
-            _tintLayer.CornerRadius = cr;
+            _tintLayer.CornerRadius = innerCr;
         }
 
         if (_shellBorder is not null)
@@ -1895,6 +1899,8 @@ public partial class DynamicIslandControl : Control
         {
             _auraOverlay.CornerRadius = cr;
         }
+
+        SyncShadowCornerRadius(cornerRadius);
 
         if (_clipGeometry is not null)
         {
@@ -1910,6 +1916,14 @@ public partial class DynamicIslandControl : Control
 
         var shellVisual = ElementCompositionPreview.GetElementVisual(_shell);
         shellVisual.CenterPoint = new Vector3((float)(width * 0.5), 0f, 0f);
+    }
+
+    private void SyncShadowCornerRadius(double cornerRadius)
+    {
+        if (_shadowHost is not null && Effects.GetShadow(_shadowHost) is AttachedCardShadow shadow)
+        {
+            shadow.CornerRadius = cornerRadius;
+        }
     }
 
     private void OnSpringSettled()
