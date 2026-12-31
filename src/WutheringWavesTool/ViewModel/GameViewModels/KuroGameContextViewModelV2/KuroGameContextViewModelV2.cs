@@ -292,7 +292,20 @@ public abstract partial class KuroGameContextViewModelV2 : ViewModelBase, IHaiyu
                 name, WindowManager.Shell.GetWindow(), _pageEvents.Token);
             GameContext_RuntimeStateChanged(GameContext, GameContext.RuntimeState);
             CurrentProgressValue = 0;
-            ProgressState_OnProgressChanged(GameContext.ProgressState);
+            // 仅在存在进行中的任务状态时预先渲染，避免切回页面时重放旧的 None/GameExit/TipMessage 引发重复刷新。
+            if (
+                GameContext.ProgressState.LastArgs is
+                {
+                    Type: not (
+                        GameContextActionType.None
+                        or GameContextActionType.GameExit
+                        or GameContextActionType.TipMessage
+                    )
+                }
+            )
+            {
+                ProgressState_OnProgressChanged(GameContext.ProgressState);
+            }
             var dx11 = await GameContext.GameLocalConfig.GetConfigAsync(
                 GameLocalSettingName.IsDx11, token
             );

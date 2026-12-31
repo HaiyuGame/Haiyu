@@ -132,6 +132,7 @@ internal sealed class GameHub(IServiceProvider services)
         await game.InitAsync();
         var gate = new object();
         GameContextOutputArgs? progress = game.ProgressState.LastArgs;
+        long progressVersion = progress == null ? 0 : 1;
         static TransferState? Snapshot(Waves.Core.Common.DownloadState? state) =>
             state == null
                 ? null
@@ -146,7 +147,8 @@ internal sealed class GameHub(IServiceProvider services)
                     game.RuntimeState,
                     progress,
                     Snapshot(game.DownloadState),
-                    Snapshot(game.ProdDownloadState)
+                    Snapshot(game.ProdDownloadState),
+                    progressVersion
                 ),
                 DesktopJson.Default.DesktopState
             );
@@ -161,6 +163,7 @@ internal sealed class GameHub(IServiceProvider services)
             lock (gate)
             {
                 progress = value;
+                progressVersion++;
                 publisher.Publish(State());
             }
             return default;

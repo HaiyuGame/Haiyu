@@ -60,8 +60,10 @@ internal static class DesktopPages
 
     public static Task ObserveGameAsync(KuroGameContextBaseV2 context, string key,
         Microsoft.UI.Xaml.Window window, CancellationToken lifetime) =>
-        ObserveAsync("game", key, frame => context.ApplyDesktopStateAsync(JsonSerializer.Deserialize(
-            frame.Data!, DesktopJson.Default.DesktopState)!), window, lifetime);
+        ObserveAsync("game", key, frame => context.ApplyDesktopStateAsync(
+            JsonSerializer.Deserialize(frame.Data!, DesktopJson.Default.DesktopState)!,
+            frame.HostId,
+            frame.Kind == FrameKind.State), window, lifetime);
 
     public static Task CloudCommandAsync(CloudStart? start) => Client.CallAsync(
         new(FrameKind.Command, "cloud", start == null ? "cancel" : "start",
