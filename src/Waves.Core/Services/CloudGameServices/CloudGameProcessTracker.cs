@@ -8,6 +8,7 @@ public class CloudGameProcessTracker:TrackerBase<CloudGameProcessTracker, CloudM
     private DateTime lastTime;
 
     public CloudCoreType CoreType { get; private set; }
+    public string Message { get; private set; } = string.Empty;
     public BrowserSessionLaunchOptions QueueResult { get; private set; }
     public bool IsQueue { get; private set; }
     public int QueueQty { get; private set; }
@@ -32,6 +33,7 @@ public class CloudGameProcessTracker:TrackerBase<CloudGameProcessTracker, CloudM
             return;
         }
         this.CoreType = args.Type;
+        this.Message = args.Message ?? string.Empty;
         this.QueueResult = args.QueueResult;
         this.IsQueue = args.IsQueue;
         this.QueueQty = args.QueueQty;

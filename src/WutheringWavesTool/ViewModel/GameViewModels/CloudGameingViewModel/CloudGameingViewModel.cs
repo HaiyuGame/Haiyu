@@ -84,6 +84,7 @@ public sealed partial class CloudGameingViewModel:ViewModelBase
         await RequestExitAsync();
         this.KuroCloudGameContext.ClearWindow();
         this.KuroCloudGameContext.CloudGameEventPublisher.Publish(new(Waves.Core.Models.Enums.CloudCoreType.None));
+        _ = global::Haiyu.Services.DesktopPages.CloudAckAsync();
         this.KuroCloudGameContext.CloudGameProcessTracker.OnProgressChanged -= CloudGameProcessTracker_OnProgressChanged;
         this.ShowSystemCursor();
     }

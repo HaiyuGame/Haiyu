@@ -69,6 +69,17 @@ internal static class DesktopPages
         new(FrameKind.Command, "cloud", start == null ? "cancel" : "start",
             start == null ? null : JsonSerializer.SerializeToUtf8Bytes(start, DesktopJson.Default.CloudStart)));
 
+    public static async Task CloudAckAsync()
+    {
+        try
+        {
+            await Client.CallAsync(new(FrameKind.Command, "cloud", "ack"));
+        }
+        catch (Exception e) when (e is IOException or TimeoutException or OperationCanceledException)
+        {
+        }
+    }
+
     public static Task ObserveCloudAsync(global::Waves.Core.Contracts.CloudGame.IKuroCloudGameContext context,
         Microsoft.UI.Xaml.Window window, CancellationToken lifetime) =>
         ObserveAsync("cloud", "queue", frame => context.CloudGameProcessTracker.HandleEventAsync(

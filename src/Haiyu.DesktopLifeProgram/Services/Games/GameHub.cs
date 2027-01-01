@@ -23,6 +23,8 @@ internal sealed class GameHub(IServiceProvider services)
     );
 
     private readonly SemaphoreSlim cloudGate = new(1);
+    private readonly object cloudStateGate = new();
+    private CloudCoreType cloudLastType = CloudCoreType.None;
     private readonly StatePublisher cloudEvents = new(
         "cloud",
         "queue",
@@ -80,6 +82,23 @@ internal sealed class GameHub(IServiceProvider services)
         }
         if (frame.Key == "cancel")
             await CancelCloudAsync();
+        else if (frame.Key == "ack")
+        {
+            // 前端已消费一次性 OpeningWeb 或错误提示后将快照复位为 None，避免切页或重连时重放旧状态。
+            lock (cloudStateGate)
+            {
+                if (cloudLastType is CloudCoreType.OpeningWeb or CloudCoreType.Message)
+                {
+                    cloudLastType = CloudCoreType.None;
+                    cloudEvents.Publish(
+                        JsonSerializer.SerializeToUtf8Bytes(
+                            new CloudMessageArgs(CloudCoreType.None),
+                            DesktopJson.Default.CloudMessageArgs
+                        )
+                    );
+                }
+            }
+        }
         else if (frame.Key == "start")
         {
             var start = JsonSerializer.Deserialize(frame.Data!, DesktopJson.Default.CloudStart)!;
@@ -88,19 +107,36 @@ internal sealed class GameHub(IServiceProvider services)
             {
                 if (cloud == null)
                 {
-                    await services.GetRequiredService<IWavesCloudGameService>().InitAsync();
+                    // 后台不重复登录云游戏账号，避免顶掉前端会话；排队与取消仅使用前端传入的 start.Session。
                     var context = services.GetRequiredKeyedService<IKuroCloudGameContext>(
                         nameof(KuroCloudGameContext)
                     );
                     await context.InitAsync();
                     await context.CloudGameEventPublisher.SubscribeAsync(value =>
                     {
-                        cloudEvents.Publish(
-                            JsonSerializer.SerializeToUtf8Bytes(
+                        byte[] payload;
+                        var eventType = value.Type;
+                        try
+                        {
+                            payload = JsonSerializer.SerializeToUtf8Bytes(
                                 value,
                                 DesktopJson.Default.CloudMessageArgs
-                            )
-                        );
+                            );
+                        }
+                        catch (Exception ex)
+                        {
+                            Console.Error.WriteLine($"CloudMessageArgs serialize failed: {ex.GetType().Name}: {ex.Message}");
+                            eventType = CloudCoreType.Message;
+                            payload = JsonSerializer.SerializeToUtf8Bytes(
+                                CloudMessageArgs.CreateMessage($"云游戏状态序列化失败：{ex.Message}"),
+                                DesktopJson.Default.CloudMessageArgs
+                            );
+                        }
+                        lock (cloudStateGate)
+                        {
+                            cloudLastType = eventType;
+                            cloudEvents.Publish(payload);
+                        }
                         return default;
                     });
                     cloud = context;

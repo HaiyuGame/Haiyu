@@ -105,6 +105,7 @@ public sealed partial class WavesCloudGameViewModel : ViewModelBase
 
                 this.KuroCloudGameContext.SetGameingWindow((nint) window.GetWindowHandle(), title);
                 this._startBthActive = CloudGameUIActive.StopGame;
+                _ = global::Haiyu.Services.DesktopPages.CloudAckAsync();
             }
             else if (obj.CoreType == CloudCoreType.QueueUp)
             {
@@ -116,11 +117,28 @@ public sealed partial class WavesCloudGameViewModel : ViewModelBase
                 StartGameText = LanguageService.GetStringByText("停止排队");
                 this._startBthActive = CloudGameUIActive.QueueUp;
             }
+            else if (obj.CoreType == CloudCoreType.Message)
+            {
+                if (
+                    state.WindowHandle is null
+                    || state.WindowHandle == nint.MinValue
+                    || string.IsNullOrWhiteSpace(state.WindowTitleKey)
+                )
+                {
+                    this._startBthActive = CloudGameUIActive.StartGame;
+                    StartGameText = LanguageService.GetStringByText("进入游戏");
+                    BottomText = LanguageService.GetStringByText("准备就绪");
+                }
+                _ = global::Haiyu.Services.DesktopPages.CloudAckAsync();
+                if (!string.IsNullOrWhiteSpace(obj.Message))
+                    await ShowStartErrorAsync(obj.Message);
+            }
             else
             {
                 if (
-                    !(state.WindowHandle != null && state.WindowHandle != nint.MinValue)
-                    || !string.IsNullOrWhiteSpace(state.WindowTitleKey)
+                    state.WindowHandle is null
+                    || state.WindowHandle == nint.MinValue
+                    || string.IsNullOrWhiteSpace(state.WindowTitleKey)
                 )
                 {
                     this._startBthActive = CloudGameUIActive.StartGame;

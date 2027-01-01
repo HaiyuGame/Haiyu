@@ -159,6 +159,17 @@ public class KuroCloudGameContext : IKuroCloudGameContext
             _queqeTimer = new PeriodicTimer(System.TimeSpan.FromSeconds(2));
             _ = Task.Run(async () => await QueqeTask(session, paramData, launchOption));
         }
+        else
+        {
+            this.CloudGameEventPublisher.Publish(
+                new CloudMessageArgs(CloudCoreType.Message)
+                {
+                    Message = string.IsNullOrWhiteSpace(invokeResult.Msg)
+                        ? $"启动失败（错误码：{invokeResult.Code}）"
+                        : invokeResult.Msg,
+                }
+            );
+        }
     }
 
     public async Task StopQueueAsync()
@@ -305,13 +316,15 @@ public class KuroCloudGameContext : IKuroCloudGameContext
                     );
                     _lastQueueData = queueResult.Data;
                 }
-                if (queueResult.Code == 1724)
+                else
                 {
                     option.IsComplete = false;
                     this.CloudGameEventPublisher.Publish(
                         new(CloudCoreType.Message)
                         {
-                            Message = queueResult.Msg ?? "排队异常，请重试",
+                            Message = string.IsNullOrWhiteSpace(queueResult.Msg)
+                                ? $"排队异常（错误码：{queueResult.Code}），请重试"
+                                : queueResult.Msg,
                             QueueResult = option,
                         }
                     );

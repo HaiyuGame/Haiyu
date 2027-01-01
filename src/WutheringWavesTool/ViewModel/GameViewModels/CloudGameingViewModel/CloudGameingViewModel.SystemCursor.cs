@@ -140,6 +140,9 @@ partial class CloudGameingViewModel
     [DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int vKey);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT
     {
@@ -166,6 +169,7 @@ partial class CloudGameingViewModel
     private DispatcherTimer _cursorTimer;
     private DispatcherTimer _hotkeyTimer;
     private bool _f11WasDown;
+    private bool _isTogglingFullScreen;
     private bool _isBorderlessFullScreen;
     private Windows.Graphics.PointInt32 _windowedPosition;
     private Windows.Graphics.SizeInt32 _windowedSize;
@@ -326,11 +330,37 @@ partial class CloudGameingViewModel
         };
         _hotkeyTimer.Tick += async (_, _) =>
         {
+            if (!IsAlive || Window is null || _isTogglingFullScreen)
+            {
+                return;
+            }
+
+            var isForeground = WindowHandle != IntPtr.Zero
+                ? GetForegroundWindow() == WindowHandle
+                : _windowIsActive;
+            if (!isForeground)
+            {
+                _f11WasDown = false;
+                return;
+            }
+
             var f11Down = (GetAsyncKeyState(0x7A) & 0x8000) != 0;
             if (f11Down && !_f11WasDown)
             {
                 _f11WasDown = true;
-                await ToggleFullScreenAsync();
+                _isTogglingFullScreen = true;
+                try
+                {
+                    await ToggleFullScreenAsync();
+                }
+                catch (Exception ex)
+                {
+                    Logger.WriteError($"[CloudGame][F11] 全屏切换失败：{ex}");
+                }
+                finally
+                {
+                    _isTogglingFullScreen = false;
+                }
             }
             else if (!f11Down)
             {
@@ -342,23 +372,27 @@ partial class CloudGameingViewModel
 
     private async Task ToggleFullScreenAsync()
     {
-        if(this.Window.AppWindow == null)
+        var appWindow = this.Window?.AppWindow;
+        if (appWindow is null)
         {
             return;
         }
-        if(this.Window.AppWindow.Presenter.Kind == AppWindowPresenterKind.Overlapped)
+        if (appWindow.Presenter.Kind == AppWindowPresenterKind.Overlapped)
         {
-            this.Window.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Collapsed;
             this.TitleBarVisiblity = Visibility.Collapsed;
-            this.Window.SetWindowPresenter(AppWindowPresenterKind.FullScreen);
+            appWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         }
         else
         {
-            this.Window.AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+            // 先退出全屏 Presenter，再恢复自定义标题栏高度，避免在全屏状态下修改 TitleBar。
+            appWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
             this.TitleBarVisiblity = Visibility.Visible;
-            this.Window.SetWindowPresenter(AppWindowPresenterKind.Overlapped);
+            if (AppWindowTitleBar.IsCustomizationSupported())
+            {
+                appWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+            }
         }
-        await SyncBridgeResolutionAsync();
+        await SyncBridgeResolutionAsync("fullscreen-toggle");
     }
 
     private Task RefreshBridgeAfterFullscreenAsync()
@@ -388,7 +422,7 @@ partial class CloudGameingViewModel
                 (() => {
                     try {
                         if (window.__KURO_STREAM_CONTROL__?.getRenderDiagnostic) {
-                            return JSON.stringify(window.__KURO_STREAM_CONTROL__.getRenderDiagnostic({{System.Text.Json.JsonSerializer.Serialize(stage)}}));
+                            return JSON.stringify(window.__KURO_STREAM_CONTROL__.getRenderDiagnostic({{System.Text.Json.JsonSerializer.Serialize(stage, CloudGameContext.Default.String)}}));
                         }
                     } catch (e) {
                         /* fall through */
@@ -408,7 +442,7 @@ partial class CloudGameingViewModel
                     };
                     const surface = document.getElementById('kuro-stream-surface');
                     return JSON.stringify({
-                        stage: {{System.Text.Json.JsonSerializer.Serialize(stage)}},
+                        stage: {{System.Text.Json.JsonSerializer.Serialize(stage, CloudGameContext.Default.String)}},
                         href: location.href,
                         visibility: document.visibilityState,
                         focused: document.hasFocus(),

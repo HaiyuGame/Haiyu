@@ -125,7 +125,14 @@ partial class CloudGameingViewModel
             return;
         }
 
-        var quality = Option.Quality;
+        var quality = Option?.Quality;
+        if (fullQualityResync && quality is null)
+        {
+            Logger.WriteWarning(
+                $"[CloudGame][Size] SyncBridgeResolution skipped reason={reason}: Quality=null"
+            );
+            return;
+        }
         Logger.WriteInfo(
             $"[CloudGame][Size] SyncBridgeResolution begin reason={reason} fullQuality={fullQualityResync}"
         );
@@ -133,7 +140,7 @@ partial class CloudGameingViewModel
         var script = fullQualityResync
             ? $$"""
                 (() => {
-                    const reason = {{System.Text.Json.JsonSerializer.Serialize(reason)}};
+                    const reason = {{System.Text.Json.JsonSerializer.Serialize(reason, CloudGameContext.Default.String)}};
                     const diag = () => {
                         try { return window.__KURO_STREAM_CONTROL__?.getRenderDiagnostic?.(reason) || null; }
                         catch (e) { return { error: String(e) }; }
@@ -168,7 +175,7 @@ partial class CloudGameingViewModel
                 """
             : $$"""
                 (() => {
-                    const reason = {{System.Text.Json.JsonSerializer.Serialize(reason)}};
+                    const reason = {{System.Text.Json.JsonSerializer.Serialize(reason, CloudGameContext.Default.String)}};
                     const control = window.__KURO_STREAM_CONTROL__;
                     const sdk = window.__KURO_STREAM_SDK__ || window.WLCG;
                     // Do NOT dispatch a synthetic 'resize' here — that re-enters the JS
@@ -248,6 +255,7 @@ partial class CloudGameingViewModel
         KuroCloudGameContext.CloudGameEventPublisher.Publish(
             new(Waves.Core.Models.Enums.CloudCoreType.None)
         );
+        _ = global::Haiyu.Services.DesktopPages.CloudAckAsync();
         try
         {
             WebView2?.Close();
