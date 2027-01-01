@@ -28,13 +28,13 @@ internal sealed class DirData
     {
         var c = new ByteCursor(dirData, 0, dirData.Length);
         if ((ulong) dirData.Length != head.DirDataRawSize)
-            throw new InvalidDataException($"{diffName}：dirData 解压后长度不符。");
+            throw new DiffPatchException(DiffErrorCode.LoadDirDataError, $"{diffName}：dirData 解压后长度不符。");
 
-        // Decode each block directly into its final array (no cloned path block or combined array).
+        // 将各数据块直接解码到最终数组（避免克隆路径块或合并数组）。
         static int Count(ulong value, long remaining, string field)
         {
             if (value > int.MaxValue || value > (ulong) remaining)
-                throw new InvalidDataException($"dirData {field} 数量超出数据边界。");
+                throw new DiffPatchException(DiffErrorCode.LoadDirDataError, $"dirData {field} 数量超出数据边界。");
             return (int) value;
         }
 
@@ -140,7 +140,8 @@ internal sealed class DirData
         var newExecuteList = ReadIncList(head.NewExecuteCount, head.NewPathCount, "newExecuteList");
 
         if ((ulong) c.Remaining != head.PrivateReservedDataSize)
-            throw new InvalidDataException(
+            throw new DiffPatchException(
+                DiffErrorCode.LoadDirDataError,
                 $"{diffName}：dirData 尾部长度 {c.Remaining} != privateReservedDataSize {head.PrivateReservedDataSize}。");
 
         return new DirData

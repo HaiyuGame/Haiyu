@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Text;
+using Waves.Diff.Codecs;
 
 namespace Waves.Diff;
 
@@ -22,7 +23,7 @@ internal sealed class Hdiff19Head
     public required ulong OldRefSize { get; init; }          // savedOldRefSize，须等于内嵌 HDIFF13 的 oldDataSize
     public required ulong NewRefFileCount { get; init; }
     public required ulong NewRefSize { get; init; }          // savedNewRefSize，须等于内嵌 HDIFF13 的 newDataSize
-    public required ulong SamePairCount { get; init; }       // \"copy from old count\"
+    public required ulong SamePairCount { get; init; }       // 从旧目录直接拷贝的文件数量
     public required ulong CopySize { get; init; }            // samePair 文件总字节数
     public required ulong NewExecuteCount { get; init; }
     public required ulong PrivateReservedDataSize { get; init; }
@@ -96,23 +97,25 @@ internal sealed class Hdiff19Head
 
 
         if (!c.ReadSpan(8).SequenceEqual("HDIFF19&"u8))
-            throw new InvalidDataException($"{diffName}：不是 HDIFF19 目录差分文件。");
+            throw new DiffPatchException(DiffErrorCode.DirDiffInfoError, $"{diffName}：不是 HDIFF19 目录差分文件。");
 
         string compressType = c.ReadUntil((byte) '&');
         string checksumType = c.ReadUntil(0);
-        if (compressType != "zstd" && compressType != "")
-            throw new NotSupportedException(
-                $"{diffName}：压缩类型 \"{compressType}\" 不受支持（生产 krpdiff 仅使用 zstd）。");
+        if (!DecompressorFactory.IsSupported(compressType))
+            throw new DiffPatchException(
+                DiffErrorCode.UnsupportedCompression,
+                $"{diffName}：压缩类型 \"{compressType}\" 不受支持。");
 
         Span<ulong> v = stackalloc ulong[19];
         for (int i = 0; i < 19; i++)
             v[i] = c.Unpack(0).Value;
 
         foreach (ulong value in v)
-            if (value > long.MaxValue) throw new InvalidDataException($"{diffName}：header size overflow.");
+            if (value > long.MaxValue)
+                throw new DiffPatchException(DiffErrorCode.DirDiffInfoError, $"{diffName}：header size overflow.");
         ulong byteSize = v[18];
         if (byteSize > 16 || 4 * byteSize > (ulong) c.Remaining)
-            throw new InvalidDataException($"{diffName}：checksum size out of range.");
+            throw new DiffPatchException(DiffErrorCode.DirDiffInfoError, $"{diffName}：checksum size out of range.");
         var checksums = new byte[4][];
         for (int i = 0; i < 4; i++)
             checksums[i] = c.ReadBytes((int) byteSize);
@@ -122,16 +125,18 @@ internal sealed class Hdiff19Head
         long dirDataFileSize = (long) (v[17] != 0 ? v[17] : v[16]);
         if (dirDataFileSize > fileSize - dirDataStart || v[14] > (ulong) (fileSize - dirDataStart - dirDataFileSize) ||
             v[15] > (ulong) (fileSize - dirDataStart - dirDataFileSize) - v[14])
-            throw new InvalidDataException($"{diffName}：directory region out of range.");
-        if (compressType == "" && v[17] != 0) throw new InvalidDataException("Missing compression type.");
+            throw new DiffPatchException(DiffErrorCode.DirDiffInfoError, $"{diffName}：directory region out of range.");
+        if (compressType == "" && v[17] != 0)
+            throw new DiffPatchException(DiffErrorCode.DirDiffInfoError, "Missing compression type.");
         long dirDataEnd = dirDataStart + dirDataFileSize;
         long singleDiffStart = dirDataEnd + (long) v[14] + (long) v[15];
         long singleDiffEnd = fileSize;
 
         if (v[0] > 1 || v[1] > 1)
-            throw new InvalidDataException($"{diffName}：路径 isDir 标志越界。");
+            throw new DiffPatchException(DiffErrorCode.DirDiffInfoError, $"{diffName}：路径 isDir 标志越界。");
         if (singleDiffStart >= singleDiffEnd)
-            throw new InvalidDataException(
+            throw new DiffPatchException(
+                DiffErrorCode.DirDiffInfoError,
                 $"{diffName}：内嵌单文件 diff 区域 [{singleDiffStart},{singleDiffEnd}) 越界（文件 {fileSize} 字节）。");
 
         return new Hdiff19Head

@@ -6,7 +6,7 @@ namespace Waves.Diff;
 /// </summary>
 public readonly struct DiffProgress
 {
-    /// <summary>Completed is reported only after validation, flushing and output publication succeed.</summary>
+    /// <summary>仅在校验、刷新缓冲并完成输出提交成功后才会上报 Completed。</summary>
     public DiffPatchStage Stage { get; init; }
     public bool IsCompleted => Stage == DiffPatchStage.Completed;
     public required ulong FileTotalCount { get; init; }
@@ -21,4 +21,7 @@ public readonly struct DiffProgress
     /// 该值不依赖系统进程 I/O 计数器；开始阶段可能为 0。
     /// </summary>
     public double SpeedValue { get; init; }
+
+    /// <summary>当前正在拷贝或合并的文件相对路径（可选）。</summary>
+    public string? CurrentFilePath { get; init; }
 }

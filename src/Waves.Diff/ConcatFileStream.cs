@@ -1,12 +1,12 @@
 namespace Waves.Diff;
 
-/// <summary>A seekable, read-only logical stream with a bounded 16-member LRU handle cache.</summary>
+/// <summary>可寻址的只读逻辑拼接流，内置有界 LRU 句柄缓存（默认 16 个成员，最小 8 个）。</summary>
 internal sealed class ConcatFileStream : Stream
 {
-    private readonly (string Path, long Size, long Offset)[] _parts;
+    private readonly (string Path, long Size, long Offset, bool IsMissing)[] _parts;
     private readonly bool _asynchronous;
-    private const int MaxOpenParts = 16;
-    private readonly Dictionary<int, LinkedListNode<(int Index, FileStream Stream)>> _openParts = new(MaxOpenParts);
+    private readonly int _maxOpenParts;
+    private readonly Dictionary<int, LinkedListNode<(int Index, FileStream Stream)>> _openParts;
     private readonly LinkedList<(int Index, FileStream Stream)> _lru = new();
     private FileStream? _current;
     private int _currentIndex = -1;
@@ -23,19 +23,30 @@ internal sealed class ConcatFileStream : Stream
         set { ThrowIfDisposed(); ArgumentOutOfRangeException.ThrowIfNegative(value); _position = value; }
     }
 
-    public ConcatFileStream(IReadOnlyList<string> paths, IReadOnlyList<long> sizes, bool asynchronous = false)
+    public ConcatFileStream(
+        IReadOnlyList<string> paths,
+        IReadOnlyList<long> sizes,
+        bool asynchronous = false,
+        int maxOpenParts = 16,
+        bool[]? missingMembers = null
+    )
     {
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(sizes);
         if (paths.Count != sizes.Count) throw new ArgumentException("paths 与 sizes 数量不一致。");
+        if (missingMembers != null && missingMembers.Length != paths.Count)
+            throw new ArgumentException("missingMembers 与 paths 数量不一致。", nameof(missingMembers));
+        _maxOpenParts = Math.Max(8, maxOpenParts);
+        _openParts = new Dictionary<int, LinkedListNode<(int Index, FileStream Stream)>>(_maxOpenParts);
         _asynchronous = asynchronous;
-        _parts = new (string, long, long)[paths.Count];
+        _parts = new (string, long, long, bool)[paths.Count];
         long offset = 0;
         for (int i = 0; i < paths.Count; i++)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(sizes[i]);
             ArgumentNullException.ThrowIfNull(paths[i]);
-            _parts[i] = (paths[i], sizes[i], offset);
+            bool isMissing = missingMembers?[i] ?? false;
+            _parts[i] = (paths[i], sizes[i], offset, isMissing);
             offset = checked(offset + sizes[i]);
         }
         Length = offset;
@@ -56,9 +67,18 @@ internal sealed class ConcatFileStream : Stream
         {
             int index = FindPart(_position);
             var part = _parts[index];
+            long offsetInPart = _position - part.Offset;
+            int length = (int) Math.Min(want - total, part.Size - offsetInPart);
+            if (part.IsMissing)
+            {
+                // 对齐库洛 sub_140003EE0 / sub_140003EC0：缺失的 oldRef 返回全零占位字节。
+                buffer.Slice(total, length).Clear();
+                total += length;
+                _position += length;
+                continue;
+            }
             var stream = OpenPart(index);
-            stream.Position = _position - part.Offset;
-            int length = (int) Math.Min(want - total, part.Size - stream.Position);
+            stream.Position = offsetInPart;
             int got = stream.Read(buffer.Slice(total, length));
             if (got == 0) throw new EndOfStreamException("拼接流成员文件读取不完整。");
             total += got;
@@ -84,9 +104,17 @@ internal sealed class ConcatFileStream : Stream
             cancellationToken.ThrowIfCancellationRequested();
             int index = FindPart(_position);
             var part = _parts[index];
+            long offsetInPart = _position - part.Offset;
+            int length = (int) Math.Min(want - total, part.Size - offsetInPart);
+            if (part.IsMissing)
+            {
+                buffer.Span.Slice(total, length).Clear();
+                total += length;
+                _position += length;
+                continue;
+            }
             var stream = OpenPart(index);
-            stream.Position = _position - part.Offset;
-            int length = (int) Math.Min(want - total, part.Size - stream.Position);
+            stream.Position = offsetInPart;
             int got = await stream.ReadAsync(buffer.Slice(total, length), cancellationToken).ConfigureAwait(false);
             if (got == 0) throw new EndOfStreamException("拼接流成员文件读取不完整。");
             total += got;
@@ -106,27 +134,18 @@ internal sealed class ConcatFileStream : Stream
             _currentIndex = index;
             return _current;
         }
-        // Open before eviction: an inaccessible member must not discard a usable cached handle.
-        // Each retained member has a 64 KiB buffer, bounded to 1 MiB for the entire cache.
+        // 先打开再淘汰：若目标成员不可访问，不应丢弃已有可用的缓存句柄。
         var stream = new FileStream(_parts[index].Path, FileMode.Open, FileAccess.Read, FileShare.Read,
             64 * 1024, FileOptions.SequentialScan | (_asynchronous ? FileOptions.Asynchronous : FileOptions.None));
-        try
+        if (_openParts.Count == _maxOpenParts)
         {
-            if (_openParts.Count == MaxOpenParts)
-            {
-                var victim = _lru.Last!;
-                victim.Value.Stream.Dispose();
-                _openParts.Remove(victim.Value.Index);
-                _lru.RemoveLast();
-            }
-            var node = _lru.AddFirst((index, stream));
-            _openParts.Add(index, node);
+            var victim = _lru.Last!;
+            victim.Value.Stream.Dispose();
+            _openParts.Remove(victim.Value.Index);
+            _lru.RemoveLast();
         }
-        catch
-        {
-            stream.Dispose();
-            throw;
-        }
+        var node = _lru.AddFirst((index, stream));
+        _openParts.Add(index, node);
         _current = stream;
         _currentIndex = index;
         return stream;

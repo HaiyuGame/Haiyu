@@ -1,12 +1,12 @@
 using System.Buffers;
-using ZstdNet;
+using Waves.Diff.Codecs;
 
 namespace Waves.Diff;
 
 /// <summary>
-/// HDIFFSF20 single-compressed-stream patching; step metadata is memory-bounded.
-/// Binary semantics: sub_140012B90 (header), sub_140012EF0 (steps/covers),
-/// sub_140012D20 (alternating zero/literal delta runs). Caller streams remain open.
+/// HDIFFSF20 单压缩流差分合并；步骤元数据受内存上限约束。
+/// 二进制语义：sub_140012B90（文件头）、sub_140012EF0（步骤/覆盖区）、
+/// sub_140012D20（交替零/字面量差分游程）。调用方传入的流保持打开状态。
 /// </summary>
 internal sealed class HdiffSf20Patcher
 {
@@ -23,7 +23,8 @@ internal sealed class HdiffSf20Patcher
         Stream oldStream, Stream outStream, Action<ulong>? onProgress, CancellationToken ct) =>
         Run(diffFile, diffName, start, end, oldStream, outStream, onProgress, ct, true);
 
-    private static InvalidDataException Invalid(string message) => new("HDIFFSF20: " + message);
+    private static DiffPatchException Invalid(string message, DiffErrorCode code = DiffErrorCode.SingleStreamPatchError) =>
+        new(code, "HDIFFSF20: " + message);
 
     private static async Task<Head> ReadHead(Stream file, long start, long end, bool asynchronous, CancellationToken ct)
     {
@@ -37,7 +38,8 @@ internal sealed class HdiffSf20Patcher
             var cursor = new ByteCursor(buffer, 0, count);
             if (!cursor.ReadSpan(10).SequenceEqual("HDIFFSF20&"u8)) throw Invalid("invalid magic.");
             string compression = cursor.ReadUntil(0);
-            if (compression is not ("" or "zstd")) throw new NotSupportedException($"HDIFFSF20 compression '{compression}'.");
+            if (!DecompressorFactory.IsSupported(compression))
+                throw new DiffPatchException(DiffErrorCode.UnsupportedCompression, $"HDIFFSF20 compression '{compression}'.");
             long Size()
             {
                 ulong value = cursor.Unpack(0).Value;
@@ -61,9 +63,9 @@ internal sealed class HdiffSf20Patcher
     {
         ct.ThrowIfCancellationRequested();
         Head h = await ReadHead(diffFile, start, end, asynchronous, ct).ConfigureAwait(false);
-        if (oldStream.Length != h.OldSize) throw Invalid($"{diffName}: old data size mismatch.");
+        if (oldStream.Length != h.OldSize) throw Invalid($"{diffName}: old data size mismatch.", DiffErrorCode.DataSizeMismatch);
         using var region = new RegionStream(diffFile, h.BodyStart, end - h.BodyStart);
-        using Stream body = h.CompressedSize == 0 ? region : new DecompressionStream(region);
+        using Stream body = h.CompressedSize == 0 ? region : DecompressorFactory.Create(h.Compression, region, h.RawSize);
         using var input = new Reader(body, h.RawSize, asynchronous, ct);
         byte[] transfer = ArrayPool<byte>.Shared.Rent(CopySize);
         long newEnd = 0, oldEnd = 0, coverCount = h.Covers;
@@ -90,7 +92,7 @@ internal sealed class HdiffSf20Patcher
                     }
                     else
                     {
-                        // Large valid steps spill rather than allocating attacker-controlled sizes.
+                        // 合法的大步骤溢写到临时文件，避免按外部输入直接分配超大内存。
                         storage = new FileStream(Path.Combine(Path.GetTempPath(), "waves-sf-" + Guid.NewGuid().ToString("N")),
                             FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 64 * 1024,
                             FileOptions.DeleteOnClose | (asynchronous ? FileOptions.Asynchronous : FileOptions.None));
@@ -285,8 +287,8 @@ internal sealed class HdiffSf20Patcher
         public async ValueTask EnsureDrained()
         {
             if (_remaining != 0) throw Invalid("unused RLE run.");
-            // Upstream finishAppend emits an initial zero run even when no cover bytes exist.
-            // Empty trailing runs are complete encodings; any remaining nonempty run is invalid.
+            // 上游 finishAppend 即使没有覆盖字节也会发出初始零游程。
+            // 末尾的空游程视为合法结束；若仍存在非空游程则判定为无效。
             while (input.Remaining > 0)
             {
                 _zero = !_zero;

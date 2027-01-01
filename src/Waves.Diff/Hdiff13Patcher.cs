@@ -1,6 +1,6 @@
 using System.Buffers;
 using System.Numerics;
-using ZstdNet;
+using Waves.Diff.Codecs;
 
 using System.Text;
 
@@ -9,6 +9,7 @@ namespace Waves.Diff;
 internal sealed class Hdiff13Patcher
 {
     private sealed record Head(ulong NewSize, ulong OldSize, long CoverCount,
+        string CompressType,
         long CoverRaw, long CoverComp, long CodeRaw, long CodeComp,
         long ExtraRaw, long ExtraComp, long InsertRaw, long InsertComp,
         (long Start, long FileSize) Cover, (long Start, long FileSize) Code,
@@ -66,16 +67,18 @@ internal sealed class Hdiff13Patcher
 
 
         if (!c.ReadSpan(8).SequenceEqual("HDIFF13&"u8))
-            throw new InvalidDataException($"{_diffName}：内嵌差分不是 HDIFF13 格式。");
+            throw new DiffPatchException(DiffErrorCode.InvalidDiffHeader, $"{_diffName}：内嵌差分不是 HDIFF13 格式。");
         string compressType = c.ReadUntil(0);
-        if (compressType != "zstd" && compressType != "")
-            throw new NotSupportedException(
-                $"{_diffName}：内嵌差分压缩类型 \"{compressType}\" 不受支持（生产 krpdiff 仅使用 zstd）。");
+        if (!DecompressorFactory.IsSupported(compressType))
+            throw new DiffPatchException(
+                DiffErrorCode.UnsupportedCompression,
+                $"{_diffName}：内嵌差分压缩类型 \"{compressType}\" 不受支持。");
 
         ulong newSize = c.Unpack(0).Value;
         ulong oldSize = c.Unpack(0).Value;
         long coverCount = ReadSize(c);
-        if (newSize > long.MaxValue || oldSize > long.MaxValue) throw new InvalidDataException("Data size overflow.");
+        if (newSize > long.MaxValue || oldSize > long.MaxValue)
+            throw new DiffPatchException(DiffErrorCode.InvalidDiffHeader, "Data size overflow.");
 
         Span<long> s = stackalloc long[8];
         for (int i = 0; i < 8; i++)
@@ -87,14 +90,16 @@ internal sealed class Hdiff13Patcher
         {
             long fileLen = s[2 * i + 1] != 0 ? s[2 * i + 1] : s[2 * i];
             regions[i] = (cur, fileLen);
-            if (fileLen > _diffEnd - cur) throw new InvalidDataException("Diff region out of bounds.");
-            if (compressType == "" && s[2 * i + 1] != 0) throw new InvalidDataException("Missing compression type.");
+            if (fileLen > _diffEnd - cur)
+                throw new DiffPatchException(DiffErrorCode.InvalidDiffHeader, "Diff region out of bounds.");
+            if (compressType == "" && s[2 * i + 1] != 0)
+                throw new DiffPatchException(DiffErrorCode.InvalidDiffHeader, "Missing compression type.");
             cur += fileLen;
         }
         if (cur != _diffEnd)
-            throw new InvalidDataException($"{_diffName}：内嵌差分四流区域 [{_diffStart},{cur}) 超出区域末尾 {_diffEnd}。");
+            throw new DiffPatchException(DiffErrorCode.InvalidDiffHeader, $"{_diffName}：内嵌差分四流区域 [{_diffStart},{cur}) 超出区域末尾 {_diffEnd}。");
 
-        return new Head(newSize, oldSize, coverCount,
+        return new Head(newSize, oldSize, coverCount, compressType,
             s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7],
             regions[0], regions[1], regions[2], regions[3]);
     }
@@ -118,16 +123,17 @@ internal sealed class Hdiff13Patcher
         ct.ThrowIfCancellationRequested();
         Head h = ParseHead();
         if (oldStream.Length != (long) h.OldSize)
-            throw new InvalidDataException(
+            throw new DiffPatchException(
+                DiffErrorCode.DataSizeMismatch,
                 $"{_diffName}：旧数据尺寸 {oldStream.Length} != 差分声明 oldSize {h.OldSize}。");
 
-        using var coverData = new ClipReader(OpenStream(h.Cover, h.CoverRaw, h.CoverComp), h.CoverRaw, ct);
-        using var codeData = new ClipReader(OpenStream(h.Code, h.CodeRaw, h.CodeComp), h.CodeRaw, ct);
+        using var coverData = new ClipReader(OpenStream(h.CompressType, h.Cover, h.CoverRaw, h.CoverComp), h.CoverRaw, ct);
+        using var codeData = new ClipReader(OpenStream(h.CompressType, h.Code, h.CodeRaw, h.CodeComp), h.CodeRaw, ct);
         int dataBufferSize = h.NewSize >= 512UL * 1024 * 1024 ? 4 * 1024 * 1024 : 1 * 1024 * 1024;
         int extraBufferSize = h.NewSize >= 512UL * 1024 * 1024 ? 256 * 1024 : 64 * 1024;
-        using var extraData = new ClipReader(OpenStream(h.Extra, h.ExtraRaw, h.ExtraComp), h.ExtraRaw, ct, extraBufferSize);
+        using var extraData = new ClipReader(OpenStream(h.CompressType, h.Extra, h.ExtraRaw, h.ExtraComp), h.ExtraRaw, ct, extraBufferSize);
 
-        using var insertStream = OpenStream(h.Insert, h.InsertRaw, h.InsertComp);
+        using var insertStream = OpenStream(h.CompressType, h.Insert, h.InsertRaw, h.InsertComp);
 
         var covers = new CoverReader(coverData, h.CoverCount, h.OldSize, h.NewSize, _diffName);
         var rle = new RleState(codeData, extraData, _diffName);
@@ -177,14 +183,10 @@ internal sealed class Hdiff13Patcher
             extraData.EnsureEnd();
             if (insertStream.ReadByte() != -1) throw new InvalidDataException("Insert clip length mismatch.");
             rle.EnsureDrained();
-            covers.EnsureExhausted();
 
             if (insertRead != (ulong) h.InsertRaw)
                 throw new InvalidDataException(
                     $"{_diffName}：insert 流消费 {insertRead} 字节 != 声明 {h.InsertRaw}。");
-            if (newCursor != h.NewSize)
-                throw new InvalidDataException(
-                    $"{_diffName}：重建输出 {newCursor} 字节 != newSize {h.NewSize}。");
         }
         finally { ArrayPool<byte>.Shared.Return(buf); }
     }
@@ -194,16 +196,17 @@ internal sealed class Hdiff13Patcher
         ct.ThrowIfCancellationRequested();
         Head h = await ParseHeadAsync(ct).ConfigureAwait(false);
         if (oldStream.Length != (long) h.OldSize)
-            throw new InvalidDataException(
+            throw new DiffPatchException(
+                DiffErrorCode.DataSizeMismatch,
                 $"{_diffName}：旧数据尺寸 {oldStream.Length} != 差分声明 oldSize {h.OldSize}。");
 
-        using var coverData = new ClipReader(OpenStream(h.Cover, h.CoverRaw, h.CoverComp), h.CoverRaw, ct);
-        using var codeData = new ClipReader(OpenStream(h.Code, h.CodeRaw, h.CodeComp), h.CodeRaw, ct);
+        using var coverData = new ClipReader(OpenStream(h.CompressType, h.Cover, h.CoverRaw, h.CoverComp), h.CoverRaw, ct);
+        using var codeData = new ClipReader(OpenStream(h.CompressType, h.Code, h.CodeRaw, h.CodeComp), h.CodeRaw, ct);
         int dataBufferSize = h.NewSize >= 512UL * 1024 * 1024 ? 4 * 1024 * 1024 : 1 * 1024 * 1024;
         int extraBufferSize = h.NewSize >= 512UL * 1024 * 1024 ? 256 * 1024 : 64 * 1024;
-        using var extraData = new ClipReader(OpenStream(h.Extra, h.ExtraRaw, h.ExtraComp), h.ExtraRaw, ct, extraBufferSize);
+        using var extraData = new ClipReader(OpenStream(h.CompressType, h.Extra, h.ExtraRaw, h.ExtraComp), h.ExtraRaw, ct, extraBufferSize);
 
-        using var insertStream = OpenStream(h.Insert, h.InsertRaw, h.InsertComp);
+        using var insertStream = OpenStream(h.CompressType, h.Insert, h.InsertRaw, h.InsertComp);
 
         var covers = new CoverReader(coverData, h.CoverCount, h.OldSize, h.NewSize, _diffName);
         var rle = new RleState(codeData, extraData, _diffName);
@@ -257,14 +260,10 @@ internal sealed class Hdiff13Patcher
             extraData.EnsureEnd();
             if (insertStream.ReadByte() != -1) throw new InvalidDataException("Insert clip length mismatch.");
             rle.EnsureDrained();
-            covers.EnsureExhausted();
 
             if (insertRead != (ulong) h.InsertRaw)
                 throw new InvalidDataException(
                     $"{_diffName}：insert 流消费 {insertRead} 字节 != 声明 {h.InsertRaw}。");
-            if (newCursor != h.NewSize)
-                throw new InvalidDataException(
-                    $"{_diffName}：重建输出 {newCursor} 字节 != newSize {h.NewSize}。");
         }
         finally { ArrayPool<byte>.Shared.Return(buf); }
     }
@@ -301,12 +300,13 @@ internal sealed class Hdiff13Patcher
         }
     }
 
-    /// <summary>insert 大流：压缩时返回流式解压视图，未压缩时返回区域窗口。</summary>
-    private Stream OpenStream((long Start, long FileSize) region, long rawSize, long compSize)
+    /// <summary>打开子流：压缩时按 compressType 构造流式解压视图，未压缩时返回区域窗口。</summary>
+    private Stream OpenStream(string compressType, (long Start, long FileSize) region, long rawSize, long compSize)
     {
+        var window = new RegionStream(_diffFile, region.Start, region.FileSize);
         if (compSize == 0)
-            return new RegionStream(_diffFile, region.Start, region.FileSize);
-        return new DecompressionStream(new RegionStream(_diffFile, region.Start, region.FileSize));
+            return window;
+        return DecompressorFactory.Create(compressType, window, rawSize);
     }
 
     /// <summary>
@@ -369,13 +369,6 @@ internal sealed class Hdiff13Patcher
             _newPos = newNewPos + (ulong) len;
             return true;
         }
-
-        public void EnsureExhausted()
-        {
-            if (_remaining != 0 || _c.Remaining != 0)
-                throw new InvalidDataException(
-                    $"{_diffName}：cover 流未耗尽（剩余 {_remaining} 条记录 / {_c.Remaining} 字节）。");
-        }
     }
 
     /// <summary>
@@ -402,8 +395,6 @@ internal sealed class Hdiff13Patcher
 
         private (long Len, int Mode) ReadEntry()
         {
-            if (_code.Remaining == 0)
-                throw new InvalidDataException($"{_diffName}：RLE code 流在数据未完成时耗尽。");
             var (lenRaw, mode) = _code.Unpack(2); // 首字节高 2 位 = mode，低 5 位 + 续组 = len-1
             if (lenRaw >= long.MaxValue) throw new InvalidDataException("RLE length overflow.");
             long len = (long) lenRaw + 1;

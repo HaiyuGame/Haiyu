@@ -194,7 +194,7 @@ public sealed partial class InstallKrdiffGroupResource : IProgressSetup, IAsyncD
                 }
                 algorithmWatch.Stop();
                 algorithmElapsed += algorithmWatch.Elapsed;
-                if ((isPreview && diffValue == -1) || (!isPreview && diffValue == 106))
+                if (diffValue == 106)
                 {
                     Logger.WriteError($"补丁失败，退出码 {diffValue}，跳过当前补丁并保留版本记录：{krdiffPath}");
                     allPatched = false;

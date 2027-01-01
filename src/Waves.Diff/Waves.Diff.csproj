@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="SharpCompress" Version="1.0.0" />
     <PackageReference Include="ZstdNet" Version="1.6.0" />
   </ItemGroup>
 

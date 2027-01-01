@@ -15,7 +15,11 @@ public class DiffDecompressManagerV2
     public string NewFolder { get; }
     public string DiffFile { get; }
 
-    public async Task<int> StartAsync(IProgress<KrDiffDecompressResult> progress, Action<Exception>? onError = null)
+    public async Task<int> StartAsync(
+        IProgress<KrDiffDecompressResult> progress,
+        Action<Exception>? onError = null,
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
@@ -36,22 +40,30 @@ public class DiffDecompressManagerV2
                     );
                 }
             );
-            DiffPatcher.PatchDirectory(
-                OldFolder,
-                DiffFile,
-                NewFolder,
-                (s) =>
-                {
-                    inProgress.Report(s);
-                }
-            );
-            return await Task.FromResult(0);
+            await DiffPatcher
+                .PatchDirectoryAsync(
+                    OldFolder,
+                    DiffFile,
+                    NewFolder,
+                    DiffPatchOptions.KuroCompat,
+                    (s) =>
+                    {
+                        inProgress.Report(s);
+                    },
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
+            return 0;
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
         }
         catch (Exception ex)
         {
             Debug.WriteLine(ex);
             onError?.Invoke(ex);
-            return await Task.FromResult(-1);
+            return (int)DiffErrorCodeMapper.FromException(ex);
         }
     }
 }
