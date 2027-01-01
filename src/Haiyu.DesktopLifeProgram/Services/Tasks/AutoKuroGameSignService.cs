@@ -42,6 +42,14 @@ public sealed class AutoKuroGameSignService : TimedTaskServiceBase, ITaskName
 
     public override async Task InvokeAsync(CancellationToken token = default)
     {
+        Publisher.Publish(
+            new()
+            {
+                Message = "开始执行签到任务",
+                Level = SystemMessageLevel.Success,
+                Delay = 5,
+            }
+        );
         int successCount = 0;
         int errorCount = 0;
         var accounts = await _kuroAccountService.GetUsersAsync();

@@ -72,6 +72,7 @@ public class AppContext<T> : IAppContext<T>
             catch (Exception ex) { }
             WindowManager.Shell.GetWindow().Activate();
             _ = ListenAsync(_controls.Token);
+            _ = ListenSystemNotificationsAsync(_controls.Token);
             await InitGameCoreAsync();
             await CreateJumpListAsync();
         }
@@ -101,8 +102,12 @@ public class AppContext<T> : IAppContext<T>
         {
             try
             {
-                await foreach (var message in DesktopPages.Client.ReadAsync(
-                    new(global::Haiyu.IPC.Models.FrameKind.Subscribe, "ui", "window"), token))
+                await foreach (
+                    var message in DesktopPages.Client.ReadAsync(
+                        new(global::Haiyu.IPC.Models.FrameKind.Subscribe, "ui", "window"),
+                        token
+                    )
+                )
                 {
                     if (message.Key == "show")
                     {
@@ -110,8 +115,12 @@ public class AppContext<T> : IAppContext<T>
                         shell?.TryInvoke(() =>
                         {
                             var win = shell.GetWindow();
-                            if (win.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presenter
-                                && presenter.State == Microsoft.UI.Windowing.OverlappedPresenterState.Minimized)
+                            if (
+                                win.AppWindow.Presenter
+                                    is Microsoft.UI.Windowing.OverlappedPresenter presenter
+                                && presenter.State
+                                    == Microsoft.UI.Windowing.OverlappedPresenterState.Minimized
+                            )
                                 presenter.Restore();
                             shell.Show();
                             win.Activate();
@@ -119,16 +128,94 @@ public class AppContext<T> : IAppContext<T>
                     }
                     else if (message.Key is "exit" or "shutdown")
                     {
-                        Instance.Host.Services.GetRequiredService<WinUiApplicationHost>().RequestShutdown();
+                        Instance
+                            .Host.Services.GetRequiredService<WinUiApplicationHost>()
+                            .RequestShutdown();
                         return;
                     }
                 }
             }
-            catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                return;
+            }
             catch (Exception ex)
             {
                 LoggerService.WriteError(ex.Message);
-                if (!token.IsCancellationRequested) await Task.Delay(1000);
+                if (!token.IsCancellationRequested)
+                    await Task.Delay(1000);
+            }
+        }
+    }
+
+    private async Task ListenSystemNotificationsAsync(CancellationToken token)
+    {
+        var publisher = Instance.Host.Services.GetRequiredService<SystemEventPublisher>();
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                await foreach (
+                    var message in DesktopPages.Client.ReadAsync(
+                        new(global::Haiyu.IPC.Models.FrameKind.Subscribe, "system", "events"),
+                        token
+                    )
+                )
+                {
+                    if (
+                        message.Kind != global::Haiyu.IPC.Models.FrameKind.Event
+                        || message.Data is null
+                    )
+                    {
+                        continue;
+                    }
+
+                    var payload = global::Haiyu.IPC.Models.SystemNotificationPayload.FromBytes(
+                        message.Data
+                    );
+                    if (payload is null)
+                    {
+                        continue;
+                    }
+
+                    var level = payload.Level switch
+                    {
+                        (int)SystemMessageLevel.Success => SystemMessageLevel.Success,
+                        (int)SystemMessageLevel.Warning => SystemMessageLevel.Warning,
+                        (int)SystemMessageLevel.Error => SystemMessageLevel.Error,
+                        _ => SystemMessageLevel.Info,
+                    };
+
+                    publisher.Publish(
+                        new SystemMessagerModel
+                        {
+                            Title = payload.Title,
+                            Message = payload.Message,
+                            Level = level,
+                            Delay = payload.Delay,
+                            Time = payload.Time,
+                        }
+                    );
+                }
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception ex)
+            {
+                LoggerService.WriteError(ex.Message);
+                if (!token.IsCancellationRequested)
+                {
+                    try
+                    {
+                        await Task.Delay(1000, token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        return;
+                    }
+                }
             }
         }
     }

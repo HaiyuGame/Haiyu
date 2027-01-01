@@ -3,14 +3,15 @@ namespace Waves.Core.Services;
 /// <summary>
 /// 系统消息
 /// </summary>
-public class SystemEventPublisher : EventPublishBase<SystemMessagerModel>,
+public class SystemEventPublisher
+    : EventPublishBase<SystemMessagerModel>,
         IGameEventPublisher<SystemMessagerModel>,
         IAsyncDisposable,
         IPublisher
 {
     public override async ValueTask<IGameEventSubscription> SubscribeAsync(
-       Func<SystemMessagerModel, ValueTask> handler
-   )
+        Func<SystemMessagerModel, ValueTask> handler
+    )
     {
         if (_isDisposed)
             throw new ObjectDisposedException(nameof(CloudGameEventPublisher));
@@ -26,5 +27,4 @@ public class SystemEventPublisher : EventPublishBase<SystemMessagerModel>,
         );
         return new SubscriptionToken<SystemEventPublisher>(this, id, cts);
     }
-
 }

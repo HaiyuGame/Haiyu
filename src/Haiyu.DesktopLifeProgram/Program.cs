@@ -1,4 +1,5 @@
 using Haiyu.DesktopLifeProgram.Services.Games;
+using Haiyu.DesktopLifeProgram.Services.Notifications;
 using Haiyu.DesktopLifeProgram.Services.Tasks;
 using Haiyu.DesktopLifeProgram.Services.Tray;
 using Haiyu.DesktopLifeProgram.Services.Verification;
@@ -6,6 +7,7 @@ using Haiyu.DesktopLifeProgram.Transport;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Waves.Core;
+using Waves.Core.Services;
 
 var instance = args switch
 {
@@ -27,7 +29,11 @@ Waves.Core.GameContext.GameContextFactory.GameBassPath =
         ? Waves.Settings.AppSettings.BassFolder
         : Path.Combine(Path.GetTempPath(), "HaiyuIPCTest", instance);
 var builder = Host.CreateApplicationBuilder();
-builder.Services.AddSingleton(_ => new ScheduleRegistry(instance != "Main", instance == "Main"));
+builder.Services.AddSingleton(s => new ScheduleRegistry(
+    s.GetRequiredService<SystemEventPublisher>(),
+    instance != "Main",
+    instance == "Main"
+));
 builder.Services.AddSingleton<VerificationJobs>();
 builder.Services.AddSingleton<GrayExtension.GrayOpenService>().AddGameContext();
 builder.Services.AddSingleton(_ => new Waves.Core.Contracts.CloudConfigManager(
@@ -42,11 +48,14 @@ builder.Services.AddSingleton(_ => new Haiyu.DesktopLifeProgram.Services.Abi.Abi
     instance == "Main" ? null : Path.Combine(Path.GetTempPath(), "HaiyuIPCTest", instance, "abi")
 ));
 builder.Services.AddSingleton<TrayService>();
+builder.Services.AddSingleton<SystemNotificationBridge>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<SystemNotificationBridge>());
 builder.Services.AddHostedService(sp => new ScopedHost(
     instance,
     sp.GetRequiredService<GameHub>(),
     sp.GetRequiredService<Haiyu.DesktopLifeProgram.Services.Abi.AbiHost>(),
-    sp.GetRequiredService<TrayService>()
+    sp.GetRequiredService<TrayService>(),
+    sp.GetRequiredService<SystemNotificationBridge>()
 ));
 builder.Services.AddHostedService(sp => new LifeServer(
     instance,

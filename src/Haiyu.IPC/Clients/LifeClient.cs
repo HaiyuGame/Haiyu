@@ -82,7 +82,6 @@ public sealed class LifeClient(string instance = "Main") : IDisposable
         CancellationToken token = default
     ) => Send(new(Guid.NewGuid(), LifeAction.TaskCancel, null, operation, null, null, id), token);
 
-    // 不占用命令管道等待长任务。重连后只接受同一后台、同一次操作的结果。
     public async Task<ScheduledTaskState> WaitForTaskAsync(
         LifeReply reply,
         CancellationToken token = default

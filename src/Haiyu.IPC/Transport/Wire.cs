@@ -16,6 +16,7 @@ internal static class Wire
         MemoryPackFormatterProvider.Register<ScheduledTaskState>();
         MemoryPackFormatterProvider.Register<LifeSnapshot>();
         MemoryPackFormatterProvider.Register<LifeReply>();
+        MemoryPackFormatterProvider.Register<SystemNotificationPayload>();
     }
 
     internal static string Name(string instance, bool events)

@@ -16,7 +16,7 @@ internal sealed class ScheduleRegistry : IAsyncDisposable
     private readonly List<Task> pending = new();
     public object Gate { get; } = new();
 
-    public ScheduleRegistry(bool isolated, bool enabled)
+    public ScheduleRegistry(SystemEventPublisher systemEvent, bool isolated, bool enabled)
     {
         if (isolated)
         {
@@ -29,7 +29,7 @@ internal sealed class ScheduleRegistry : IAsyncDisposable
         logger.InitLogger(AppSettings.LogPath, Serilog.RollingInterval.Day);
         var accounts = new KuroAccountService(logger, new AppSettings());
         client = new(new SystemProxySettings());
-        var publisher = new SystemEventPublisher();
+        var publisher = systemEvent;
         Add(new AutoKuroGameSignService(publisher, logger, accounts, client));
         Add(new AutoKuroClientSignService(publisher, logger, accounts, client));
     }
@@ -69,7 +69,7 @@ internal sealed class ScheduleRegistry : IAsyncDisposable
             _ = current.CancelAsync();
             return null;
         }
-        if (state.Busy || (state.Running && request.Action != LifeAction.TaskStop))
+        if (state.Busy || (state.Running && request.Action == LifeAction.TaskStart))
             return "Busy";
         var service = services[id];
         if (request.Action == LifeAction.TaskInvoke)

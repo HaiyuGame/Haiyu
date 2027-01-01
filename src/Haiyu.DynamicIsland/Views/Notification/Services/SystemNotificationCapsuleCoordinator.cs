@@ -32,7 +32,8 @@ public sealed class SystemNotificationCapsuleCoordinator : IDynamicIslandCoordin
     )
     {
         _islandService = islandService ?? throw new ArgumentNullException(nameof(islandService));
-        _systemEventPublisher = systemEventPublisher ?? throw new ArgumentNullException(nameof(systemEventPublisher));
+        _systemEventPublisher =
+            systemEventPublisher ?? throw new ArgumentNullException(nameof(systemEventPublisher));
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
 
         _ = SubscribeAsync();
@@ -100,8 +101,11 @@ public sealed class SystemNotificationCapsuleCoordinator : IDynamicIslandCoordin
         AttachCapsule(capsule);
         capsule.EnqueueMessage(model);
 
-        bool keepReadingState = isNotificationCurrentlyShown
-            && _islandService.CurrentState is DynamicIslandState.Expanded or DynamicIslandState.Extended;
+        bool keepReadingState =
+            isNotificationCurrentlyShown
+            && _islandService.CurrentState
+                is DynamicIslandState.Expanded
+                    or DynamicIslandState.Extended;
 
         if (!keepReadingState)
         {
@@ -151,16 +155,18 @@ public sealed class SystemNotificationCapsuleCoordinator : IDynamicIslandCoordin
 
         if (wasNotificationCurrent)
         {
-            bool canRestorePrevious = !string.IsNullOrEmpty(restoreId)
+            bool canRestorePrevious =
+                !string.IsNullOrEmpty(restoreId)
                 && _islandService.ActiveItems.Any(item =>
                     string.Equals(item.Id, restoreId, StringComparison.Ordinal)
                 );
 
             if (canRestorePrevious)
             {
-                var targetState = restoreState == DynamicIslandState.Hidden
-                    ? DynamicIslandState.Compact
-                    : restoreState;
+                var targetState =
+                    restoreState == DynamicIslandState.Hidden
+                        ? DynamicIslandState.Compact
+                        : restoreState;
                 _islandService.SwitchTo(restoreId!, targetState);
             }
             else if (_islandService.ActiveItems.Count > 1)
