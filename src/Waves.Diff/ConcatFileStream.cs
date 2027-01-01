@@ -135,8 +135,9 @@ internal sealed class ConcatFileStream : Stream
             return _current;
         }
         // 先打开再淘汰：若目标成员不可访问，不应丢弃已有可用的缓存句柄。
+        int streamBufferSize = (int) Math.Clamp(_parts[index].Size, 1L, 4096L);
         var stream = new FileStream(_parts[index].Path, FileMode.Open, FileAccess.Read, FileShare.Read,
-            64 * 1024, FileOptions.SequentialScan | (_asynchronous ? FileOptions.Asynchronous : FileOptions.None));
+            streamBufferSize, FileOptions.SequentialScan | (_asynchronous ? FileOptions.Asynchronous : FileOptions.None));
         if (_openParts.Count == _maxOpenParts)
         {
             var victim = _lru.Last!;

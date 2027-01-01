@@ -29,7 +29,7 @@ internal static class DecompressorFactory
             return compressType switch
             {
                 "" => compressedRegion,
-                "zstd" => new DecompressionStream(compressedRegion),
+                "zstd" => new DecompressionStream(compressedRegion, ComputeZstdInputBufferSize(compressedRegion)),
                 "zlib" or "pzlib" => new ZlibHdiffStream(compressedRegion),
                 "bz2" or "bzip2" or "pbz2" or "pbzip2" => new Bzip2HdiffStream(compressedRegion, padZeroOnEof),
                 "lzma" => CreateLzmaStream(compressedRegion, rawSize),
@@ -46,6 +46,12 @@ internal static class DecompressorFactory
             throw new DiffPatchException(DiffErrorCode.DecompressOpenError, $"Failed to initialize '{compressType}' decompressor.", innerException: ex);
         }
     }
+
+    /// <summary>计算 zstd 解压输入缓冲大小，限制在 [1 KB, 64 KB] 以避免落入大对象堆（LOH）。</summary>
+    internal static int ComputeZstdInputBufferSize(Stream stream) =>
+        stream.CanSeek
+            ? (int)Math.Clamp(stream.Length - stream.Position, 1024L, 64L * 1024)
+            : 64 * 1024;
 
     /// <summary>对齐 hpatchz sub_140009A20：1 字节 propsSize + propsSize 字节（前 5 字节为 LZMA 属性）。</summary>
     private static Stream CreateLzmaStream(Stream compressedRegion, long rawSize)

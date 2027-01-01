@@ -11,7 +11,7 @@ namespace Waves.Diff;
 /// </summary>
 internal static class BsdiffPatcher
 {
-    private const int ChunkSize = 256 * 1024;
+    private const int ChunkSize = 64 * 1024;
 
     internal readonly record struct Head(
         bool IsEndsley,
@@ -120,8 +120,9 @@ internal static class BsdiffPatcher
             extraStream = new Bzip2HdiffStream(new RegionStream(diffFile, extraStart, extraLen), padZeroOnEof: true);
         }
 
-        byte[] oldBuf = ArrayPool<byte>.Shared.Rent(ChunkSize);
-        byte[] diffBuf = ArrayPool<byte>.Shared.Rent(ChunkSize);
+        int chunkSize = (int)Math.Clamp(head.NewSize, 4096L, ChunkSize);
+        byte[] oldBuf = ArrayPool<byte>.Shared.Rent(chunkSize);
+        byte[] diffBuf = ArrayPool<byte>.Shared.Rent(chunkSize);
         byte[] ctrlBuf = new byte[24];
         try
         {
@@ -146,7 +147,7 @@ internal static class BsdiffPatcher
                 while (remain > 0)
                 {
                     ct.ThrowIfCancellationRequested();
-                    int n = (int)Math.Min(ChunkSize, remain);
+                    int n = (int)Math.Min(chunkSize, remain);
                     oldStream.Position = oldPos;
                     if (asynchronous)
                         await oldStream.ReadExactlyAsync(oldBuf.AsMemory(0, n), ct).ConfigureAwait(false);
@@ -176,7 +177,7 @@ internal static class BsdiffPatcher
                 while (remain > 0)
                 {
                     ct.ThrowIfCancellationRequested();
-                    int n = (int)Math.Min(ChunkSize, remain);
+                    int n = (int)Math.Min(chunkSize, remain);
                     ReadFully(extraStream, diffBuf, n);
                     if (asynchronous)
                         await outStream.WriteAsync(diffBuf.AsMemory(0, n), ct).ConfigureAwait(false);

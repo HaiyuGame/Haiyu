@@ -24,10 +24,13 @@ internal sealed class DirData
     /// <summary>需要可执行位的新路径索引（增量列表）。</summary>
     public required ulong[] NewExecuteList { get; init; }
 
-    public static DirData Parse(byte[] dirData, Hdiff19Head head, string diffName)
+    public static DirData Parse(byte[] dirData, Hdiff19Head head, string diffName) =>
+        Parse(dirData, dirData.Length, head, diffName);
+
+    public static DirData Parse(byte[] dirData, int length, Hdiff19Head head, string diffName)
     {
-        var c = new ByteCursor(dirData, 0, dirData.Length);
-        if ((ulong) dirData.Length != head.DirDataRawSize)
+        var c = new ByteCursor(dirData, 0, length);
+        if ((ulong) length != head.DirDataRawSize)
             throw new DiffPatchException(DiffErrorCode.LoadDirDataError, $"{diffName}：dirData 解压后长度不符。");
 
         // 将各数据块直接解码到最终数组（避免克隆路径块或合并数组）。

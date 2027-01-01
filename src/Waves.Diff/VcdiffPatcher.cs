@@ -223,9 +223,11 @@ internal static class VcdiffPatcher
         long pos = head.WindowsStart;
         long totalWritten = 0;
         long[] near = new long[4];
-        long[] same = new long[3 * 256];
+        long[] same = ArrayPool<long>.Shared.Rent(3 * 256);
 
         byte[] adlerBuf = new byte[4];
+        try
+        {
         while (pos < end)
         {
             ct.ThrowIfCancellationRequested();
@@ -312,7 +314,7 @@ internal static class VcdiffPatcher
                 }
 
                 Array.Clear(near);
-                Array.Clear(same);
+                Array.Clear(same, 0, 3 * 256);
                 int nextNear = 0;
                 int winPos = 0;
 
@@ -369,6 +371,11 @@ internal static class VcdiffPatcher
             }
 
             pos = deltaStart + deltaLen;
+        }
+        }
+        finally
+        {
+            ArrayPool<long>.Shared.Return(same);
         }
     }
 

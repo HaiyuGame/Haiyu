@@ -33,7 +33,7 @@ internal sealed class Hdiff19Patcher
         Action<DiffProgress>? onProgress,
         CancellationToken ct,
         Hdiff19Head? head = null,
-        byte[]? dirData = null,
+        (byte[] Buffer, int Length)? dirData = null,
         DiffPatchOptions? options = null
     )
     {
@@ -85,7 +85,16 @@ internal sealed class Hdiff19Patcher
                     DiffErrorCode.ChecksumSetError,
                     $"{diffFile}：校验字节长度 {_head.ChecksumByteSize} != {_head.ChecksumType} 的 {_checksumProto.Size}。"
                 );
-            _dir = DirData.Parse(dirData ?? LoadDirData(), _head, diffFile);
+            (byte[] Buffer, int Length) loaded = dirData ?? LoadDirData();
+            try
+            {
+                _dir = DirData.Parse(loaded.Buffer, loaded.Length, _head, diffFile);
+            }
+            finally
+            {
+                if (dirData is null && loaded.Buffer.Length > 0)
+                    ArrayPool<byte>.Shared.Return(loaded.Buffer);
+            }
             if (
                 SumSizes(_dir.OldRefSizeList) != _head.OldRefSize
                 || SumSizes(_dir.NewRefSizeList) != _head.NewRefSize
@@ -202,12 +211,20 @@ internal sealed class Hdiff19Patcher
         ct.ThrowIfCancellationRequested();
         var head = await Hdiff19Head.ParseAsync(diffFile, ct).ConfigureAwait(false);
         var data = await LoadDirDataAsync(diffFile, head, ct).ConfigureAwait(false);
-        await new Hdiff19Patcher(oldRoot, diffFile, newRoot, onProgress, ct, head, data, options)
-            .RunAsync(true)
-            .ConfigureAwait(false);
+        try
+        {
+            await new Hdiff19Patcher(oldRoot, diffFile, newRoot, onProgress, ct, head, data, options)
+                .RunAsync(true)
+                .ConfigureAwait(false);
+        }
+        finally
+        {
+            if (data.Buffer.Length > 0)
+                ArrayPool<byte>.Shared.Return(data.Buffer);
+        }
     }
 
-    private const int BufferSize = 128 * 1024;
+    private const int BufferSize = 64 * 1024;
     private static StringComparer PathComparer =>
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
@@ -226,7 +243,7 @@ internal sealed class Hdiff19Patcher
             }
         );
 
-    private static FileStream OpenWrite(string path, bool asyncIo) =>
+    private static FileStream OpenWrite(string path, bool asyncIo, long expectedSize = 64 * 1024) =>
         new(
             path,
             new FileStreamOptions
@@ -234,14 +251,14 @@ internal sealed class Hdiff19Patcher
                 Mode = FileMode.Create,
                 Access = FileAccess.Write,
                 Share = FileShare.None,
-                BufferSize = 64 * 1024,
+                BufferSize = (int)Math.Clamp(expectedSize, 1L, 64L * 1024),
                 Options =
                     FileOptions.SequentialScan
                     | (asyncIo ? FileOptions.Asynchronous : FileOptions.None),
             }
         );
 
-    private static FileStream OpenResume(string path, bool asyncIo) =>
+    private static FileStream OpenResume(string path, bool asyncIo, long expectedSize = 64 * 1024) =>
         new(
             path,
             new FileStreamOptions
@@ -249,7 +266,7 @@ internal sealed class Hdiff19Patcher
                 Mode = FileMode.Open,
                 Access = FileAccess.ReadWrite,
                 Share = FileShare.None,
-                BufferSize = 64 * 1024,
+                BufferSize = (int)Math.Clamp(expectedSize, 1L, 64L * 1024),
                 Options =
                     FileOptions.RandomAccess
                     | (asyncIo ? FileOptions.Asynchronous : FileOptions.None),
@@ -259,33 +276,43 @@ internal sealed class Hdiff19Patcher
     private static string TemporaryPath(string path) =>
         path + ".hdiff." + Guid.NewGuid().ToString("N") + ".tmp";
 
-    private byte[] LoadDirData()
+    private (byte[] Buffer, int Length) LoadDirData()
     {
         _ct.ThrowIfCancellationRequested();
         using var fs = OpenRead(_diffFile, false);
         using var region = new RegionStream(fs, _head.DirDataStart, _head.DirDataFileSize);
-        var raw = new byte[checked((int)_head.DirDataRawSize)];
-        if (_head.DirDataCompSize == 0)
+        int rawLength = checked((int)_head.DirDataRawSize);
+        byte[] raw = rawLength == 0 ? [] : ArrayPool<byte>.Shared.Rent(rawLength);
+        try
         {
-            region.ReadExactly(raw);
-            return raw;
-        }
-        using var ds = DecompressorFactory.Create(_head.CompressType, region, raw.Length);
-        int done = 0;
-        while (done < raw.Length)
-        {
-            _ct.ThrowIfCancellationRequested();
-            int n = ds.Read(raw, done, Math.Min(BufferSize, raw.Length - done));
-            if (n == 0)
+            if (_head.DirDataCompSize == 0)
+            {
+                region.ReadExactly(raw.AsSpan(0, rawLength));
+                return (raw, rawLength);
+            }
+            using var ds = DecompressorFactory.Create(_head.CompressType, region, rawLength);
+            int done = 0;
+            while (done < rawLength)
+            {
+                _ct.ThrowIfCancellationRequested();
+                int n = ds.Read(raw, done, Math.Min(BufferSize, rawLength - done));
+                if (n == 0)
+                    throw new DiffPatchException(DiffErrorCode.LoadDirDataError, $"{_diffFile}：dirData 解压长度与声明不符。");
+                done += n;
+            }
+            if (ds.ReadByte() != -1)
                 throw new DiffPatchException(DiffErrorCode.LoadDirDataError, $"{_diffFile}：dirData 解压长度与声明不符。");
-            done += n;
+            return (raw, rawLength);
         }
-        if (ds.ReadByte() != -1)
-            throw new DiffPatchException(DiffErrorCode.LoadDirDataError, $"{_diffFile}：dirData 解压长度与声明不符。");
-        return raw;
+        catch
+        {
+            if (raw.Length > 0)
+                ArrayPool<byte>.Shared.Return(raw);
+            throw;
+        }
     }
 
-    private static async Task<byte[]> LoadDirDataAsync(
+    private static async Task<(byte[] Buffer, int Length)> LoadDirDataAsync(
         string path,
         Hdiff19Head head,
         CancellationToken ct
@@ -294,28 +321,58 @@ internal sealed class Hdiff19Patcher
         ct.ThrowIfCancellationRequested();
         await using var file = OpenRead(path, true);
         using var region = new RegionStream(file, head.DirDataStart, head.DirDataFileSize);
-        var raw = new byte[checked((int)head.DirDataRawSize)];
-        using Stream decoded =
-            head.DirDataCompSize == 0
-                ? region
-                : DecompressorFactory.Create(head.CompressType, region, raw.Length);
-        for (int offset = 0; offset < raw.Length; )
+        int rawLength = checked((int)head.DirDataRawSize);
+        byte[] raw = rawLength == 0 ? [] : ArrayPool<byte>.Shared.Rent(rawLength);
+        try
         {
-            int count = Math.Min(BufferSize, raw.Length - offset);
-            int n = await decoded.ReadAsync(raw.AsMemory(offset, count), ct).ConfigureAwait(false);
-            if (n == 0)
+            using Stream decoded =
+                head.DirDataCompSize == 0
+                    ? region
+                    : DecompressorFactory.Create(head.CompressType, region, rawLength);
+            for (int offset = 0; offset < rawLength; )
+            {
+                int count = Math.Min(BufferSize, rawLength - offset);
+                int n = await decoded.ReadAsync(raw.AsMemory(offset, count), ct).ConfigureAwait(false);
+                if (n == 0)
+                    throw new DiffPatchException(DiffErrorCode.LoadDirDataError, $"{path}：dirData 解压长度与声明不符。");
+                offset += n;
+            }
+            if (decoded.ReadByte() != -1)
                 throw new DiffPatchException(DiffErrorCode.LoadDirDataError, $"{path}：dirData 解压长度与声明不符。");
-            offset += n;
+            return (raw, rawLength);
         }
-        var tail = new byte[1];
-        if (await decoded.ReadAsync(tail, ct).ConfigureAwait(false) != 0)
-            throw new DiffPatchException(DiffErrorCode.LoadDirDataError, $"{path}：dirData 解压长度与声明不符。");
-        return raw;
+        catch
+        {
+            if (raw.Length > 0)
+                ArrayPool<byte>.Shared.Return(raw);
+            throw;
+        }
+    }
+
+    internal static bool PathsCanOverlap(string oldRoot, string writeRoot, bool isEmptyOldRoot, bool hasStagingRoot)
+    {
+        if (isEmptyOldRoot || hasStagingRoot)
+            return false;
+        if (PathComparer.Equals(oldRoot, writeRoot))
+            return true;
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        return IsDirectoryPrefix(oldRoot, writeRoot, comparison)
+            || IsDirectoryPrefix(writeRoot, oldRoot, comparison);
+
+        static bool IsDirectoryPrefix(string parent, string child, StringComparison cmp)
+        {
+            if (child.Length <= parent.Length)
+                return false;
+            return child.StartsWith(parent, cmp)
+                && (parent.EndsWith(Path.DirectorySeparatorChar) || child[parent.Length] == Path.DirectorySeparatorChar);
+        }
     }
 
     private async Task RunAsync(bool asyncIo)
     {
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
+        byte[]? buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
         var pendingRenames = new List<(string Temp, string Final)>();
         bool anyHashMismatch = false;
         string? firstMismatchMessage = null;
@@ -357,18 +414,6 @@ internal sealed class Hdiff19Patcher
                 );
 
             var unchangedOutputs = new bool[_dir.NewPaths.Length];
-            var refSpecs = new (string Path, string Relative, ulong Size, ulong Hash)[_dir.NewRefList.Length];
-            for (int i = 0; i < refSpecs.Length; i++)
-            {
-                string relative = _dir.NewPaths[(int)_dir.NewRefList[i]];
-                refSpecs[i] = (
-                    ResolveOutputPath(_writeRoot, relative),
-                    relative,
-                    _dir.NewRefSizeList[i],
-                    _dir.NewRefHashList[i]
-                );
-            }
-
             var fileNodes = new bool[_dir.NewPaths.Length];
             foreach (var idx in _dir.NewRefList)
                 fileNodes[(int)idx] = true;
@@ -387,21 +432,28 @@ internal sealed class Hdiff19Patcher
                 _onProgress
             );
 
-            var oldRefSet = new HashSet<string>(PathComparer);
-            for (int i = 0; i < oldRefPaths.Length; i++)
-                if (!missingOldRefs[i])
-                    oldRefSet.Add(oldRefPaths[i]);
-            foreach (var (_, oi) in _dir.SamePairs)
-                oldRefSet.Add(ResolveOldPath(_dir.OldPaths[(int)oi]));
+            HashSet<string>? oldRefSet = null;
+            if (PathsCanOverlap(_oldRoot, _writeRoot, _isEmptyOldRoot, _stagingRoot != null))
+            {
+                oldRefSet = new HashSet<string>(PathComparer);
+                for (int i = 0; i < oldRefPaths.Length; i++)
+                    if (missingOldRefs is null || !missingOldRefs[i])
+                        oldRefSet.Add(oldRefPaths[i]);
+                foreach (var (_, oi) in _dir.SamePairs)
+                    oldRefSet.Add(ResolveOldPath(_dir.OldPaths[(int)oi]));
+            }
+
+            var createdDirs = new HashSet<string>(PathComparer);
+            void EnsureDir(string? dir)
+            {
+                if (!string.IsNullOrEmpty(dir) && createdDirs.Add(dir))
+                    Directory.CreateDirectory(dir);
+            }
 
             if (_head.NewPathIsDir)
-                Directory.CreateDirectory(_writeRoot);
+                EnsureDir(_writeRoot);
             else
-            {
-                string? parent = Path.GetDirectoryName(_writeRoot);
-                if (!string.IsNullOrEmpty(parent))
-                    Directory.CreateDirectory(parent);
-            }
+                EnsureDir(Path.GetDirectoryName(_writeRoot));
 
             for (int i = 0; i < _dir.NewPaths.Length; i++)
             {
@@ -414,24 +466,20 @@ internal sealed class Hdiff19Patcher
                 {
                     if (isDirectory)
                         throw new DiffPatchException(DiffErrorCode.LoadDirDataError, "File index refers to a directory path.");
-                    string? parent = Path.GetDirectoryName(full);
-                    if (!string.IsNullOrEmpty(parent))
-                        Directory.CreateDirectory(parent);
+                    EnsureDir(Path.GetDirectoryName(full));
                 }
                 else if (isDirectory)
                 {
-                    Directory.CreateDirectory(full);
+                    EnsureDir(full);
                 }
                 else
                 {
                     // sub_140005090：未被引用的且不以分隔符结尾的路径视为空文件。
-                    string? parent = Path.GetDirectoryName(full);
-                    if (!string.IsNullOrEmpty(parent))
-                        Directory.CreateDirectory(parent);
-                    string writePath = oldRefSet.Contains(full) ? TemporaryPath(full) : full;
+                    EnsureDir(Path.GetDirectoryName(full));
+                    string writePath = oldRefSet?.Contains(full) == true ? TemporaryPath(full) : full;
                     if (writePath != full)
                         pendingRenames.Add((writePath, full));
-                    using var empty = OpenWrite(writePath, asyncIo);
+                    using var empty = OpenWrite(writePath, asyncIo, expectedSize: 0);
                 }
             }
 
@@ -471,10 +519,10 @@ internal sealed class Hdiff19Patcher
                     unchangedOutputs[(int)ni] = unchanged;
                     if (!unchanged)
                     {
-                        writePath = oldRefSet.Contains(dst) ? TemporaryPath(dst) : dst;
+                        writePath = oldRefSet?.Contains(dst) == true ? TemporaryPath(dst) : dst;
                         if (writePath != dst)
                             pendingRenames.Add((writePath, dst));
-                        output = OpenWrite(writePath, asyncIo);
+                        output = OpenWrite(writePath, asyncIo, expectedSize: remain);
                     }
                     while (remain > 0)
                     {
@@ -524,10 +572,18 @@ internal sealed class Hdiff19Patcher
                     "copyData(samePair) 校验失败"
                 );
 
+            // 进入单文件补丁前先归还复制阶段缓冲，降低峰值内存占用。
+            ArrayPool<byte>.Shared.Return(buffer);
+            buffer = null;
+
+            long[] oldRefSizes = new long[_dir.OldRefSizeList.Length];
+            for (int i = 0; i < oldRefSizes.Length; i++)
+                oldRefSizes[i] = checked((long)_dir.OldRefSizeList[i]);
+
             using (
                 var oldStream = new ConcatFileStream(
                     oldRefPaths,
-                    _dir.OldRefSizeList.Select(s => checked((long)s)).ToArray(),
+                    oldRefSizes,
                     asyncIo,
                     _options.MaxOpenOldFiles,
                     missingOldRefs
@@ -536,7 +592,12 @@ internal sealed class Hdiff19Patcher
             using (var diffStream = OpenRead(_diffFile, asyncIo))
             {
                 using var newWriter = new MultiFileStreamWriter(
-                    refSpecs,
+                    _writeRoot,
+                    _head.NewPathIsDir,
+                    _dir.NewPaths,
+                    _dir.NewRefList,
+                    _dir.NewRefSizeList,
+                    _dir.NewRefHashList,
                     _checksumProto.New(),
                     tracker,
                     _diffFile,
@@ -547,7 +608,8 @@ internal sealed class Hdiff19Patcher
                     validateFiles: (_options.Checksums & DiffChecksumValidation.New) != 0,
                     validateGlobal: ShouldValidate(DiffChecksumValidation.New),
                     resumePartialOutputs: _options.ResumePartialOutputs && _stagingRoot == null,
-                    continueOnHashMismatch: _options.ContinueOnPerFileHashMismatch
+                    continueOnHashMismatch: _options.ContinueOnPerFileHashMismatch,
+                    createdDirs: createdDirs
                 );
                 if (asyncIo)
                     await SingleDiffDispatcher
@@ -606,7 +668,8 @@ internal sealed class Hdiff19Patcher
         finally
         {
             _checksumProto.Dispose();
-            ArrayPool<byte>.Shared.Return(buffer);
+            if (buffer != null)
+                ArrayPool<byte>.Shared.Return(buffer);
             CleanupStaging();
             foreach (var (temp, _) in pendingRenames)
                 TryDeleteFile(temp);
@@ -721,10 +784,10 @@ internal sealed class Hdiff19Patcher
         catch (UnauthorizedAccessException) { }
     }
 
-    private (string[] Paths, bool[] Missing) ResolveOldRefPaths()
+    private (string[] Paths, bool[]? Missing) ResolveOldRefPaths()
     {
         var paths = new string[_dir.OldRefList.Length];
-        var missing = new bool[_dir.OldRefList.Length];
+        bool[]? missing = null;
         for (int i = 0; i < paths.Length; i++)
         {
             _ct.ThrowIfCancellationRequested();
@@ -735,7 +798,7 @@ internal sealed class Hdiff19Patcher
                 if (_options.AllowMissingOldRefFiles)
                 {
                     paths[i] = p;
-                    missing[i] = true;
+                    (missing ??= new bool[paths.Length])[i] = true;
                     continue;
                 }
                 throw new FileNotFoundException($"{_diffFile}：旧引用文件缺失：{p}", p);
@@ -781,7 +844,7 @@ internal sealed class Hdiff19Patcher
     /// <summary>checksum[0]：旧引用数据拼接流整体校验。</summary>
     private async ValueTask VerifyOldRefChecksumAsync(
         string[] oldRefPaths,
-        bool[] missingOldRefs,
+        bool[]? missingOldRefs,
         byte[] buffer,
         bool asyncIo
     )
@@ -790,7 +853,7 @@ internal sealed class Hdiff19Patcher
         for (int i = 0; i < oldRefPaths.Length; i++)
         {
             _ct.ThrowIfCancellationRequested();
-            if (missingOldRefs[i])
+            if (missingOldRefs is not null && missingOldRefs[i])
             {
                 long remain = (long)_dir.OldRefSizeList[i];
                 Array.Clear(buffer);
@@ -842,7 +905,13 @@ internal sealed class Hdiff19Patcher
     /// <summary>按 newRefSizeList 切分写出 newRef 流；支持断点续写与单文件校验失败继续语义。</summary>
     internal sealed class MultiFileStreamWriter : Stream
     {
-        private readonly (string Path, string Relative, ulong Size, ulong Hash)[] _specs;
+        private readonly string _writeRoot;
+        private readonly bool _newPathIsDir;
+        private readonly string[] _newPaths;
+        private readonly ulong[] _newRefList;
+        private readonly ulong[] _newRefSizeList;
+        private readonly ulong[] _newRefHashList;
+        private readonly HashSet<string>? _createdDirs;
         private readonly IChecksum _global;
         private readonly IChecksum _perFile;
         private readonly bool _validateFiles;
@@ -852,8 +921,9 @@ internal sealed class Hdiff19Patcher
         private readonly bool _continueOnHashMismatch;
         private readonly ProgressTracker _tracker;
         private readonly string _diffName;
-        private readonly HashSet<string> _oldRefSet;
+        private readonly HashSet<string>? _oldRefSet;
         private readonly List<(string Temp, string Final)> _pendingRenames;
+        private string? _currentPath;
         private FileStream? _current;
         private int _index;
         private long _writtenInFile;
@@ -866,25 +936,37 @@ internal sealed class Hdiff19Patcher
         public string? FirstMismatchMessage { get; private set; }
 
         public MultiFileStreamWriter(
-            (string Path, string Relative, ulong Size, ulong Hash)[] specs,
+            string writeRoot,
+            bool newPathIsDir,
+            string[] newPaths,
+            ulong[] newRefList,
+            ulong[] newRefSizeList,
+            ulong[] newRefHashList,
             IChecksum checksum,
             ProgressTracker tracker,
             string diffName,
-            HashSet<string> oldRefSet,
+            HashSet<string>? oldRefSet,
             List<(string Temp, string Final)> pendingRenames,
             bool asyncIo,
             CancellationToken ct,
             bool validateFiles,
             bool validateGlobal,
             bool resumePartialOutputs,
-            bool continueOnHashMismatch
+            bool continueOnHashMismatch,
+            HashSet<string>? createdDirs = null
         )
         {
+            _writeRoot = writeRoot;
+            _newPathIsDir = newPathIsDir;
+            _newPaths = newPaths;
+            _newRefList = newRefList;
+            _newRefSizeList = newRefSizeList;
+            _newRefHashList = newRefHashList;
+            _createdDirs = createdDirs;
             _validateFiles = validateFiles;
             _validateGlobal = validateGlobal;
             _resumePartialOutputs = resumePartialOutputs;
             _continueOnHashMismatch = continueOnHashMismatch;
-            _specs = specs;
             _asyncIo = asyncIo;
             _ct = ct;
             _global = checksum;
@@ -910,19 +992,22 @@ internal sealed class Hdiff19Patcher
 
         private void OpenCurrentFile()
         {
-            if (_index >= _specs.Length)
+            if (_index >= _newRefList.Length)
                 throw new DiffPatchException(DiffErrorCode.DataSizeMismatch, $"{_diffName}：newRef 流超出 newRefSizeList 总量。");
-            var (path, relative, size, _) = _specs[_index];
+            string relative = _newPaths[(int)_newRefList[_index]];
+            ulong size = _newRefSizeList[_index];
             if (size > long.MaxValue)
                 throw new DiffPatchException(DiffErrorCode.DataSizeMismatch, $"{_diffName}：newRef 文件尺寸越界。");
+            string path = _newPathIsDir ? Path.Combine(_writeRoot, relative) : _writeRoot;
+            _currentPath = path;
             string? parent = Path.GetDirectoryName(path);
-            if (!string.IsNullOrEmpty(parent))
+            if (!string.IsNullOrEmpty(parent) && (_createdDirs is null || _createdDirs.Add(parent)))
                 Directory.CreateDirectory(parent);
 
             _existingLength = 0;
             _positionedForWrite = true;
             string openPath = path;
-            bool isTemp = _oldRefSet.Contains(path);
+            bool isTemp = _oldRefSet?.Contains(path) == true;
             if (isTemp)
             {
                 openPath = TemporaryPath(path);
@@ -934,18 +1019,18 @@ internal sealed class Hdiff19Patcher
                 long existing = new FileInfo(path).Length;
                 if (existing <= (long)size)
                 {
-                    _current = OpenResume(path, _asyncIo);
+                    _current = OpenResume(path, _asyncIo, (long)size);
                     _existingLength = existing;
                     _positionedForWrite = existing == 0;
                 }
                 else
                 {
-                    _current = OpenWrite(path, _asyncIo);
+                    _current = OpenWrite(path, _asyncIo, (long)size);
                 }
             }
             else
             {
-                _current = OpenWrite(openPath, _asyncIo);
+                _current = OpenWrite(openPath, _asyncIo, (long)size);
             }
 
             _perFile.Reset();
@@ -955,7 +1040,7 @@ internal sealed class Hdiff19Patcher
 
         private void FinishEmptyFiles()
         {
-            while (_current == null && _index < _specs.Length && _specs[_index].Size == 0)
+            while (_current == null && _index < _newRefList.Length && _newRefSizeList[_index] == 0)
             {
                 _ct.ThrowIfCancellationRequested();
                 OpenCurrentFile();
@@ -974,7 +1059,7 @@ internal sealed class Hdiff19Patcher
                 FinishEmptyFiles();
                 if (_current == null)
                     OpenCurrentFile();
-                int n = (int)Math.Min(buffer.Length, (long)_specs[_index].Size - _writtenInFile);
+                int n = (int)Math.Min(buffer.Length, (long)_newRefSizeList[_index] - _writtenInFile);
                 if (_writtenInFile < _existingLength)
                 {
                     int skipLen = (int)Math.Min(n, _existingLength - _writtenInFile);
@@ -1012,7 +1097,7 @@ internal sealed class Hdiff19Patcher
                 FinishEmptyFiles();
                 if (_current == null)
                     OpenCurrentFile();
-                int n = (int)Math.Min(buffer.Length, (long)_specs[_index].Size - _writtenInFile);
+                int n = (int)Math.Min(buffer.Length, (long)_newRefSizeList[_index] - _writtenInFile);
                 if (_writtenInFile < _existingLength)
                 {
                     int skipLen = (int)Math.Min(n, _existingLength - _writtenInFile);
@@ -1081,7 +1166,7 @@ internal sealed class Hdiff19Patcher
                 _global.Update(data);
             _writtenInFile += data.Length;
             _tracker.Chunk((ulong)data.Length);
-            if (_writtenInFile == (long)_specs[_index].Size)
+            if (_writtenInFile == (long)_newRefSizeList[_index])
                 CloseCurrentFile();
         }
 
@@ -1089,14 +1174,14 @@ internal sealed class Hdiff19Patcher
         {
             _current!.Dispose();
             _current = null;
-            var expected = _specs[_index].Hash;
+            var expected = _newRefHashList[_index];
             Span<byte> hash = stackalloc byte[8];
             if (_validateFiles)
                 _perFile.Finish(hash);
             if (_validateFiles && BinaryPrimitives.ReadUInt64LittleEndian(hash) != expected)
             {
                 string message =
-                    $"{_diffName}：新引用文件 {_specs[_index].Path} 校验失败"
+                    $"{_diffName}：新引用文件 {_currentPath} 校验失败"
                     + $"（实际 {Convert.ToHexString(hash)} != 期望 0x{expected:X16}）。";
                 if (_continueOnHashMismatch)
                 {
@@ -1108,7 +1193,7 @@ internal sealed class Hdiff19Patcher
                     throw new DiffPatchException(
                         DiffErrorCode.NewRefChecksumError,
                         message,
-                        _specs[_index].Path
+                        _currentPath
                     );
                 }
             }
@@ -1121,7 +1206,7 @@ internal sealed class Hdiff19Patcher
         public void Finish()
         {
             FinishEmptyFiles();
-            if (_current != null || _index != _specs.Length)
+            if (_current != null || _index != _newRefList.Length)
                 throw new DiffPatchException(
                     DiffErrorCode.DataSizeMismatch,
                     $"{_diffName}：newRef 流未写满 newRefSizeList 总量。"

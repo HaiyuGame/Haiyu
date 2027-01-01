@@ -7,6 +7,7 @@ internal sealed class ClipReader : IDisposable
 {
     private readonly Stream _stream;
     private readonly byte[] _buffer;
+    private readonly int _capacity;
     private readonly CancellationToken _ct;
     private long _remaining;
     private int _position, _end;
@@ -17,7 +18,8 @@ internal sealed class ClipReader : IDisposable
         _stream = stream;
         _remaining = length;
         _ct = ct;
-        _buffer = ArrayPool<byte>.Shared.Rent(bufferSize);
+        _capacity = length <= 0 ? 0 : (int) Math.Min(length, bufferSize);
+        _buffer = _capacity == 0 ? [] : ArrayPool<byte>.Shared.Rent(_capacity);
     }
     public long Remaining => _remaining;
     public byte ReadByte()
@@ -26,7 +28,7 @@ internal sealed class ClipReader : IDisposable
         if (_position == _end)
         {
             _ct.ThrowIfCancellationRequested();
-            _end = _stream.Read(_buffer, 0, (int) Math.Min(_buffer.Length, _remaining));
+            _end = _stream.Read(_buffer, 0, (int) Math.Min(_capacity, _remaining));
             _position = 0;
             if (_end == 0) throw new EndOfStreamException();
         }
@@ -55,7 +57,7 @@ internal sealed class ClipReader : IDisposable
             if (_position == _end)
             {
                 _ct.ThrowIfCancellationRequested();
-                _end = _stream.Read(_buffer, 0, (int) Math.Min(_buffer.Length, _remaining));
+                _end = _stream.Read(_buffer, 0, (int) Math.Min(_capacity, _remaining));
                 _position = 0;
                 if (_end == 0) throw new EndOfStreamException();
             }
@@ -93,6 +95,10 @@ internal sealed class ClipReader : IDisposable
     public void Dispose()
     {
         try { _stream.Dispose(); }
-        finally { ArrayPool<byte>.Shared.Return(_buffer); }
+        finally
+        {
+            if (_buffer.Length > 0)
+                ArrayPool<byte>.Shared.Return(_buffer);
+        }
     }
 }

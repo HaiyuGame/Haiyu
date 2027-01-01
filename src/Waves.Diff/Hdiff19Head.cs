@@ -61,17 +61,17 @@ internal sealed class Hdiff19Head
 
     public static Hdiff19Head Parse(string diffFile)
     {
-        using var fs = new FileStream(diffFile, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024);
+        using var fs = new FileStream(diffFile, FileMode.Open, FileAccess.Read, FileShare.Read, 4096);
         return Parse(fs, diffFile);
     }
 
     public static Hdiff19Head Parse(Stream stream, string diffName)
     {
         long fileSize = stream.Length;
-        var buf = ArrayPool<byte>.Shared.Rent(MaxHeadBytes);
+        int want = (int) Math.Min(MaxHeadBytes, fileSize);
+        var buf = ArrayPool<byte>.Shared.Rent(Math.Max(1, want));
         try
         {
-            int want = (int) Math.Min(buf.Length, fileSize);
             stream.ReadAtLeast(buf, want, true);
             return ParseBuffer(buf, want, fileSize, diffName);
         }
@@ -81,10 +81,10 @@ internal sealed class Hdiff19Head
     {
         await using var stream = new FileStream(diffFile, FileMode.Open, FileAccess.Read, FileShare.Read,
             1, FileOptions.Asynchronous);
-        var buffer = ArrayPool<byte>.Shared.Rent(MaxHeadBytes);
+        int count = (int) Math.Min(MaxHeadBytes, stream.Length);
+        var buffer = ArrayPool<byte>.Shared.Rent(Math.Max(1, count));
         try
         {
-            int count = (int) Math.Min(MaxHeadBytes, stream.Length);
             await stream.ReadExactlyAsync(buffer.AsMemory(0, count), ct).ConfigureAwait(false);
             return ParseBuffer(buffer, count, stream.Length, diffFile);
         }

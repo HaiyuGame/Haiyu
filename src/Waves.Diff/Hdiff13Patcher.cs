@@ -38,10 +38,10 @@ internal sealed class Hdiff13Patcher
     private Head ParseHead()
     {
         _diffFile.Position = _diffStart;
-        var buf = ArrayPool<byte>.Shared.Rent(64 * 1024);
+        int want = (int) Math.Min(4096L, _diffEnd - _diffStart);
+        var buf = ArrayPool<byte>.Shared.Rent(Math.Max(1, want));
         try
         {
-            int want = (int) Math.Min(buf.Length, _diffEnd - _diffStart);
             _diffFile.ReadAtLeast(buf, want, true);
             return ParseHeadBuffer(buf, want);
         }
@@ -51,10 +51,10 @@ internal sealed class Hdiff13Patcher
     private async Task<Head> ParseHeadAsync(CancellationToken ct)
     {
         _diffFile.Position = _diffStart;
-        var buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
+        int count = (int) Math.Min(4096L, _diffEnd - _diffStart);
+        var buffer = ArrayPool<byte>.Shared.Rent(Math.Max(1, count));
         try
         {
-            int count = (int) Math.Min(64 * 1024, _diffEnd - _diffStart);
             await _diffFile.ReadExactlyAsync(buffer.AsMemory(0, count), ct).ConfigureAwait(false);
             return ParseHeadBuffer(buffer, count);
         }
@@ -127,11 +127,10 @@ internal sealed class Hdiff13Patcher
                 DiffErrorCode.DataSizeMismatch,
                 $"{_diffName}：旧数据尺寸 {oldStream.Length} != 差分声明 oldSize {h.OldSize}。");
 
-        using var coverData = new ClipReader(OpenStream(h.CompressType, h.Cover, h.CoverRaw, h.CoverComp), h.CoverRaw, ct);
-        using var codeData = new ClipReader(OpenStream(h.CompressType, h.Code, h.CodeRaw, h.CodeComp), h.CodeRaw, ct);
-        int dataBufferSize = h.NewSize >= 512UL * 1024 * 1024 ? 4 * 1024 * 1024 : 1 * 1024 * 1024;
-        int extraBufferSize = h.NewSize >= 512UL * 1024 * 1024 ? 256 * 1024 : 64 * 1024;
-        using var extraData = new ClipReader(OpenStream(h.CompressType, h.Extra, h.ExtraRaw, h.ExtraComp), h.ExtraRaw, ct, extraBufferSize);
+        using var coverData = new ClipReader(OpenStream(h.CompressType, h.Cover, h.CoverRaw, h.CoverComp), h.CoverRaw, ct, 32 * 1024);
+        using var codeData = new ClipReader(OpenStream(h.CompressType, h.Code, h.CodeRaw, h.CodeComp), h.CodeRaw, ct, 32 * 1024);
+        int dataBufferSize = (int) Math.Clamp(h.NewSize, 4096UL, 1024UL * 1024);
+        using var extraData = new ClipReader(OpenStream(h.CompressType, h.Extra, h.ExtraRaw, h.ExtraComp), h.ExtraRaw, ct, 64 * 1024);
 
         using var insertStream = OpenStream(h.CompressType, h.Insert, h.InsertRaw, h.InsertComp);
 
@@ -151,7 +150,7 @@ internal sealed class Hdiff13Patcher
                 if (newPos > newCursor)
                 {
                     ulong gap = newPos - newCursor;
-                    insertRead += CopyInsert(outStream, insertStream, gap, buf, onProgress, ref newCursor, ct);
+                    insertRead += CopyInsert(outStream, insertStream, gap, buf, dataBufferSize, onProgress, ref newCursor, ct);
                     rle.Skip((long) gap);
                 }
 
@@ -174,7 +173,7 @@ internal sealed class Hdiff13Patcher
             if ((ulong) h.NewSize > newCursor)
             {
                 ulong tail = h.NewSize - newCursor;
-                insertRead += CopyInsert(outStream, insertStream, tail, buf, onProgress, ref newCursor, ct);
+                insertRead += CopyInsert(outStream, insertStream, tail, buf, dataBufferSize, onProgress, ref newCursor, ct);
                 rle.Skip((long) tail);
             }
 
@@ -200,11 +199,10 @@ internal sealed class Hdiff13Patcher
                 DiffErrorCode.DataSizeMismatch,
                 $"{_diffName}：旧数据尺寸 {oldStream.Length} != 差分声明 oldSize {h.OldSize}。");
 
-        using var coverData = new ClipReader(OpenStream(h.CompressType, h.Cover, h.CoverRaw, h.CoverComp), h.CoverRaw, ct);
-        using var codeData = new ClipReader(OpenStream(h.CompressType, h.Code, h.CodeRaw, h.CodeComp), h.CodeRaw, ct);
-        int dataBufferSize = h.NewSize >= 512UL * 1024 * 1024 ? 4 * 1024 * 1024 : 1 * 1024 * 1024;
-        int extraBufferSize = h.NewSize >= 512UL * 1024 * 1024 ? 256 * 1024 : 64 * 1024;
-        using var extraData = new ClipReader(OpenStream(h.CompressType, h.Extra, h.ExtraRaw, h.ExtraComp), h.ExtraRaw, ct, extraBufferSize);
+        using var coverData = new ClipReader(OpenStream(h.CompressType, h.Cover, h.CoverRaw, h.CoverComp), h.CoverRaw, ct, 32 * 1024);
+        using var codeData = new ClipReader(OpenStream(h.CompressType, h.Code, h.CodeRaw, h.CodeComp), h.CodeRaw, ct, 32 * 1024);
+        int dataBufferSize = (int) Math.Clamp(h.NewSize, 4096UL, 1024UL * 1024);
+        using var extraData = new ClipReader(OpenStream(h.CompressType, h.Extra, h.ExtraRaw, h.ExtraComp), h.ExtraRaw, ct, 64 * 1024);
 
         using var insertStream = OpenStream(h.CompressType, h.Insert, h.InsertRaw, h.InsertComp);
 
@@ -224,7 +222,7 @@ internal sealed class Hdiff13Patcher
                 if (newPos > newCursor)
                 {
                     ulong gap = newPos - newCursor;
-                    await CopyInsertAsync(outStream, insertStream, gap, buf, onProgress, newCursor, ct).ConfigureAwait(false);
+                    await CopyInsertAsync(outStream, insertStream, gap, buf, dataBufferSize, onProgress, newCursor, ct).ConfigureAwait(false);
                     insertRead += gap;
                     newCursor += gap;
                     rle.Skip((long) gap);
@@ -249,7 +247,7 @@ internal sealed class Hdiff13Patcher
             if ((ulong) h.NewSize > newCursor)
             {
                 ulong tail = h.NewSize - newCursor;
-                await CopyInsertAsync(outStream, insertStream, tail, buf, onProgress, newCursor, ct).ConfigureAwait(false);
+                await CopyInsertAsync(outStream, insertStream, tail, buf, dataBufferSize, onProgress, newCursor, ct).ConfigureAwait(false);
                 insertRead += tail;
                 newCursor += tail;
                 rle.Skip((long) tail);
@@ -269,13 +267,13 @@ internal sealed class Hdiff13Patcher
     }
 
     private static ulong CopyInsert(Stream outStream, Stream insertStream, ulong count, byte[] buf,
-        Action<ulong>? onProgress, ref ulong cursor, CancellationToken ct)
+        int chunkSize, Action<ulong>? onProgress, ref ulong cursor, CancellationToken ct)
     {
         ulong remain = count;
         while (remain > 0)
         {
             ct.ThrowIfCancellationRequested();
-            int n = (int) Math.Min((ulong) buf.Length, remain);
+            int n = (int) Math.Min((ulong) chunkSize, remain);
             insertStream.ReadExact(buf, 0, n);
             outStream.Write(buf, 0, n);
             remain -= (ulong) n;
@@ -286,12 +284,12 @@ internal sealed class Hdiff13Patcher
     }
 
     private static async Task CopyInsertAsync(Stream output, Stream input, ulong count, byte[] buffer,
-        Action<ulong>? progress, ulong cursor, CancellationToken ct)
+        int chunkSize, Action<ulong>? progress, ulong cursor, CancellationToken ct)
     {
         while (count > 0)
         {
             ct.ThrowIfCancellationRequested();
-            int n = (int) Math.Min((ulong) buffer.Length, count);
+            int n = (int) Math.Min((ulong) chunkSize, count);
             await input.ReadExactlyAsync(buffer.AsMemory(0, n), ct).ConfigureAwait(false);
             await output.WriteAsync(buffer.AsMemory(0, n), ct).ConfigureAwait(false);
             count -= (ulong) n;

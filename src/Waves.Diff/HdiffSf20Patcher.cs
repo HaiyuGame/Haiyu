@@ -10,7 +10,7 @@ namespace Waves.Diff;
 /// </summary>
 internal sealed class HdiffSf20Patcher
 {
-    private const int CopySize = 1024 * 1024;
+    private const int CopySize = 512 * 1024;
     private const int MemoryStepLimit = 8 * 1024 * 1024;
     private sealed record Head(long NewSize, long OldSize, long Covers, long StepSize,
         long RawSize, long CompressedSize, long BodyStart, string Compression);
@@ -67,7 +67,8 @@ internal sealed class HdiffSf20Patcher
         using var region = new RegionStream(diffFile, h.BodyStart, end - h.BodyStart);
         using Stream body = h.CompressedSize == 0 ? region : DecompressorFactory.Create(h.Compression, region, h.RawSize);
         using var input = new Reader(body, h.RawSize, asynchronous, ct);
-        byte[] transfer = ArrayPool<byte>.Shared.Rent(CopySize);
+        int transferSize = (int) Math.Clamp(h.NewSize, 4096L, CopySize);
+        byte[] transfer = ArrayPool<byte>.Shared.Rent(transferSize);
         long newEnd = 0, oldEnd = 0, coverCount = h.Covers;
         try
         {
@@ -99,7 +100,7 @@ internal sealed class HdiffSf20Patcher
                         long left = totalBytes;
                         while (left > 0)
                         {
-                            int n = (int) Math.Min(CopySize, left);
+                            int n = (int) Math.Min(transferSize, left);
                             await input.ReadExactly(transfer.AsMemory(0, n)).ConfigureAwait(false);
                             await Write(storage, transfer.AsMemory(0, n), asynchronous, ct).ConfigureAwait(false);
                             left -= n;
@@ -127,7 +128,7 @@ internal sealed class HdiffSf20Patcher
                         long left = gap;
                         while (left > 0)
                         {
-                            int n = (int) Math.Min(CopySize, left);
+                            int n = (int) Math.Min(transferSize, left);
                             await input.ReadExactly(transfer.AsMemory(0, n)).ConfigureAwait(false);
                             await Write(output, transfer.AsMemory(0, n), asynchronous, ct).ConfigureAwait(false);
                             newEnd += n;
@@ -138,7 +139,7 @@ internal sealed class HdiffSf20Patcher
                         if (length > 0) oldStream.Position = oldPosition;
                         while (left > 0)
                         {
-                            int n = (int) Math.Min(CopySize, left);
+                            int n = (int) Math.Min(transferSize, left);
                             await ReadExactly(oldStream, transfer.AsMemory(0, n), asynchronous, ct).ConfigureAwait(false);
                             await rle.Add(transfer.AsMemory(0, n)).ConfigureAwait(false);
                             await Write(output, transfer.AsMemory(0, n), asynchronous, ct).ConfigureAwait(false);
@@ -182,17 +183,25 @@ internal sealed class HdiffSf20Patcher
     private sealed class Reader : IDisposable
     {
         private readonly Stream _stream;
-        private readonly byte[] _buffer = ArrayPool<byte>.Shared.Rent(64 * 1024);
+        private readonly byte[] _buffer;
+        private readonly int _capacity;
         private readonly bool _asynchronous;
         private readonly CancellationToken _ct;
         private int _position, _end;
         public long Remaining { get; private set; }
         public Reader(Stream stream, long length, bool asynchronous, CancellationToken ct)
-        { _stream = stream; Remaining = length; _asynchronous = asynchronous; _ct = ct; }
+        {
+            _stream = stream;
+            Remaining = length;
+            _asynchronous = asynchronous;
+            _ct = ct;
+            _capacity = length <= 0 ? 0 : (int) Math.Min(length, 64 * 1024);
+            _buffer = _capacity == 0 ? [] : ArrayPool<byte>.Shared.Rent(_capacity);
+        }
         private async ValueTask Fill()
         {
             _ct.ThrowIfCancellationRequested();
-            int want = (int) Math.Min(_buffer.Length, Remaining);
+            int want = (int) Math.Min(_capacity, Remaining);
             if (want == 0) throw Invalid("clip exhausted.");
             _end = _asynchronous
                 ? await _stream.ReadAsync(_buffer.AsMemory(0, want), _ct).ConfigureAwait(false)
@@ -253,13 +262,19 @@ internal sealed class HdiffSf20Patcher
         public async ValueTask EnsureEnd()
         {
             if (Remaining != 0) throw Invalid("unused clip bytes.");
-            int n = _asynchronous ? await _stream.ReadAsync(_buffer.AsMemory(0, 1), _ct).ConfigureAwait(false) : _stream.Read(_buffer, 0, 1);
+            int n = _capacity == 0
+                ? (_stream.ReadByte() < 0 ? 0 : 1)
+                : (_asynchronous ? await _stream.ReadAsync(_buffer.AsMemory(0, 1), _ct).ConfigureAwait(false) : _stream.Read(_buffer, 0, 1));
             if (n != 0) throw Invalid("decompressed size mismatch.");
         }
         public void Dispose()
         {
             try { _stream.Dispose(); }
-            finally { ArrayPool<byte>.Shared.Return(_buffer); }
+            finally
+            {
+                if (_buffer.Length > 0)
+                    ArrayPool<byte>.Shared.Return(_buffer);
+            }
         }
     }
 

@@ -177,7 +177,7 @@ public static class DiffPatcher
             {
                 info = SingleDiffDispatcher.Inspect(diffStream, 0, diffStream.Length);
                 ValidateOldSize(info, oldStream);
-                using var output = OpenWrite(writePath, false, info.IsVcdiff);
+                using var output = OpenWrite(writePath, false, info.IsVcdiff, info.NewSize);
                 SingleDiffDispatcher.Patch(
                     info,
                     diffStream,
@@ -241,7 +241,7 @@ public static class DiffPatcher
                     .InspectAsync(diffStream, 0, diffStream.Length, cancellationToken)
                     .ConfigureAwait(false);
                 ValidateOldSize(info, oldStream);
-                await using var output = OpenWrite(writePath, true, info.IsVcdiff);
+                await using var output = OpenWrite(writePath, true, info.IsVcdiff, info.NewSize);
                 await SingleDiffDispatcher
                     .PatchAsync(
                         info,
@@ -399,17 +399,17 @@ public static class DiffPatcher
             FileMode.Open,
             FileAccess.Read,
             FileShare.Read,
-            64 * 1024,
+            4096,
             FileOptions.RandomAccess | (asyncIo ? FileOptions.Asynchronous : FileOptions.None)
         );
 
-    private static FileStream OpenWrite(string path, bool asyncIo, bool allowRead) =>
+    private static FileStream OpenWrite(string path, bool asyncIo, bool allowRead, ulong expectedSize = 64 * 1024) =>
         new(
             path,
             FileMode.Create,
             allowRead ? FileAccess.ReadWrite : FileAccess.Write,
             FileShare.None,
-            64 * 1024,
+            (int)Math.Clamp(expectedSize, 1UL, 64UL * 1024),
             (allowRead ? FileOptions.RandomAccess : FileOptions.SequentialScan)
                 | (asyncIo ? FileOptions.Asynchronous : FileOptions.None)
         );
