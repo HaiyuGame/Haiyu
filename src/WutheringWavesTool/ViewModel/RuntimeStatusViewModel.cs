@@ -1,3 +1,4 @@
+using Waves.Core.Helpers;
 using Waves.Core.Services;
 
 namespace Haiyu.ViewModel;
@@ -18,10 +19,19 @@ public sealed partial class RuntimeStatusViewModel(
     public partial bool IsAbiRunning { get; set; }
 
     [ObservableProperty]
+    public partial bool IsDesktopLifeRunning { get; set; }
+
+    [ObservableProperty]
     public partial string RpcStatus { get; set; } = "—";
 
     [ObservableProperty]
     public partial string AbiStatus { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string DesktopLifeStatus { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string DesktopActivitySummary { get; set; } = "—";
 
     [ObservableProperty]
     public partial string WorkingSet { get; set; } = "—";
@@ -31,6 +41,12 @@ public sealed partial class RuntimeStatusViewModel(
 
     [ObservableProperty]
     public partial string NativeHeap { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string DesktopWorkingSet { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string DesktopManagedHeap { get; set; } = "—";
 
     [ObservableProperty]
     public partial string CollectionStatus { get; set; } = "";
@@ -65,6 +81,32 @@ public sealed partial class RuntimeStatusViewModel(
                 WorkingSet = FormatSize(snapshot.WorkingSetBytes);
                 ManagedHeap = FormatSize(snapshot.ManagedHeapBytes);
                 NativeHeap = snapshot.DefaultHeapBytes is long bytes ? FormatSize(bytes) : "—";
+                if (snapshot.DesktopHealth is { } health)
+                {
+                    IsDesktopLifeRunning = true;
+                    DesktopLifeStatus =
+                        $"PID {health.ProcessId} · {DesktopTrayFormatter.FormatUptime(TimeSpan.FromSeconds(health.UptimeSeconds))}";
+                    DesktopWorkingSet = FormatSize(health.WorkingSetBytes);
+                    DesktopManagedHeap = FormatSize(health.ManagedHeapBytes);
+                    bool idle =
+                        health.RunningGameCount == 0
+                        && health.ActiveTransferCount == 0
+                        && health.ActiveTaskCount == 0
+                        && !health.IsCloudQueueing;
+                    DesktopActivitySummary = idle
+                        ? "空闲待命"
+                        : health.IsCloudQueueing
+                            ? $"游戏中 {health.RunningGameCount} · 传输 {health.ActiveTransferCount} · 任务 {health.ActiveTaskCount} · 云排队中"
+                            : $"游戏中 {health.RunningGameCount} · 传输 {health.ActiveTransferCount} · 任务 {health.ActiveTaskCount}";
+                }
+                else
+                {
+                    IsDesktopLifeRunning = false;
+                    DesktopLifeStatus = "Offline";
+                    DesktopActivitySummary = "未连接";
+                    DesktopWorkingSet = "—";
+                    DesktopManagedHeap = "—";
+                }
             } while (await timer.WaitForNextTickAsync(token));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
@@ -74,8 +116,8 @@ public sealed partial class RuntimeStatusViewModel(
             if (token.IsCancellationRequested)
                 return;
 
-            IsRpcRunning = IsAbiRunning = false;
-            RpcStatus = AbiStatus = WorkingSet = ManagedHeap = NativeHeap = "—";
+            IsRpcRunning = IsAbiRunning = IsDesktopLifeRunning = false;
+            RpcStatus = AbiStatus = DesktopLifeStatus = DesktopActivitySummary = WorkingSet = ManagedHeap = NativeHeap = DesktopWorkingSet = DesktopManagedHeap = "—";
         }
     }
 
@@ -96,6 +138,9 @@ public sealed partial class RuntimeStatusViewModel(
             CollectionStatus = "GC Failure";
         }
     }
+
+    [RelayCommand]
+    private Task ShutdownAllAsync() => DesktopPages.ShutdownAllAsync();
 
     private static string FormatSize(long bytes) => $"{bytes / (1024d * 1024):N1} MiB";
 }

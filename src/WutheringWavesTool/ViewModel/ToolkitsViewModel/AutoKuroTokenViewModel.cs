@@ -6,6 +6,7 @@ using ChromeCDPSharp.Models;
 using ChromeCDPSharp.Serialization;
 using Haiyu.Common.Contracts;
 using Waves.Core.Common;
+using Waves.Core.Helpers;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Security.Credentials.UI;
 using ZXing.Aztec.Internal;
@@ -78,7 +79,7 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
     [RelayCommand]
     public async Task SelectAdbPathAsync()
     {
-        var openFile = await WindowSession.Context.PickersService.GetFileOpenPicker([".exe"]);
+        var openFile = await WindowSession.Context.PickersService.GetFileOpenPicker((string[])[".exe"]);
         if (
             openFile is null
             || !openFile.Path.Contains("adb.exe", StringComparison.OrdinalIgnoreCase)
@@ -92,9 +93,40 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    public void AutoDetectAdb()
+    {
+        string? found = AdbPathDiscoveryHelper.FindFirstExistingAdb();
+        if (found is null)
+        {
+            AppendLog("未在常见路径及 PATH 中检测到 adb.exe，请手动浏览选择。");
+            return;
+        }
+
+        AdbPath = found;
+        _adbClient.InitAdbServer(found);
+        AppendLog($"已自动定位 ADB: {found}");
+    }
+
+    [RelayCommand]
+    public void ClearLog()
+    {
+        _logLines.Clear();
+        LogText = string.Empty;
+    }
+
+    [RelayCommand]
     public async Task RefreshDeviceAsync()
     {
-        Devices = (await _adbClient.GetDevicesAsync(CTS.Token)).ToObservableCollection();
+        try
+        {
+            Devices = (await _adbClient.GetDevicesAsync(CTS.Token)).ToObservableCollection();
+            AppendLog($"已刷新设备列表，发现 {Devices.Count} 台设备。");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            AppendLog($"刷新设备失败: {ex.Message}");
+        }
     }
 
     [RelayCommand]
@@ -106,254 +138,278 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
             return;
         }
 
-        var sockets = await _adbClient.GetWebViewSocketsAsync(SelectDevice.Serial);
-        if (sockets.Count == 0)
+        try
         {
-            AppendLog(LanguageService.GetStringByText("未找到 WebView 调试 Socket。"));
-            return;
-        }
-
-        (WebViewSocketInfo Socket, DevToolsTargetInfo Target)? selectedTarget = null;
-        foreach (var socket in sockets)
-        {
-            IReadOnlyList<DevToolsTargetInfo> targets;
-            try
+            var sockets = await _adbClient.GetWebViewSocketsAsync(SelectDevice.Serial);
+            if (sockets.Count == 0)
             {
-                targets = await _adbClient.GetDevToolsTargetsAsync(
-                    SelectDevice.Serial,
-                    socket.SocketName,
-                    Port,
-                    CTS.Token
-                );
+                AppendLog(LanguageService.GetStringByText("未找到 WebView 调试 Socket。"));
+                return;
             }
-            catch (Exception ex)
+
+            (WebViewSocketInfo Socket, DevToolsTargetInfo Target)? selectedTarget = null;
+            foreach (var socket in sockets)
             {
-                AppendLog(
-                    LanguageService.FormatByText(
-                        LanguageService.GetStringByText("跳过 Socket {0}: {1}"),
+                IReadOnlyList<DevToolsTargetInfo> targets;
+                try
+                {
+                    targets = await _adbClient.GetDevToolsTargetsAsync(
+                        SelectDevice.Serial,
                         socket.SocketName,
-                        ex.Message
+                        Port,
+                        CTS.Token
+                    );
+                }
+                catch (Exception ex)
+                {
+                    AppendLog(
+                        LanguageService.FormatByText(
+                            LanguageService.GetStringByText("跳过 Socket {0}: {1}"),
+                            socket.SocketName,
+                            ex.Message
+                        )
+                    );
+                    continue;
+                }
+
+                foreach (var target in targets.Where(static target => target.IsPageLike))
+                {
+                    AppendLog(
+                        LanguageService.FormatByText(
+                            LanguageService.GetStringByText("发现页面: [{0}] {1} {2}"),
+                            socket.SocketName,
+                            target.Title,
+                            target.Url
+                        )
+                    );
+                }
+
+                var candidate = targets
+                    .Where(static target => target.IsPageLike)
+                    .Where(static target =>
+                        !string.Equals(target.Url, "about:blank", StringComparison.OrdinalIgnoreCase)
                     )
-                );
-                continue;
+                    .Select(target => (Socket: socket, Target: target))
+                    .FirstOrDefault();
+                if (selectedTarget is null && candidate.Target is not null)
+                {
+                    selectedTarget = candidate;
+                }
             }
 
-            foreach (var target in targets.Where(static target => target.IsPageLike))
+            if (selectedTarget is null)
             {
-                AppendLog(
-                    LanguageService.FormatByText(
-                        LanguageService.GetStringByText("发现页面: [{0}] {1} {2}"),
-                        socket.SocketName,
-                        target.Title,
-                        target.Url
-                    )
-                );
+                AppendLog(LanguageService.GetStringByText("未找到可监控的非空白 WebView 页面。"));
+                return;
             }
 
-            var candidate = targets
-                .Where(static target => target.IsPageLike)
-                .Where(static target =>
-                    !string.Equals(target.Url, "about:blank", StringComparison.OrdinalIgnoreCase)
+            AppendLog(
+                LanguageService.FormatByText(
+                    LanguageService.GetStringByText("选中页面: {0} {1}"),
+                    selectedTarget.Value.Target.Title,
+                    selectedTarget.Value.Target.Url
                 )
-                .Select(target => (Socket: socket, Target: target))
-                .FirstOrDefault();
-            if (selectedTarget is null && candidate.Target is not null)
-            {
-                selectedTarget = candidate;
-            }
+            );
+            _webSocketDebuggerUrl = selectedTarget.Value.Target.WebSocketDebuggerUrl;
+            await ConnectCdpClientAsync(_webSocketDebuggerUrl);
         }
-
-        if (selectedTarget is null)
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
         {
-            AppendLog(LanguageService.GetStringByText("未找到可监控的非空白 WebView 页面。"));
-            return;
+            AppendLog($"自动连接失败: {ex.Message}");
         }
-
-        AppendLog(
-            LanguageService.FormatByText(
-                LanguageService.GetStringByText("选中页面: {0} {1}"),
-                selectedTarget.Value.Target.Title,
-                selectedTarget.Value.Target.Url
-            )
-        );
-        _webSocketDebuggerUrl = selectedTarget.Value.Target.WebSocketDebuggerUrl;
-        await ConnectCdpClientAsync(_webSocketDebuggerUrl);
     }
 
     [RelayCommand]
     public async Task ManualReconnectAsync()
     {
-        if (_cdpClient is null)
+        try
         {
-            if (string.IsNullOrWhiteSpace(_webSocketDebuggerUrl))
+            if (_cdpClient is null)
             {
-                AppendLog(LanguageService.GetStringByText("请先连接一次 CDP。"));
+                if (string.IsNullOrWhiteSpace(_webSocketDebuggerUrl))
+                {
+                    AppendLog(LanguageService.GetStringByText("请先连接一次 CDP。"));
+                    return;
+                }
+
+                await ConnectCdpClientAsync(_webSocketDebuggerUrl);
                 return;
             }
 
-            await ConnectCdpClientAsync(_webSocketDebuggerUrl);
-            return;
+            AppendLog(LanguageService.GetStringByText("正在重连 CDP..."));
+            await _cdpClient.ReconnectAsync(CTS.Token);
+            ResetTrackedRequests();
+            AppendLog(LanguageService.GetStringByText("CDP 已重连。"));
+            await StartTrafficMonitorAsync();
         }
-
-        AppendLog(LanguageService.GetStringByText("正在重连 CDP..."));
-        await _cdpClient.ReconnectAsync(CTS.Token);
-        ResetTrackedRequests();
-        AppendLog(LanguageService.GetStringByText("CDP 已重连。"));
-        await StartTrafficMonitorAsync();
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            AppendLog($"手动重连失败: {ex.Message}");
+        }
     }
 
     [RelayCommand]
     public async Task StartTrafficMonitorAsync()
     {
-        if (!IsCdpConnected())
+        try
         {
-            AppendLog(LanguageService.GetStringByText("CDP 未连接，请先连接或手动重连。"));
-            return;
+            if (!IsCdpConnected())
+            {
+                AppendLog(LanguageService.GetStringByText("CDP 未连接，请先连接或手动重连。"));
+                return;
+            }
+
+            ClearNetworkSubscriptions();
+            ResetTrackedRequests();
+
+            _networkSubscriptions.Add(
+                _cdpClient!.Subscribe<RequestWillBeSentEvent>(
+                    "Network.requestWillBeSent",
+                    CdpJsonContext.Default.RequestWillBeSentEvent,
+                    e =>
+                    {
+                        if (IsTargetUrl(e.Request.Url))
+                        {
+                            TryGetHeader(e.Request.Headers, "did", out var did);
+                            TryGetHeader(e.Request.Headers, "token", out var token);
+                            lock (_trackedRequestGate)
+                            {
+                                // 按请求关联响应中的账号 ID，避免并发请求把三元组拼成不同账号。
+                                if (_requestCredentials.Count >= 256)
+                                    _requestCredentials.Remove(_requestCredentials.Keys.First());
+                                _requestCredentials[e.RequestId] = (did?.ToString(), token?.ToString());
+                            }
+                            AppendLog(
+                                LanguageService.FormatByText(
+                                    LanguageService.GetStringByText("捕获请求: {0} {1}"),
+                                    e.Request.Method,
+                                    e.Request.Url
+                                )
+                            );
+                        }
+
+                        return ValueTask.CompletedTask;
+                    }
+                )
+            );
+            _networkSubscriptions.Add(
+                _cdpClient.Subscribe<ResponseReceivedEvent>(
+                    "Network.responseReceived",
+                    CdpJsonContext.Default.ResponseReceivedEvent,
+                    e =>
+                    {
+                        if (IsTargetUrl(e.Response.Url))
+                        {
+                            lock (_trackedRequestGate)
+                            {
+                                _trackedRequestIds.Add(e.RequestId);
+                            }
+
+                            AppendLog(
+                                LanguageService.FormatByText(
+                                    LanguageService.GetStringByText("响应头已到达: {0} {1}"),
+                                    e.Response.Status,
+                                    e.Response.Url
+                                )
+                            );
+                        }
+
+                        return ValueTask.CompletedTask;
+                    }
+                )
+            );
+            _networkSubscriptions.Add(
+                _cdpClient.Subscribe<LoadingFinishedEvent>(
+                    "Network.loadingFinished",
+                    CdpJsonContext.Default.LoadingFinishedEvent,
+                    async e =>
+                    {
+                        if (RemoveTrackedRequest(e.RequestId, out var credentials))
+                        {
+                            _lastReadableResponseRequestId = e.RequestId;
+                            try
+                            {
+                                var result = await _cdpClient!.SendCommandAsync(
+                                    "Network.getResponseBody",
+                                    new GetResponseBodyParams(e.RequestId),
+                                    CdpJsonContext.Default.GetResponseBodyParams,
+                                    CdpJsonContext.Default.CdpCommandResponseGetResponseBodyResult,
+                                    CTS.Token
+                                );
+                                var body = result.Base64Encoded
+                                    ? Encoding.UTF8.GetString(Convert.FromBase64String(result.Body))
+                                    : result.Body;
+                                var jsonO = JsonObject.Parse(body);
+                                var playerId = jsonO?["data"]?["userId"];
+                                this.WindowSession.Context.GetWindow()
+                                    .DispatcherQueue.TryEnqueue(() =>
+                                    {
+                                        this.Did = credentials.Did;
+                                        this.Token = credentials.Token;
+                                        this.PlayerId = playerId?.ToString();
+                                    });
+                                AppendLog(
+                                    LanguageService.FormatByText(
+                                        LanguageService.GetStringByText("已读取目标响应 Body: {0}"),
+                                        e.RequestId
+                                    )
+                                );
+                            }
+                            catch (Exception ex)
+                            {
+                                AppendLog(
+                                    LanguageService.FormatByText(
+                                        LanguageService.GetStringByText("读取响应 Body 失败: {0}"),
+                                        ex.Message
+                                    )
+                                );
+                            }
+                        }
+                    }
+                )
+            );
+            _networkSubscriptions.Add(
+                _cdpClient.Subscribe<LoadingFailedEvent>(
+                    "Network.loadingFailed",
+                    CdpJsonContext.Default.LoadingFailedEvent,
+                    e =>
+                    {
+                        if (RemoveTrackedRequest(e.RequestId, out _))
+                        {
+                            AppendLog(
+                                LanguageService.FormatByText(
+                                    LanguageService.GetStringByText("响应失败，无法读取 Body: {0}"),
+                                    e.ErrorText
+                                )
+                            );
+                        }
+
+                        return ValueTask.CompletedTask;
+                    }
+                )
+            );
+
+            await _cdpClient.SendCommandAsync(
+                "Network.enable",
+                new NetworkEnableParams(
+                    MaxTotalBufferSize: 100 * 1024 * 1024,
+                    MaxResourceBufferSize: 10 * 1024 * 1024,
+                    MaxPostDataSize: 1024 * 1024
+                ),
+                CdpJsonContext.Default.NetworkEnableParams,
+                CdpJsonContext.Default.CdpCommandResponseEmptyResult,
+                CTS.Token
+            );
+
+            AppendLog(LanguageService.GetStringByText("已开始监控 Network 流量。"));
         }
-
-        ClearNetworkSubscriptions();
-        ResetTrackedRequests();
-
-        _networkSubscriptions.Add(
-            _cdpClient!.Subscribe<RequestWillBeSentEvent>(
-                "Network.requestWillBeSent",
-                CdpJsonContext.Default.RequestWillBeSentEvent,
-                e =>
-                {
-                    if (IsTargetUrl(e.Request.Url))
-                    {
-                        TryGetHeader(e.Request.Headers, "did", out var did);
-                        TryGetHeader(e.Request.Headers, "token", out var token);
-                        lock (_trackedRequestGate)
-                        {
-                            // 按请求关联响应中的账号 ID，避免并发请求把三元组拼成不同账号。
-                            if (_requestCredentials.Count >= 256)
-                                _requestCredentials.Remove(_requestCredentials.Keys.First());
-                            _requestCredentials[e.RequestId] = (did?.ToString(), token?.ToString());
-                        }
-                        AppendLog(
-                            LanguageService.FormatByText(
-                                LanguageService.GetStringByText("捕获请求: {0} {1}"),
-                                e.Request.Method,
-                                e.Request.Url
-                            )
-                        );
-                    }
-
-                    return ValueTask.CompletedTask;
-                }
-            )
-        );
-        _networkSubscriptions.Add(
-            _cdpClient.Subscribe<ResponseReceivedEvent>(
-                "Network.responseReceived",
-                CdpJsonContext.Default.ResponseReceivedEvent,
-                e =>
-                {
-                    if (IsTargetUrl(e.Response.Url))
-                    {
-                        lock (_trackedRequestGate)
-                        {
-                            _trackedRequestIds.Add(e.RequestId);
-                        }
-
-                        AppendLog(
-                            LanguageService.FormatByText(
-                                LanguageService.GetStringByText("响应头已到达: {0} {1}"),
-                                e.Response.Status,
-                                e.Response.Url
-                            )
-                        );
-                    }
-
-                    return ValueTask.CompletedTask;
-                }
-            )
-        );
-        _networkSubscriptions.Add(
-            _cdpClient.Subscribe<LoadingFinishedEvent>(
-                "Network.loadingFinished",
-                CdpJsonContext.Default.LoadingFinishedEvent,
-                async e =>
-                {
-                    if (RemoveTrackedRequest(e.RequestId, out var credentials))
-                    {
-                        _lastReadableResponseRequestId = e.RequestId;
-                        try
-                        {
-                            var result = await _cdpClient!.SendCommandAsync(
-                                "Network.getResponseBody",
-                                new GetResponseBodyParams(e.RequestId),
-                                CdpJsonContext.Default.GetResponseBodyParams,
-                                CdpJsonContext.Default.CdpCommandResponseGetResponseBodyResult,
-                                CTS.Token
-                            );
-                            var body = result.Base64Encoded
-                                ? Encoding.UTF8.GetString(Convert.FromBase64String(result.Body))
-                                : result.Body;
-                            var jsonO = JsonObject.Parse(body);
-                            var playerId = jsonO?["data"]?["userId"];
-                            this.WindowSession.Context.GetWindow()
-                                .DispatcherQueue.TryEnqueue(() =>
-                                {
-                                    this.Did = credentials.Did;
-                                    this.Token = credentials.Token;
-                                    this.PlayerId = playerId?.ToString();
-                                });
-                            AppendLog(
-                                LanguageService.FormatByText(
-                                    LanguageService.GetStringByText("已读取目标响应 Body: {0}"),
-                                    e.RequestId
-                                )
-                            );
-                        }
-                        catch (Exception ex)
-                        {
-                            AppendLog(
-                                LanguageService.FormatByText(
-                                    LanguageService.GetStringByText("读取响应 Body 失败: {0}"),
-                                    ex.Message
-                                )
-                            );
-                        }
-                    }
-                }
-            )
-        );
-        _networkSubscriptions.Add(
-            _cdpClient.Subscribe<LoadingFailedEvent>(
-                "Network.loadingFailed",
-                CdpJsonContext.Default.LoadingFailedEvent,
-                e =>
-                {
-                    if (RemoveTrackedRequest(e.RequestId, out _))
-                    {
-                        AppendLog(
-                            LanguageService.FormatByText(
-                                LanguageService.GetStringByText("响应失败，无法读取 Body: {0}"),
-                                e.ErrorText
-                            )
-                        );
-                    }
-
-                    return ValueTask.CompletedTask;
-                }
-            )
-        );
-
-        await _cdpClient.SendCommandAsync(
-            "Network.enable",
-            new NetworkEnableParams(
-                MaxTotalBufferSize: 100 * 1024 * 1024,
-                MaxResourceBufferSize: 10 * 1024 * 1024,
-                MaxPostDataSize: 1024 * 1024
-            ),
-            CdpJsonContext.Default.NetworkEnableParams,
-            CdpJsonContext.Default.CdpCommandResponseEmptyResult,
-            CTS.Token
-        );
-
-        AppendLog(LanguageService.GetStringByText("已开始监控 Network 流量。"));
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            AppendLog($"启动流量监控失败: {ex.Message}");
+        }
     }
 
     [RelayCommand]
@@ -509,13 +565,17 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
     [RelayCommand]
     async Task CopySession()
     {
-        //var result = await UserConsentVerifier.RequestVerificationAsync(
-        //    LanguageService.GetStringByText("复制这些信息需要你进行二次确认")
-        //);
-        //if (result == UserConsentVerificationResult.Verified)
-        //{
+        var tipShow = WindowSession.Context.TipShow;
+        if (
+            string.IsNullOrWhiteSpace(this.Did)
+            && string.IsNullOrWhiteSpace(this.Token)
+            && string.IsNullOrWhiteSpace(this.PlayerId)
+        )
+        {
+            await tipShow.ShowMessageAsync("尚未捕获到可复制的账号信息", Symbol.Important);
+            return;
+        }
 
-        //}
         var package = new DataPackage();
         package.SetText(
             $"""
@@ -525,6 +585,7 @@ public partial class AutoKuroTokenViewModel : ViewModelBase
             """
         );
         Clipboard.SetContent(package);
+        await tipShow.ShowMessageAsync("已复制账号凭据", Symbol.Accept);
     }
 
     [RelayCommand]

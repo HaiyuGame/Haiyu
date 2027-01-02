@@ -6,6 +6,7 @@ using Haiyu.DynamicIsland.Models.Notification;
 using Haiyu.DynamicIsland.Views.Notification.Services;
 using Waves.Api.Models;
 using Waves.Api.Models.Messanger;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace Haiyu.DynamicIsland.ViewModels;
 
@@ -186,6 +187,55 @@ public sealed partial class SystemNotificationIslandItemViewModel
         }
 
         OnPropertyChanged(nameof(HasMultipleActiveVisibility));
+    }
+
+    public void LoadHistoryItems(IReadOnlyList<SystemMessagerModel> items)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        StopAndReleaseTimer();
+        Notifications.Clear();
+        foreach (var model in items.Take(MaxActiveNotifications))
+        {
+            var copy = new SystemMessagerModel
+            {
+                Title = model.Title,
+                Message = model.Message,
+                Level = model.Level,
+                Delay = 0,
+                Time = model.Time,
+            };
+            if (!string.IsNullOrWhiteSpace(model.TimeString))
+            {
+                copy.TimeString = model.TimeString;
+            }
+            Notifications.Add(new SystemNotificationItem(copy));
+        }
+
+        _currentIndex = 0;
+        SyncCurrentPresentation();
+        UpdateTimerState();
+    }
+
+    [RelayCommand]
+    private void CopyCurrent()
+    {
+        var current = CurrentNotification;
+        if (current is null)
+        {
+            return;
+        }
+
+        string text = string.Equals(current.Title, current.Message, StringComparison.Ordinal)
+            ? $"[{current.TimeString}] {current.Message}"
+            : $"[{current.TimeString}] {current.Title}: {current.Message}";
+
+        var package = new DataPackage();
+        package.SetText(text);
+        Clipboard.SetContent(package);
     }
 
     [RelayCommand]

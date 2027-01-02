@@ -38,7 +38,7 @@ public class KuroAccountService : IKuroAccountService
         }
     }
 
-    public async Task<List<LocalAccount>?> GetUsersAsync()
+    public async Task<List<LocalAccount>> GetUsersAsync()
     {
         List<LocalAccount> values = new();
         var shared = ArrayPool<byte>.Shared;
@@ -61,7 +61,7 @@ public class KuroAccountService : IKuroAccountService
                 {
                     var bytes = await fs.ReadAsync(buffer);
                     var model = MemoryPackSerializer.Deserialize<LocalAccount>(
-                        buffer.AsSpan(),
+                        buffer.AsSpan(0, bytes),
                         new MemoryPackSerializerOptions() { StringEncoding = StringEncoding.Utf8 }
                     );
                     if (model == null)

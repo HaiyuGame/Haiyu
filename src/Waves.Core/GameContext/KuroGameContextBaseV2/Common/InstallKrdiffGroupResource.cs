@@ -248,9 +248,9 @@ public sealed partial class InstallKrdiffGroupResource : IProgressSetup, IAsyncD
                         File.Delete(value);
                     File.Move(key.Replace("/", "\\"), value, true);
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
-                    throw ex;
+                    throw;
                 }
             }
             watch.Stop();

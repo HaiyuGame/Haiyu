@@ -3,7 +3,7 @@ using Microsoft.UI.Xaml.Data;
 
 namespace Haiyu.Converter;
 
-public class IntToVisibilityConverter : IValueConverter
+public partial class IntToVisibilityConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, string language)
     {

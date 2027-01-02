@@ -40,6 +40,7 @@ public static class ScreenCapture
                 throw new Exception(LanguageService.GetStringByText("无法创建位图！"));
             }
             hOldBitmap = NativeMethods.SelectObject(hMemoryDC, hBitmap);
+            bool oldBitmapSelected = hOldBitmap != IntPtr.Zero;
 
             if (
                 !NativeMethods.BitBlt(
@@ -58,11 +59,14 @@ public static class ScreenCapture
                 throw new Exception(LanguageService.GetStringByText("拷贝屏幕内容失败！"));
             }
 
-            NativeMethods.SelectObject(hMemoryDC, hOldBitmap);
-            hOldBitmap = IntPtr.Zero;
+            if (oldBitmapSelected)
+            {
+                NativeMethods.SelectObject(hMemoryDC, hOldBitmap);
+                hOldBitmap = IntPtr.Zero;
+            }
             NativeMethods.BITMAPINFOHEADER bmiHeader = new NativeMethods.BITMAPINFOHEADER
             {
-                biSize = (uint)Marshal.SizeOf(typeof(NativeMethods.BITMAPINFOHEADER)),
+                biSize = (uint)Marshal.SizeOf<NativeMethods.BITMAPINFOHEADER>(),
                 biWidth = screenWidth,
                 biHeight = -screenHeight, 
                 biPlanes = 1,
@@ -73,7 +77,7 @@ public static class ScreenCapture
             int stride = ((screenWidth * 32) + 31) / 32 * 4;
             int bufferSize = stride * screenHeight;
             pixelData = new byte[bufferSize];
-            pBmi = Marshal.AllocHGlobal(Marshal.SizeOf(typeof(NativeMethods.BITMAPINFO)));
+            pBmi = Marshal.AllocHGlobal(Marshal.SizeOf<NativeMethods.BITMAPINFO>());
             Marshal.StructureToPtr(bmiHeader, pBmi, false);
 
             int linesCopied = NativeMethods.GetDIBits(
@@ -103,6 +107,10 @@ public static class ScreenCapture
             if (pBmi != IntPtr.Zero)
             {
                 Marshal.FreeHGlobal(pBmi);
+            }
+            if (hOldBitmap != IntPtr.Zero && hMemoryDC != IntPtr.Zero)
+            {
+                NativeMethods.SelectObject(hMemoryDC, hOldBitmap);
             }
             if (hBitmap != IntPtr.Zero)
             {

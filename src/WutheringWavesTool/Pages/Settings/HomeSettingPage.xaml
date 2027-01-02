@@ -221,9 +221,17 @@
                                 <Button
                                     Margin="5,0,0,0"
                                     Padding="12,8"
-                                    Command="{x:Bind ViewModel.SetMirrorKeyCommand}"
-                                    Style="{ThemeResource TitleBarButtonStyle}">
+                                    Style="{ThemeResource TitleBarButtonStyle}"
+                                    ToolTipService.ToolTip="Mirror Key 说明">
                                     <FontIcon FontFamily="Segoe Fluent Icons" Glyph="" />
+                                    <Button.Flyout>
+                                        <Flyout>
+                                            <TextBlock
+                                                MaxWidth="280"
+                                                Text="Mirror Key（Mirror酱 CDK）用于在 Mirror 通道加速获取应用更新，留空也可通过 GitHub 或 Cloudflare 通道更新。"
+                                                TextWrapping="Wrap" />
+                                        </Flyout>
+                                    </Button.Flyout>
                                 </Button>
                             </StackPanel>
                         </ui:SettingsCard.Content>

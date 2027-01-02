@@ -20,6 +20,7 @@
                     <DataTemplate x:DataType="models:ProxySettingItem">
                         <ui:SettingsExpander
                             Margin="0,0,0,8"
+                            Description="{x:Bind SummaryText, Mode=OneWay}"
                             Header="{x:Bind Title}"
                             Style="{ThemeResource HaiyuSettingsExpanderStyle}">
                             <ToggleSwitch
@@ -105,6 +106,27 @@
                                         Password="{x:Bind Https.Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                         PasswordRevealMode="Peek" />
                                 </ui:SettingsCard>
+                                <ui:SettingsCard Header="连通性测试">
+                                    <StackPanel
+                                        VerticalAlignment="Center"
+                                        Orientation="Horizontal"
+                                        Spacing="10">
+                                        <TextBlock
+                                            MaxWidth="260"
+                                            VerticalAlignment="Center"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            Text="{x:Bind TestStatusText, Mode=OneWay}"
+                                            TextWrapping="Wrap"
+                                            Visibility="{x:Bind HasTestStatusVisibility, Mode=OneWay}" />
+                                        <Button
+                                            Padding="12,6"
+                                            Click="TestProxy_Click"
+                                            Content="测试连通"
+                                            IsEnabled="{x:Bind CanTest, Mode=OneWay}"
+                                            Style="{ThemeResource TitleBarButtonStyle}"
+                                            Tag="{x:Bind}" />
+                                    </StackPanel>
+                                </ui:SettingsCard>
                             </ui:SettingsExpander.Items>
                         </ui:SettingsExpander>
                     </DataTemplate>
@@ -114,6 +136,10 @@
                 HorizontalAlignment="Center"
                 Orientation="Horizontal"
                 Spacing="8">
+                <Button
+                    Command="{x:Bind ViewModel.SaveProxySettingsOnlyCommand}"
+                    Content="保存（立即生效）"
+                    Style="{ThemeResource TitleBarButtonStyle}" />
                 <Button
                     AutomationProperties.AutomationId="SaveProxySettings"
                     Command="{x:Bind ViewModel.SaveProxySettingsCommand}"

@@ -60,6 +60,10 @@ public sealed partial class GameLauncherCacheViewModel : DialogViewModelBase
         //{
 
         //}
+        if (string.IsNullOrWhiteSpace(oauthCode))
+        {
+            return;
+        }
         var oAuth = KrKeyHelper.Xor(oauthCode, 5);
         var package = new DataPackage();
         package.SetText(oAuth);
@@ -70,48 +74,52 @@ public sealed partial class GameLauncherCacheViewModel : DialogViewModelBase
     private async Task LoadAsync(GameLauncherCacheArgs args)
     {
         IsLoading = true;
+        Items.Clear();
         this._args = args;
-        var gameContext = Instance.Host.Services.GetRequiredKeyedService<IGameContextV2>(
-            args.GameContextName
-        );
-        this.GameContext = gameContext;
-        var localSelect = await gameContext.GameLocalConfig.GetConfigAsync(
-            GameLocalSettingName.LasterSelectLocalUser
-        );
-        var result = await gameContext.GetLocalGameOAuthAsync(this.CTS.Token);
-        if (result == null)
+        try
+        {
+            var gameContext = Instance.Host.Services.GetRequiredKeyedService<IGameContextV2>(
+                args.GameContextName
+            );
+            this.GameContext = gameContext;
+            var localSelect = await gameContext.GameLocalConfig.GetConfigAsync(
+                GameLocalSettingName.LasterSelectLocalUser
+            );
+            var result = await gameContext.GetLocalGameOAuthAsync(this.CTS.Token);
+            if (result == null)
+            {
+                return;
+            }
+            foreach (var item in result)
+            {
+                var code = KrKeyHelper.Xor(item.OauthCode, 5);
+                var userPlayers = await gameContext.QueryPlayerInfoAsync(code);
+
+                if (Session?.IsClosed == true)
+                    return;
+
+                if (userPlayers == null || userPlayers.Code != 0)
+                {
+                    continue;
+                }
+                foreach (var player in userPlayers.Items)
+                {
+                    var info = new KRSDKLauncherCacheWrapper(item, player);
+                    if (info.GetKey == localSelect)
+                    {
+                        info.IsSelect = true;
+                    }
+                    Items.Add(info);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
         {
             IsLoading = false;
-            return;
         }
-        foreach (var item in result)
-        {
-            var code = KrKeyHelper.Xor(item.OauthCode, 5);
-            var userPlayers = await gameContext.QueryPlayerInfoAsync(code);
-
-            if (Session?.IsClosed == true)
-                return;
-
-            if (userPlayers == null)
-            {
-                continue;
-            }
-
-            if (userPlayers.Code != 0)
-            {
-                continue;
-            }
-            foreach (var player in userPlayers.Items)
-            {
-                var info = new KRSDKLauncherCacheWrapper(item, player);
-                if (info.GetKey == localSelect)
-                {
-                    info.IsSelect = true;
-                }
-                Items.Add(info);
-            }
-        }
-        IsLoading = false;
     }
 
     [RelayCommand(CanExecute = nameof(IsOk))]

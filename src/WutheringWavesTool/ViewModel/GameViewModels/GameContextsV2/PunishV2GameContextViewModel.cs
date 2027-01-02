@@ -157,7 +157,7 @@ public partial class PunishV2GameContextViewModel : KuroGameContextViewModelV2
                         playerItem.Id,
                         playerItem.ServerName
                     ),
-                HaiyuCacheMode.Default,
+                cacheType,
                 CTS.Token
             )
         );
@@ -233,25 +233,34 @@ public partial class PunishV2GameContextViewModel : KuroGameContextViewModelV2
     {
         if (value == null)
         {
-            Contents.Clear();
+            Contents?.Clear();
             return;
         }
         if (value == LanguageService.GetStringByText("活动"))
         {
-            if (Contents == null)
+            if (Activity?.Contents is null)
+            {
+                Contents?.Clear();
                 return;
+            }
             Contents = Activity.Contents.ToObservableCollection();
         }
         else if (value == LanguageService.GetStringByText("公告"))
         {
-            if (Notice == null)
+            if (Notice?.Contents is null)
+            {
+                Contents?.Clear();
                 return;
+            }
             Contents = Notice.Contents.ToObservableCollection();
         }
         else if (value == LanguageService.GetStringByText("新闻"))
         {
-            if (Contents == null)
+            if (News?.Contents is null)
+            {
+                Contents?.Clear();
                 return;
+            }
             Contents = News.Contents.ToObservableCollection();
         }
     }
@@ -299,11 +308,11 @@ public partial class PunishV2GameContextViewModel : KuroGameContextViewModelV2
                 {
                     tags.Remove(LanguageService.GetStringByText("公告"));
                 }
-                else if (Activity == null || Activity.Contents == null || Activity.Contents.Count == 0)
+                if (Activity == null || Activity.Contents == null || Activity.Contents.Count == 0)
                 {
                     tags.Remove(LanguageService.GetStringByText("活动"));
                 }
-                else if (News == null || News.Contents == null || News.Contents.Count == 0)
+                if (News == null || News.Contents == null || News.Contents.Count == 0)
                 {
                     tags.Remove(LanguageService.GetStringByText("新闻"));
                 }

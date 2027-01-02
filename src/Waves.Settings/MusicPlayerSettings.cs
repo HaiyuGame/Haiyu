@@ -27,6 +27,7 @@ namespace Waves.Settings;
 [Settings<string>(Name = "LastSource", DefaultValue = "wuwa")]
 [Settings<long>(Name = "LastTrackId", DefaultValue = "0")]
 [Settings<int>(Name = "LastAlbumId", DefaultValue = "0")]
+[Settings<bool>(Name = "AutoPauseOnGameLaunch", DefaultValue = "true")]
 public partial class MusicPlayerSettings : SettingBase
 {
     public MusicPlayerSettings()

@@ -45,6 +45,8 @@
                     <MenuFlyoutItem Command="{x:Bind ViewModel.ImportWutheringWavesToolCommand}" Text="WutheringWavesTool 工具"/>
                 </MenuBarItem>
                 <MenuBarItem Title="导出">
+                    <MenuFlyoutItem Command="{x:Bind ViewModel.ExportCurrentRecordCsvCommand}" Text="导出当前档案为 CSV"/>
+                    <MenuFlyoutSeparator/>
                     <MenuFlyoutItem Command="{x:Bind ViewModel.ExportAllRecordsCommand}" Text="导出本地所有抽卡信息"/>
                 </MenuBarItem>
             </MenuBar>

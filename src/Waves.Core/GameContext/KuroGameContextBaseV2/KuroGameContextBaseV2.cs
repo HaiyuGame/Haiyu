@@ -360,14 +360,17 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposabl
 
     public async Task SetDownloadSpeedAsync(long mbValue)
     {
+        mbValue = Math.Max(0, mbValue);
         if (DesktopCommand != null) { await DesktopCommand(new("speed", Speed: mbValue)); return; }
         await this.GameLocalConfig.SaveConfigAsync(
             GameLocalSettingName.LimitSpeed,
             mbValue.ToString()
         );
-        if (DownloadState == null)
-            return;
-        await DownloadState.SetSpeedLimitAsync(mbValue * 1024 * 1024);
+        long bytesPerSecond = mbValue * 1024 * 1024;
+        if (DownloadState != null)
+            await DownloadState.SetSpeedLimitAsync(bytesPerSecond);
+        if (ProdDownloadState != null)
+            await ProdDownloadState.SetSpeedLimitAsync(bytesPerSecond);
     }
 
     public async Task<FileVersion> GetLocalFileVersionAsync(string fileName, string displayName)
@@ -375,6 +378,10 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposabl
         var gameFolder = await GameLocalConfig.GetConfigAsync(
             GameLocalSettingName.GameLauncherBassFolder
         );
+        if (string.IsNullOrWhiteSpace(gameFolder) || !Directory.Exists(gameFolder))
+        {
+            return new FileVersion() { DisplayName = displayName, Version = "未找到文件" };
+        }
         var file = Directory
             .GetFiles(gameFolder, fileName, SearchOption.AllDirectories)
             .FirstOrDefault();
@@ -861,11 +868,13 @@ public abstract partial class KuroGameContextBaseV2 : IGameContextV2, IDisposabl
                 {
                     Encoder = JavaScriptEncoder.Create(UnicodeRanges.All),
                 };
-                var json = JsonSerializer.Serialize(request, serializeOptions);
+                var json = JsonSerializer.Serialize(
+                    request,
+                    new LocalGameUserContext(serializeOptions).QueryLocalRoleInfoRequest
+                );
                 msg.Content = new StringContent(json, Encoding.UTF8, "application/json");
 
                 var reponse = await client.SendAsync(msg, token);
-                var json2 = await reponse.Content.ReadAsStringAsync(token);
                 var model = JsonSerializer.Deserialize<QueryRoleInfo>(
                     await reponse.Content.ReadAsStringAsync(token),
                     LocalGameUserContext.Default.QueryRoleInfo

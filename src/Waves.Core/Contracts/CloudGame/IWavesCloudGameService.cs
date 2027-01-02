@@ -48,7 +48,7 @@ public interface IWavesCloudGameService
     /// <param name="session"></param>
     /// <param name="ct"></param>
     /// <returns></returns>
-    Task<CloudApiResponse<object>> FetchMesageAsync(
+    Task<CloudApiResponse<object>?> FetchMesageAsync(
         CloudGameLoginSession session,
         CancellationToken ct = default
     );

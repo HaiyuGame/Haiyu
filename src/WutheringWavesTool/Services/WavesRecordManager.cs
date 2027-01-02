@@ -95,11 +95,12 @@ public class WavesRecordManager
                     new MediaTypeHeaderValue("application/json")
                 ),
                 Method = HttpMethod.Post,
-                RequestUri = new(DefaultRecordUrl),
+                RequestUri = new(url),
             };
-            var reponse = await hClient.SendAsync(httpRequest);
+            var reponse = await hClient.SendAsync(httpRequest, token);
             var result = await reponse.Content.ReadFromJsonAsync<PlayerReponse>(
-                CommunityContext.Default.PlayerReponse
+                CommunityContext.Default.PlayerReponse,
+                token
             );
             if (result?.Data != null)
             {

@@ -33,13 +33,13 @@ public class MirrorUpdateService : IMirrorUpdateService, IUpdateService
                     "User-Agent",
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 Edg/140.0.0.0"
                 );
-                if(_key != null)
+                if (_key != null)
                 {
                     List<string> param = new List<string>()
                     {
-                        $"cdk={_key}"
+                        $"cdk={Uri.EscapeDataString(_key)}"
                     };
-                    resourceUrl+= "?" + string.Join("&", param);
+                    resourceUrl += "?" + string.Join("&", param);
                 }
                 var response = await client.GetAsync(resourceUrl, token);
                 var str = await response.Content.ReadAsStringAsync();
@@ -50,9 +50,9 @@ public class MirrorUpdateService : IMirrorUpdateService, IUpdateService
                 return results;
             }
         }
-        catch (OperationCanceledException cancel)
+        catch (OperationCanceledException)
         {
-            throw cancel;
+            throw;
         }
         catch (Exception)
         {
@@ -73,12 +73,18 @@ public class MirrorUpdateService : IMirrorUpdateService, IUpdateService
         {
             return false;
         }
-        if (_cacheInfo == null || _cacheInfo.Item1 == null || _cacheInfo.Item1.Code != 0)
+        if (
+            _cacheInfo == null
+            || _cacheInfo.Item1 == null
+            || _cacheInfo.Item1.Code != 0
+            || _cacheInfo.Item1.Data == null
+            || string.IsNullOrWhiteSpace(_cacheInfo.Item1.Data.VersionName)
+        )
         {
             return false;
         }
         var currentV = currentVersion.ParseVerision();
-        var serverV = _cacheInfo.Item1?.Data.VersionName.ParseVerision();
+        var serverV = _cacheInfo.Item1.Data.VersionName.ParseVerision();
         if (currentV < serverV)
         {
             return true;

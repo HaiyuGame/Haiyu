@@ -209,7 +209,7 @@
                             <StackPanel Grid.Column="1">
                                 <TextBlock
                                     FontFamily="{ThemeResource DefaultFont}"
-                                    FontSize="1"
+                                    FontSize="17"
                                     FontWeight="SemiBold"
                                     Text="{x:Bind ViewModel.WallData.PayString, Mode=OneWay}" />
                                 <TextBlock

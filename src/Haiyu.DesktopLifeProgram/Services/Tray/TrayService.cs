@@ -18,15 +18,57 @@ internal sealed class TrayService(
     private readonly NativeTray tray = new();
     private long lastLaunch;
     private int stopping;
+    private CancellationTokenSource? _tooltipCts;
+    private Task? _tooltipLoop;
+    private string? _lastTooltip;
 
     public Task StartAsync(CancellationToken token)
     {
         tray.Start(Action);
+        _tooltipCts = new CancellationTokenSource();
+        _tooltipLoop = RunTooltipLoopAsync(_tooltipCts.Token);
         return Task.CompletedTask;
+    }
+
+    private async Task RunTooltipLoopAsync(CancellationToken token)
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
+            do
+            {
+                var tip = games.BuildTrayTooltip();
+                if (!string.Equals(tip, _lastTooltip, StringComparison.Ordinal))
+                {
+                    _lastTooltip = tip;
+                    tray.UpdateTooltip(tip);
+                }
+            } while (await timer.WaitForNextTickAsync(token));
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception e)
+        {
+            Console.Error.WriteLine(e.GetType().Name);
+        }
     }
 
     public async Task StopAsync(CancellationToken token)
     {
+        if (_tooltipCts is not null)
+        {
+            await _tooltipCts.CancelAsync();
+            if (_tooltipLoop is not null)
+            {
+                try
+                {
+                    await _tooltipLoop.WaitAsync(token);
+                }
+                catch { }
+            }
+            _tooltipCts.Dispose();
+            _tooltipCts = null;
+            _tooltipLoop = null;
+        }
         tray.Stop();
         await games.StopAsync().WaitAsync(token);
         try

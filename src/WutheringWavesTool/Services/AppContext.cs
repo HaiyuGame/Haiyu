@@ -74,6 +74,7 @@ public class AppContext<T> : IAppContext<T>
             _ = ListenAsync(_controls.Token);
             _ = ListenSystemNotificationsAsync(_controls.Token);
             await InitGameCoreAsync();
+            _ = WatchActiveDesktopGamesAsync(_controls.Token);
             await CreateJumpListAsync();
         }
         catch (Exception ex)
@@ -217,6 +218,129 @@ public class AppContext<T> : IAppContext<T>
                     }
                 }
             }
+        }
+    }
+
+    private async Task WatchActiveDesktopGamesAsync(CancellationToken token)
+    {
+        var window = WindowManager.Shell?.GetWindow();
+        if (window is null)
+            return;
+
+        var activeLeases = new Dictionary<string, CancellationTokenSource>(StringComparer.Ordinal);
+        CancellationTokenSource? cloudLease = null;
+        bool isVisible = window.AppWindow.IsVisible;
+
+        void ReleaseCloudLease()
+        {
+            if (cloudLease is not null)
+            {
+                cloudLease.Cancel();
+                cloudLease.Dispose();
+                cloudLease = null;
+            }
+        }
+
+        void ReleaseAll()
+        {
+            foreach (var cts in activeLeases.Values)
+            {
+                cts.Cancel();
+                cts.Dispose();
+            }
+            activeLeases.Clear();
+            ReleaseCloudLease();
+        }
+
+        void OnVisibilityChanged(object sender, Microsoft.UI.Xaml.WindowVisibilityChangedEventArgs args)
+        {
+            isVisible = args.Visible;
+            if (!isVisible)
+                ReleaseAll();
+        }
+
+        window.VisibilityChanged += OnVisibilityChanged;
+        try
+        {
+            using var timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
+            do
+            {
+                if (!isVisible)
+                {
+                    ReleaseAll();
+                    continue;
+                }
+
+                DesktopHealthSnapshot? health;
+                try
+                {
+                    using var queryCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    queryCts.CancelAfter(TimeSpan.FromMilliseconds(1500));
+                    health = await DesktopPages.GetHealthAsync(queryCts.Token);
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    break;
+                }
+                catch
+                {
+                    continue;
+                }
+
+                if (health is null || !isVisible)
+                {
+                    if (!isVisible)
+                        ReleaseAll();
+                    continue;
+                }
+
+                var desired = new HashSet<string>(health.ActiveGameKeys ?? [], StringComparer.Ordinal);
+                foreach (var oldKey in activeLeases.Keys.Where(k => !desired.Contains(k)).ToList())
+                {
+                    activeLeases[oldKey].Cancel();
+                    activeLeases[oldKey].Dispose();
+                    activeLeases.Remove(oldKey);
+                }
+
+                foreach (var key in desired)
+                {
+                    if (activeLeases.ContainsKey(key))
+                        continue;
+                    if (
+                        Instance.Host.Services.GetKeyedService<IGameContextV2>(key)
+                        is not KuroGameContextBaseV2 context
+                    )
+                        continue;
+                    var leaseCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    activeLeases[key] = leaseCts;
+                    _ = DesktopPages.ObserveGameAsync(context, key, window, leaseCts.Token);
+                }
+
+                if (isVisible && health.IsCloudQueueing)
+                {
+                    if (cloudLease is null)
+                    {
+                        var cloudContext = Instance.Host.Services.GetKeyedService<IKuroCloudGameContext>(
+                            nameof(Waves.Core.Services.KuroCloudGameContext)
+                        );
+                        if (cloudContext is not null)
+                        {
+                            cloudLease = CancellationTokenSource.CreateLinkedTokenSource(token);
+                            _ = DesktopPages.ObserveCloudAsync(cloudContext, window, cloudLease.Token);
+                        }
+                    }
+                }
+                else
+                {
+                    ReleaseCloudLease();
+                }
+            } while (await timer.WaitForNextTickAsync(token));
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        finally
+        {
+            window.VisibilityChanged -= OnVisibilityChanged;
+            ReleaseAll();
         }
     }
 

@@ -75,12 +75,25 @@
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition />
                                         <ColumnDefinition Width="auto" />
+                                        <ColumnDefinition Width="auto" />
                                     </Grid.ColumnDefinitions>
                                     <TextBox
                                         IsReadOnly="True"
                                         PlaceholderText="{x:Bind helper:LanguageService.GetString('Display_PleaseSelectAdbExe')}"
                                         Text="{x:Bind ViewModel.AdbPath, Mode=OneWay}" />
-                                    <Button Grid.Column="1" Command="{x:Bind ViewModel.SelectAdbPathCommand}">
+                                    <Button
+                                        Grid.Column="1"
+                                        Command="{x:Bind ViewModel.AutoDetectAdbCommand}"
+                                        Style="{ThemeResource TitleBarButtonStyle}">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <FontIcon
+                                                FontFamily="Segoe Fluent Icons"
+                                                FontSize="14"
+                                                Glyph="&#xE721;" />
+                                            <TextBlock Text="自动查找" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Grid.Column="2" Command="{x:Bind ViewModel.SelectAdbPathCommand}">
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <FontIcon
                                                 FontFamily="Segoe Fluent Icons"
@@ -142,6 +155,7 @@
                                 Glyph="" />
                             <Grid Grid.Column="1" RowSpacing="8">
                                 <Grid.RowDefinitions>
+                                    <RowDefinition Height="auto" />
                                     <RowDefinition Height="auto" />
                                     <RowDefinition Height="auto" />
                                 </Grid.RowDefinitions>
@@ -347,7 +361,7 @@
                                     <FontIcon
                                         FontFamily="Segoe Fluent Icons"
                                         FontSize="12"
-                                        Glyph="" />
+                                        Glyph="&#xE8C8;" />
                                     <TextBlock FontSize="12" Text="{x:Bind helper:LanguageService.GetString('Display_Copy')}" />
                                 </StackPanel>
                             </Button>
@@ -374,7 +388,7 @@
                                 <StackPanel Orientation="Horizontal" Spacing="5">
                                     <TextBlock
                                         FontWeight="SemiBold"
-                                        Foreground="{ThemeResource SystemChromeGrayColor}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                         Text="Did:" />
                                     <TextBlock Text="{x:Bind ViewModel.Did, Mode=OneWay}" />
                                 </StackPanel>
@@ -384,7 +398,7 @@
                                     Spacing="5">
                                     <TextBlock
                                         FontWeight="SemiBold"
-                                        Foreground="{ThemeResource SystemChromeGrayColor}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                         Text="Token:" />
                                     <TextBlock
                                         MaxWidth="300"
@@ -397,7 +411,7 @@
                                     Spacing="5">
                                     <TextBlock
                                         FontWeight="SemiBold"
-                                        Foreground="{ThemeResource SystemChromeGrayColor}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                         Text="PlayerId:" />
                                     <TextBlock Text="{x:Bind ViewModel.PlayerId, Mode=OneWay}" />
                                 </StackPanel>
@@ -474,12 +488,30 @@
                         </Grid>
                     </Border>
                 </Grid>
-                <TextBox
-                    Grid.Row="4"
-                    IsReadOnly="True"
-                    PlaceholderText="{x:Bind helper:LanguageService.GetString('Display_Log')}"
-                    Text="{x:Bind ViewModel.LogText, Mode=OneWay}"
-                    TextWrapping="Wrap" />
+                <Grid Grid.Row="4" RowSpacing="6">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            FontWeight="SemiBold"
+                            Text="运行日志" />
+                        <Button
+                            Padding="10,4"
+                            HorizontalAlignment="Right"
+                            Command="{x:Bind ViewModel.ClearLogCommand}"
+                            Content="清空日志"
+                            Style="{ThemeResource TitleBarButtonStyle}" />
+                    </Grid>
+                    <TextBox
+                        Grid.Row="1"
+                        IsReadOnly="True"
+                        PlaceholderText="{x:Bind helper:LanguageService.GetString('Display_Log')}"
+                        Text="{x:Bind ViewModel.LogText, Mode=OneWay}"
+                        TextWrapping="Wrap" />
+                </Grid>
             </Grid>
         </ScrollView>
     </Grid>

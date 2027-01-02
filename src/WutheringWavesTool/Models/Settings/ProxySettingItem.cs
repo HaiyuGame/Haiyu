@@ -1,3 +1,4 @@
+using Waves.Core.Helpers;
 using Waves.Settings.Models;
 
 namespace Haiyu.Models.Settings;
@@ -10,15 +11,32 @@ public sealed partial class ProxySettingItem : ObservableObject
     public string Title { get; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SummaryText))]
     public partial bool Enabled { get; set; }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSocks5))]
     [NotifyPropertyChangedFor(nameof(IsHttps))]
+    [NotifyPropertyChangedFor(nameof(SummaryText))]
     public partial int TypeIndex { get; set; }
 
     public bool IsSocks5 => TypeIndex == (int)ProxyType.Sockets5;
     public bool IsHttps => TypeIndex == (int)ProxyType.Https;
+
+    public string SummaryText => ProxyValidationHelper.FormatSummary(Enabled, Snapshot());
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTestStatusVisibility))]
+    public partial string TestStatusText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanTest))]
+    public partial bool IsTesting { get; set; }
+
+    public bool CanTest => !IsTesting;
+
+    public Visibility HasTestStatusVisibility =>
+        string.IsNullOrEmpty(TestStatusText) ? Visibility.Collapsed : Visibility.Visible;
 
     [ObservableProperty]
     public partial Socks5ProxyOption Socks5 { get; set; } = new();
@@ -32,6 +50,8 @@ public sealed partial class ProxySettingItem : ObservableObject
         TypeIndex = config is not null && Enum.IsDefined(config.Type) ? (int)config.Type : 0;
         Socks5 = config?.Socks5Proxy ?? new();
         Https = config?.HttpsProxy ?? new();
+        TestStatusText = string.Empty;
+        OnPropertyChanged(nameof(SummaryText));
     }
 
     public SystemProxyConfig Snapshot() => new()

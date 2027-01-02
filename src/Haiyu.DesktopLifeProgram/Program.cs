@@ -55,7 +55,8 @@ builder.Services.AddHostedService(sp => new ScopedHost(
     sp.GetRequiredService<GameHub>(),
     sp.GetRequiredService<Haiyu.DesktopLifeProgram.Services.Abi.AbiHost>(),
     sp.GetRequiredService<TrayService>(),
-    sp.GetRequiredService<SystemNotificationBridge>()
+    sp.GetRequiredService<SystemNotificationBridge>(),
+    sp.GetRequiredService<VerificationJobs>()
 ));
 builder.Services.AddHostedService(sp => new LifeServer(
     instance,

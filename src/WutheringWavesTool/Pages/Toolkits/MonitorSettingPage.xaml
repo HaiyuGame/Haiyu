@@ -38,6 +38,29 @@
                     </StackPanel.ChildrenTransitions>
 
 
+                    <ui:SettingsCard Description="一键切换监控悬浮窗显示密度或恢复初始外观" Header="快捷预设">
+                        <ui:SettingsCard.HeaderIcon>
+                            <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE71D;" />
+                        </ui:SettingsCard.HeaderIcon>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button
+                                Padding="12,6"
+                                Command="{x:Bind ViewModel.ApplyPresetMinimalCommand}"
+                                Content="精简 FPS"
+                                Style="{ThemeResource TitleBarButtonStyle}" />
+                            <Button
+                                Padding="12,6"
+                                Command="{x:Bind ViewModel.ApplyPresetFullCommand}"
+                                Content="全面监控"
+                                Style="{ThemeResource TitleBarButtonStyle}" />
+                            <Button
+                                Padding="12,6"
+                                Command="{x:Bind ViewModel.ResetToDefaultsCommand}"
+                                Content="恢复默认"
+                                Style="{ThemeResource TitleBarButtonStyle}" />
+                        </StackPanel>
+                    </ui:SettingsCard>
+
                     <ui:SettingsExpander Description="{x:Bind h:LanguageService.GetString('MonitorSetting_Description')}" Header="{x:Bind h:LanguageService.GetString('MonitorSetting_Theme')}">
                         <ui:SettingsExpander.HeaderIcon>
                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE790;" />
@@ -59,7 +82,52 @@
                                     Value="{x:Bind ViewModel.FontSize, Mode=TwoWay}" />
                             </ui:SettingsCard>
                             <ui:SettingsCard Header="{x:Bind h:LanguageService.GetString('MonitorSetting_FontColor')}">
-                                <Button MinWidth="140">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Button
+                                        Width="26"
+                                        Height="26"
+                                        Padding="0"
+                                        Background="#FFFFFFFF"
+                                        BorderBrush="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
+                                        BorderThickness="1"
+                                        Command="{x:Bind ViewModel.ApplyColorPresetCommand}"
+                                        CommandParameter="#FFFFFFFF"
+                                        CornerRadius="13"
+                                        ToolTipService.ToolTip="纯白" />
+                                    <Button
+                                        Width="26"
+                                        Height="26"
+                                        Padding="0"
+                                        Background="#FF4ADE80"
+                                        BorderBrush="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
+                                        BorderThickness="1"
+                                        Command="{x:Bind ViewModel.ApplyColorPresetCommand}"
+                                        CommandParameter="#FF4ADE80"
+                                        CornerRadius="13"
+                                        ToolTipService.ToolTip="翠绿" />
+                                    <Button
+                                        Width="26"
+                                        Height="26"
+                                        Padding="0"
+                                        Background="#FF38BDF8"
+                                        BorderBrush="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
+                                        BorderThickness="1"
+                                        Command="{x:Bind ViewModel.ApplyColorPresetCommand}"
+                                        CommandParameter="#FF38BDF8"
+                                        CornerRadius="13"
+                                        ToolTipService.ToolTip="天蓝" />
+                                    <Button
+                                        Width="26"
+                                        Height="26"
+                                        Padding="0"
+                                        Background="#FFFBBF24"
+                                        BorderBrush="{ThemeResource ControlStrongStrokeColorDefaultBrush}"
+                                        BorderThickness="1"
+                                        Command="{x:Bind ViewModel.ApplyColorPresetCommand}"
+                                        CommandParameter="#FFFBBF24"
+                                        CornerRadius="13"
+                                        ToolTipService.ToolTip="琥珀" />
+                                    <Button MinWidth="140">
                                     <Button.Content>
                                         <StackPanel Orientation="Horizontal" Spacing="8">
                                             <Border
@@ -85,6 +153,7 @@
                                         </Flyout>
                                     </Button.Flyout>
                                 </Button>
+                                </StackPanel>
                             </ui:SettingsCard>
                             <ui:SettingsCard Header="{x:Bind h:LanguageService.GetString('MonitorSetting_ItemSpacing')}">
                                 <NumberBox

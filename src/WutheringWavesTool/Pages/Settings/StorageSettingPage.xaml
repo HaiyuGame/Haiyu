@@ -28,7 +28,83 @@
                     <RepositionThemeTransition />
                 </TransitionCollection>
             </StackPanel.ChildrenTransitions>
+            <ui:SettingsExpander
+                Description="{x:Bind ViewModel.TotalCacheSizeText, Mode=OneWay}"
+                Header="本地缓存占用总览"
+                IsExpanded="True"
+                Style="{ThemeResource HaiyuSettingsExpanderStyle}">
+                <ui:SettingsExpander.HeaderIcon>
+                    <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xEDA2;" />
+                </ui:SettingsExpander.HeaderIcon>
+                <ui:SettingsExpander.Content>
+                    <Button
+                        Padding="12,6"
+                        Command="{x:Bind ViewModel.RefreshStorageStatsCommand}"
+                        Content="重新统计"
+                        Style="{ThemeResource TitleBarButtonStyle}" />
+                </ui:SettingsExpander.Content>
+                <ui:SettingsExpander.Items>
+                    <ui:SettingsCard
+                        Description="{x:Bind ViewModel.WebCacheSizeText, Mode=OneWay}"
+                        Header="WebView2 网页缓存">
+                        <Button
+                            Padding="12,6"
+                            Command="{x:Bind ViewModel.DeleteWebCacheCommandCommand}"
+                            Content="安全清理"
+                            Style="{ThemeResource TitleBarButtonStyle}" />
+                    </ui:SettingsCard>
+                    <ui:SettingsCard
+                        Description="{x:Bind ViewModel.MusicCacheSizeText, Mode=OneWay}"
+                        Header="灵动岛音乐与封面缓存">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button
+                                Padding="12,6"
+                                Command="{x:Bind ViewModel.OpenMusicCacheFolderCommand}"
+                                Content="打开"
+                                Style="{ThemeResource TitleBarButtonStyle}" />
+                            <Button
+                                Padding="12,6"
+                                Command="{x:Bind ViewModel.DeleteMusicCacheCommand}"
+                                Content="安全清理"
+                                Style="{ThemeResource TitleBarButtonStyle}" />
+                        </StackPanel>
+                    </ui:SettingsCard>
+                    <ui:SettingsCard
+                        Description="{x:Bind ViewModel.WallpaperCacheSizeText, Mode=OneWay}"
+                        Header="壁纸缓存">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button
+                                Padding="12,6"
+                                Command="{x:Bind ViewModel.OpenWallpaperCacheFolderCommand}"
+                                Content="打开"
+                                Style="{ThemeResource TitleBarButtonStyle}" />
+                            <Button
+                                Padding="12,6"
+                                Command="{x:Bind ViewModel.CleanWallpaperCacheCommand}"
+                                Content="安全清理"
+                                Style="{ThemeResource TitleBarButtonStyle}" />
+                        </StackPanel>
+                    </ui:SettingsCard>
+                    <ui:SettingsCard
+                        Description="{x:Bind ViewModel.AppLogsSizeText, Mode=OneWay}"
+                        Header="应用运行日志">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button
+                                Padding="12,6"
+                                Command="{x:Bind ViewModel.OpenAppLogsFolderCommand}"
+                                Content="打开"
+                                Style="{ThemeResource TitleBarButtonStyle}" />
+                            <Button
+                                Padding="12,6"
+                                Command="{x:Bind ViewModel.CleanAppLogsCommand}"
+                                Content="安全清理"
+                                Style="{ThemeResource TitleBarButtonStyle}" />
+                        </StackPanel>
+                    </ui:SettingsCard>
+                </ui:SettingsExpander.Items>
+            </ui:SettingsExpander>
             <ui:SettingsCard
+                Margin="0,5,0,0"
                 Command="{x:Bind ViewModel.DeleteWebCacheCommandCommand}"
                 Header="{x:Bind helper:LanguageService.GetString('Display_DeleteWebCache')}"
                 IsClickEnabled="True"
@@ -131,6 +207,13 @@
                 Margin="0,5,0,0"
                 Header="{x:Bind helper:LanguageService.GetString('Display_DiagnosticEnvironment')}"
                 Style="{ThemeResource HaiyuSettingsExpanderStyle}">
+                <ui:SettingsExpander.Content>
+                    <Button
+                        Padding="12,6"
+                        Command="{x:Bind ViewModel.CopyDiagnosticReportCommand}"
+                        Content="复制诊断报告"
+                        Style="{ThemeResource TitleBarButtonStyle}" />
+                </ui:SettingsExpander.Content>
                 <ui:SettingsExpander.Items>
                     <ui:SettingsCard Description="{x:Bind helper:LanguageService.GetString('Display_IconCheck')}" Header="{x:Bind helper:LanguageService.GetString('Display_FontFile')}">
                         <ui:SettingsCard.Content>

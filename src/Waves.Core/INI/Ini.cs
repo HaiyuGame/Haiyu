@@ -17,36 +17,12 @@ public partial class Ini
 
     public async Task FromFileAsync(string path, Encoding encoding, CancellationToken token = default)
     {
-        try
+        this.FilePath = path;
+        this.Encoding = encoding;
+        using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 4096, true))
         {
-            this.FilePath = path;
-            this.Encoding = encoding;
-            using (var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 4096, true))
-            {
-                var dict = await ToDictionaryAsync(fs, encoding, token).ConfigureAwait(false);
-                _rwLock.EnterWriteLock();
-                try
-                {
-                    _inis = dict;
-                }
-                finally
-                {
-                    _rwLock.ExitWriteLock();
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            throw ex;
-        }
-    }
-
-    public async Task FromStreamAsync(Stream stream, Encoding encoding, CancellationToken token = default)
-    {
-        try
-        {
-            var dict = await ToDictionaryAsync(stream, encoding, token).ConfigureAwait(false);
-            _rwLock.EnterReadLock();
+            var dict = await ToDictionaryAsync(fs, encoding, token).ConfigureAwait(false);
+            _rwLock.EnterWriteLock();
             try
             {
                 _inis = dict;
@@ -56,9 +32,19 @@ public partial class Ini
                 _rwLock.ExitWriteLock();
             }
         }
-        catch(Exception ex)
+    }
+
+    public async Task FromStreamAsync(Stream stream, Encoding encoding, CancellationToken token = default)
+    {
+        var dict = await ToDictionaryAsync(stream, encoding, token).ConfigureAwait(false);
+        _rwLock.EnterWriteLock();
+        try
         {
-            throw ex;
+            _inis = dict;
+        }
+        finally
+        {
+            _rwLock.ExitWriteLock();
         }
     }
 
@@ -68,12 +54,10 @@ public partial class Ini
         using (var reader = new StreamReader(stream, encoding: encoding))
         {
             string currentSection = string.Empty;
-            while (!reader.EndOfStream)
+            string? line;
+            while ((line = await reader.ReadLineAsync(token).ConfigureAwait(false)) is not null)
             {
                 token.ThrowIfCancellationRequested();
-                var line = await reader.ReadLineAsync().ConfigureAwait(false);
-                if (line == null)
-                    break;
                 line = line.Trim();
                 if (string.IsNullOrWhiteSpace(line))
                     continue;
@@ -127,10 +111,6 @@ public partial class Ini
             }
             return null;
         }
-        catch (Exception ex)
-        {
-            throw ex;
-        }
         finally
         {
             _rwLock.ExitReadLock();
@@ -139,7 +119,11 @@ public partial class Ini
 
     public async Task SetValueAsync(string section, string key, string value)
     {
+        string? filePathToSave = null;
+        Encoding? encodingToSave = null;
+        bool writeLockHeld = false;
         _rwLock.EnterWriteLock();
+        writeLockHeld = true;
         try
         {
             if (!_inis.ContainsKey(section))
@@ -147,40 +131,50 @@ public partial class Ini
                 _inis[section] = new List<Tuple<string, string>>();
             }
             var list = _inis[section];
+            bool updated = false;
             for (int i = 0; i < list.Count; i++)
             {
                 if (list[i].Item1 == key)
                 {
                     list[i] = new Tuple<string, string>(key, value);
-                    return;
+                    updated = true;
+                    break;
                 }
             }
-            list.Add(new Tuple<string, string>(key, value));
-            if (string.IsNullOrWhiteSpace(FilePath))
-                return;
-            _rwLock.ExitWriteLock();
-            try
+            if (!updated)
             {
-                await SaveToFileAsync(FilePath, Encoding).ConfigureAwait(false);
+                list.Add(new Tuple<string, string>(key, value));
             }
-            finally
+
+            if (!string.IsNullOrWhiteSpace(FilePath))
             {
-                _rwLock.EnterWriteLock();
+                filePathToSave = FilePath;
+                encodingToSave = Encoding ?? Encoding.UTF8;
             }
-        }
-        catch (Exception ex)
-        {
-            throw ex;
         }
         finally
         {
-            _rwLock.ExitWriteLock();
+            if (writeLockHeld)
+            {
+                _rwLock.ExitWriteLock();
+                writeLockHeld = false;
+            }
+        }
+
+        if (filePathToSave is not null && encodingToSave is not null)
+        {
+            await SaveToFileAsync(filePathToSave, encodingToSave).ConfigureAwait(false);
         }
     }
 
     public async Task SaveToFileAsync(string path, Encoding encoding, CancellationToken token = default)
     {
         var dir = Path.GetDirectoryName(path) ?? string.Empty;
+        if (!string.IsNullOrWhiteSpace(dir))
+        {
+            Directory.CreateDirectory(dir);
+        }
+
         string content;
         _rwLock.EnterReadLock();
         try
@@ -191,13 +185,31 @@ public partial class Ini
         {
             _rwLock.ExitReadLock();
         }
-        if (File.Exists(path))
-            File.Delete(path);
-        using (var fs = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, true))
-        using (var writer = new StreamWriter(fs, encoding))
+
+        var tempPath = path + ".tmp";
+        try
         {
-            await writer.WriteAsync(content.AsMemory(), token).ConfigureAwait(false);
-            await writer.FlushAsync().ConfigureAwait(false);
+            using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None, 4096, true))
+            using (var writer = new StreamWriter(fs, encoding))
+            {
+                await writer.WriteAsync(content.AsMemory(), token).ConfigureAwait(false);
+                await writer.FlushAsync(token).ConfigureAwait(false);
+            }
+            File.Move(tempPath, path, overwrite: true);
+        }
+        catch
+        {
+            if (File.Exists(tempPath))
+            {
+                try
+                {
+                    File.Delete(tempPath);
+                }
+                catch
+                {
+                }
+            }
+            throw;
         }
     }
 

@@ -262,6 +262,83 @@ public sealed partial class MonitorSettingViewModel : ViewModelBase
 
     partial void OnFontSizeChanged(double value) => SettingsChanged();
 
+    [RelayCommand]
+    private void ApplyPresetMinimal()
+    {
+        CurrentFpsEnable = true;
+        FPS1LowEnable = true;
+        FPS01LowEnable = false;
+        FPSMaxEnable = false;
+        MaxFrameTimeEnable = false;
+        CPULoadEnable = false;
+        CPUClockEnable = false;
+        CPUTempateEnable = false;
+        CPUVoltagesEnable = false;
+        GPULoadEnable = true;
+        GPUClockEnable = false;
+        GPUTempateEnable = true;
+        GPUVoltagesEnable = false;
+        GPUVMemoryEnable = false;
+        PowerEnable = false;
+        MemoryEnable = false;
+    }
+
+    [RelayCommand]
+    private void ApplyPresetFull()
+    {
+        CurrentFpsEnable = true;
+        FPS1LowEnable = true;
+        FPS01LowEnable = true;
+        FPSMaxEnable = true;
+        MaxFrameTimeEnable = true;
+        CPULoadEnable = true;
+        CPUClockEnable = true;
+        CPUTempateEnable = true;
+        CPUVoltagesEnable = true;
+        GPULoadEnable = true;
+        GPUClockEnable = true;
+        GPUTempateEnable = true;
+        GPUVoltagesEnable = true;
+        GPUVMemoryEnable = true;
+        PowerEnable = true;
+        MemoryEnable = true;
+    }
+
+    [RelayCommand]
+    private void ResetToDefaults()
+    {
+        FontSize = 14;
+        FontColor = Colors.White;
+        FontFamily = "微软雅黑";
+        MonitorItemSpacing = 5;
+        IsAllowDesktop = true;
+        CurrentFpsEnable = true;
+        FPS1LowEnable = false;
+        FPS01LowEnable = true;
+        FPSMaxEnable = false;
+        MaxFrameTimeEnable = true;
+        CPULoadEnable = true;
+        CPUClockEnable = true;
+        CPUTempateEnable = true;
+        CPUVoltagesEnable = true;
+        GPULoadEnable = true;
+        GPUClockEnable = true;
+        GPUTempateEnable = true;
+        GPUVoltagesEnable = true;
+        GPUVMemoryEnable = true;
+        PowerEnable = false;
+        MemoryEnable = false;
+    }
+
+    [RelayCommand]
+    private void ApplyColorPreset(string? hex)
+    {
+        if (!string.IsNullOrWhiteSpace(hex))
+        {
+            FontColor = ParseColor(hex);
+        }
+    }
+
     private static Color ParseColor(string? value)
     {
         try
@@ -270,7 +347,7 @@ public sealed partial class MonitorSettingViewModel : ViewModelBase
         }
         catch (Exception)
         {
-            return Colors.Red;
+            return Colors.White;
         }
     }
 

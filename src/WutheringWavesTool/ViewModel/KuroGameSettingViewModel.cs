@@ -1,4 +1,5 @@
 using Haiyu.Common.Contracts;
+using Waves.Core.Helpers;
 using Waves.Core.Models.Enums;
 using Waves.Core.Models.Options;
 
@@ -75,7 +76,7 @@ public sealed partial class KuroGameSettingViewModel : DialogViewModelBase
     {
         try
         {
-            var file = await AppContext.WindowManager.Shell.PickersService.GetFileOpenPicker([".exe"]);
+            var file = await AppContext.WindowManager.Shell.PickersService.GetFileOpenPicker((string[])[".exe"]);
             if (file is null) return;
             CustomLauncherPath = file.Path;
             UseCustomLauncher = true;
@@ -199,7 +200,42 @@ public sealed partial class KuroGameSettingViewModel : DialogViewModelBase
     }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SpeedLimitPreviewText))]
     public partial double DownloadSpeedLimit { get; set; }
+
+    public string SpeedLimitPreviewText =>
+        MemoryMetricsFormatter.FormatSpeedLimitPreview(DownloadSpeedLimit);
+
+    [RelayCommand]
+    private void ApplySpeedPreset(string? valueText)
+    {
+        if (double.TryParse(valueText, out double value))
+        {
+            DownloadSpeedLimit = value;
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenGameFolderAsync()
+    {
+        string? folder = await GameContext.GameLocalConfig.GetConfigAsync(
+            GameLocalSettingName.GameLauncherBassFolder
+        );
+        if (!string.IsNullOrWhiteSpace(folder) && Directory.Exists(folder))
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = folder,
+                UseShellExecute = true,
+            });
+            return;
+        }
+
+        await AppContext.WindowManager.Shell.TipShow.ShowMessageAsync(
+            "尚未设置或未找到游戏目录",
+            Symbol.Important
+        );
+    }
 
     [ObservableProperty]
     public partial string Arguments { get; set; }

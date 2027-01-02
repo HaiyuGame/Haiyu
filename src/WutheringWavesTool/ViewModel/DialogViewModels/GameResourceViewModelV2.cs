@@ -1,9 +1,15 @@
 using Haiyu.Common.Contracts;
+using Waves.Core.Helpers;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace Haiyu.ViewModel.DialogViewModels;
 
 public sealed partial class GameResourceViewModelV2 : DialogViewModelBase
 {
+    private string? _lastInstallPath;
+    private long _lastGameSizeBytes;
+    private long _lastProdSizeBytes;
+
     public GameResourceViewModelV2(DialogSession dialogSession)
         : base(dialogSession)
     {
@@ -22,6 +28,15 @@ public sealed partial class GameResourceViewModelV2 : DialogViewModelBase
 
     [ObservableProperty]
     public partial string GameProdSize { get; set; }
+
+    [ObservableProperty]
+    public partial string GameSizeSummaryText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string StatusMessage { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool IsLoading { get; set; }
 
     [ObservableProperty]
     public partial bool DeleteGameResourceEnable { get; set; } = true;
@@ -49,60 +64,75 @@ public sealed partial class GameResourceViewModelV2 : DialogViewModelBase
     [RelayCommand]
     async Task Loaded()
     {
-        var result = await GameContext.GameLocalConfig.GetConfigAsync(
-            GameLocalSettingName.GameLauncherBassFolder
-        );
-        var prodFolder = await GameContext.GameLocalConfig.GetConfigAsync(
-            GameLocalSettingName.ProdDownloadPath
-        );
-        long gameSize = 0L;
-        long prodSize = 0L;
-        var files = Directory.GetFiles(result, "*", SearchOption.TopDirectoryOnly).ToList();
-        await Task.Run(() =>
+        await RefreshAsync();
+    }
+
+    [RelayCommand]
+    async Task RefreshAsync()
+    {
+        if (IsLoading || GameContext is null)
         {
-            foreach (
-                var item in Directory.GetDirectories(result, "*", SearchOption.TopDirectoryOnly)
-            )
-            {
-                if (item == prodFolder)
-                {
-                    continue;
-                }
-                else
-                {
-                    var file = Directory.GetFiles(item, "*", SearchOption.AllDirectories);
-                    files.AddRange(file);
-                }
-            }
-            foreach (var item in files)
-            {
-                if (File.Exists(item))
-                    gameSize += new FileInfo(item).Length;
-            }
-            if (Directory.Exists(prodFolder))
-            {
-                var files = Directory.GetFiles(prodFolder, "*.*", SearchOption.AllDirectories);
-                foreach (var item in files)
-                {
-                    if (File.Exists(item))
-                        prodSize += new FileInfo(item).Length;
-                }
-            }
-        });
-        GameFilesSize = $"{(gameSize / (1024.0 * 1024.0 * 1024.0)):F2} GB";
-        GameProdSize = $"{(prodSize / (1024.0 * 1024.0 * 1024.0)):F2} GB";
-        if (gameSize == 0)
-        {
-            this.DeleteGameResourceEnable = false;
-        }
-        if (prodSize == 0)
-        {
-            this.DeleteProdGameResourceEnable = false;
+            return;
         }
 
-        this.Dlss = await GameContext.GetLocalDLSSAsync();
-        this.DlssG = await GameContext.GetLocalDLSSGenerateAsync();
-        this.Xess = await GameContext.GetLocalXeSSGenerateAsync();
+        IsLoading = true;
+        StatusMessage = string.Empty;
+        try
+        {
+            var result = await GameContext.GameLocalConfig.GetConfigAsync(
+                GameLocalSettingName.GameLauncherBassFolder
+            );
+            var prodFolder = await GameContext.GameLocalConfig.GetConfigAsync(
+                GameLocalSettingName.ProdDownloadPath
+            );
+
+            _lastInstallPath = result;
+            var (gameSize, prodSize) = await Task.Run(
+                () => GameResourceReportFormatter.ScanGameResourceSizes(result, prodFolder)
+            );
+            _lastGameSizeBytes = gameSize;
+            _lastProdSizeBytes = prodSize;
+
+            GameFilesSize = StorageSizeHelper.FormatByteSize(gameSize);
+            GameProdSize = StorageSizeHelper.FormatByteSize(prodSize);
+            GameSizeSummaryText = prodSize > 0
+                ? $"本体 {GameFilesSize} · 预下载 {GameProdSize}"
+                : $"本体 {GameFilesSize}";
+
+            this.DeleteGameResourceEnable = gameSize > 0;
+            this.DeleteProdGameResourceEnable = prodSize > 0;
+
+            this.Dlss = await GameContext.GetLocalDLSSAsync();
+            this.DlssG = await GameContext.GetLocalDLSSGenerateAsync();
+            this.Xess = await GameContext.GetLocalXeSSGenerateAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"扫描失败：{ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    [RelayCommand]
+    void CopyReport()
+    {
+        var summary = new GameResourceReportData(
+            ContextName ?? string.Empty,
+            _lastInstallPath,
+            _lastGameSizeBytes,
+            _lastProdSizeBytes,
+            Dlss?.Version,
+            DlssG?.Version,
+            Xess?.Version
+        );
+        var report = GameResourceReportFormatter.FormatReport(summary);
+        var package = new DataPackage();
+        package.SetText(report);
+        Clipboard.SetContent(package);
+        StatusMessage = "已复制资源报告";
     }
 
     [RelayCommand]
@@ -112,6 +142,12 @@ public sealed partial class GameResourceViewModelV2 : DialogViewModelBase
             await GameContext.GameLocalConfig.GetConfigAsync(
                 GameLocalSettingName.GameLauncherBassFolder
             ) ?? "";
+
+        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path))
+        {
+            StatusMessage = "游戏目录不存在或未设置";
+            return;
+        }
 
         WindowExtension.ShellExecute(
             IntPtr.Zero,

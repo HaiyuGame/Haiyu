@@ -22,6 +22,7 @@ await PageTests.RunAsync(host.Instance, timeout.Token);
 await ScheduleTests.RunAsync(client, timeout.Token);
 await FileTests.RunAsync(host.Instance, client, timeout.Token);
 await AbiTests.RunAsync(host.Instance, timeout.Token);
+await HealthTests.RunAsync(host.Instance, timeout.Token);
 await host.StopAsync(client, timeout.Token);
 await LifecycleTests.RunAsync(exe, timeout.Token);
 Console.WriteLine("全部测试通过");

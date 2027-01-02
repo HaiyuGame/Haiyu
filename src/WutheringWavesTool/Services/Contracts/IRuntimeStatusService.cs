@@ -1,3 +1,5 @@
+using Waves.Core.GameContext;
+
 namespace Haiyu.Services.Contracts;
 
 public readonly record struct RuntimeStatusSnapshot(
@@ -5,7 +7,8 @@ public readonly record struct RuntimeStatusSnapshot(
     bool IsAbiRunning,
     long WorkingSetBytes,
     long ManagedHeapBytes,
-    long? DefaultHeapBytes
+    long? DefaultHeapBytes,
+    DesktopHealthSnapshot? DesktopHealth
 );
 
 public interface IRuntimeStatusService

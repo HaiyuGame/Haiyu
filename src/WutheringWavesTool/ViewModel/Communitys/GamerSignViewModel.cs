@@ -1,10 +1,12 @@
 using Haiyu.Common.Contracts;
+using Waves.Core.Helpers;
 using Waves.Core.Models.Enums;
 
 namespace Haiyu.ViewModel.Communitys;
 
 public sealed partial class GamerSignViewModel : ViewModelBase
 {
+    private bool _isSigning;
     public GamerSignViewModel(WindowSession windowSession,IKuroClient wavesClient, IKuroAccountService accountService)
     {
         WindowSession = windowSession;
@@ -54,6 +56,10 @@ public sealed partial class GamerSignViewModel : ViewModelBase
     {
         //var roleData = AppContext.WindowManager.GetWindowContext(this.);
         this.SignRoil = this.WindowSession.GetParameter<GameRoilDataItem>();
+        if (this.SignRoil is null)
+        {
+            return;
+        }
         UserName = this.SignRoil.RoleName;
         await RefreshSignHistoryAsync();
     }
@@ -61,92 +67,119 @@ public sealed partial class GamerSignViewModel : ViewModelBase
     async Task RefreshSignHistoryAsync()
     {
         var account = AccountService.CurrentAccount;
-        if (account is null)
+        if (account is null || SignRoil is null)
             return;
         var game = await TryInvokeAsync(async () =>
             await WavesClient.GetGamerAsync(account, this.SignRoil.GameId, this.CTS.Token)
         );
-        if (game.Item1 != 0)
+        if (game.Item1 != 0 || game.Item2?.Data is null || !game.Item2.Data.Any())
         {
             return;
         }
-        var games = game.Item2.Data;
-        if (games.Count() != 0)
+        var result = await WavesClient.GetSignInDataAsync(
+            account,
+            SignRoil
+        );
+        var configs = result?.Data?.SignInGoodsConfigs;
+        if (result?.Data is null || configs is null)
         {
-            var result = await WavesClient.GetSignInDataAsync(
-                account,
-                SignRoil
-            );
-            var signCount = result!.Data.SigInNum;
-            var signs = result.Data.SignInGoodsConfigs.Take(signCount);
-            foreach (var item in signs)
+            SignStatus = LanguageService.GetStringByText("获取签到信息失败，请稍后重试");
+            return;
+        }
+
+        var summary = GamerSignHelper.ComputeSummary(
+            configs.Count,
+            result.Data.SigInNum,
+            result.Data.IsSigIn
+        );
+        foreach (var item in configs.Take(summary.SignedCount))
+        {
+            item.SignResult = LanguageService.GetStringByText("已签到");
+            item.IsSign = true;
+        }
+        SignCount = summary.SignedCount;
+        UnSignCount = summary.RemainingCount;
+
+        var nextReward = summary.HasNextReward ? configs[summary.NextRewardIndex] : null;
+        if (result.Data.IsSigIn)
+        {
+            SignBthEnable = false;
+            SignBthCheck = true;
+            if (nextReward is not null)
             {
-                item.SignResult = LanguageService.GetStringByText("已签到");
-                item.IsSign = true;
-            }
-            SignCount = signs.Where(x => x.IsSign).Count();
-            UnSignCount = result.Data.SignInGoodsConfigs.Count - SignCount;
-            if (result.Data.IsSigIn)
-            {
-                SignBthEnable = false;
-                SignBthCheck = true;
-                var todaySign = result.Data.SignInGoodsConfigs.Skip(signCount + 1).Take(1);
-                if (todaySign.Any())
+                if (Uri.TryCreate(nextReward.GoodsUrl, UriKind.Absolute, out var iconUri))
                 {
-                    SignImage = new BitmapImage(new System.Uri(todaySign.First().GoodsUrl));
-                    SignName = todaySign.First().GoodsName + $"×{todaySign.First().GoodsNum}";
-                    SignStatus = LanguageService.GetStringByText("明日再来吧（奖励在上面写着呢）");
+                    SignImage = new BitmapImage(iconUri);
                 }
-                else
-                {
-                    SignMessage = LanguageService.GetStringByText("本月奖励已获得");
-                    SignStatus = LanguageService.GetStringByText("今日已签到");
-                }
+                SignName = nextReward.GoodsName + $"×{nextReward.GoodsNum}";
+                SignStatus = LanguageService.GetStringByText("明日再来吧（奖励在上面写着呢）");
             }
             else
             {
-                SignBthEnable = true;
-                SignBthCheck = false;
-                var todaySign = result.Data.SignInGoodsConfigs.Skip(signCount - 1).Take(1);
-                SignStatus = LanguageService.GetStringByText("领取奖励");
-                SignImage = new BitmapImage(new System.Uri(todaySign.First().GoodsUrl));
-                SignName = todaySign.First().GoodsName + $"×{todaySign.First().GoodsNum}";
+                SignMessage = LanguageService.GetStringByText("本月奖励已获得");
+                SignStatus = LanguageService.GetStringByText("今日已签到");
             }
+        }
+        else if (nextReward is not null)
+        {
+            SignBthEnable = true;
+            SignBthCheck = false;
+            SignStatus = LanguageService.GetStringByText("领取奖励");
+            if (Uri.TryCreate(nextReward.GoodsUrl, UriKind.Absolute, out var iconUri))
+            {
+                SignImage = new BitmapImage(iconUri);
+            }
+            SignName = nextReward.GoodsName + $"×{nextReward.GoodsNum}";
+        }
+        else
+        {
+            SignBthEnable = false;
+            SignBthCheck = false;
+            SignMessage = LanguageService.GetStringByText("本月奖励已获得");
+            SignStatus = LanguageService.GetStringByText("本月奖励已获得");
         }
     }
 
     [RelayCommand]
     async Task SignAsync()
     {
+        if (_isSigning)
+            return;
         var account = AccountService.CurrentAccount;
-        if (account is null)
+        if (account is null || SignRoil is null)
             return;
-        var result = await TryInvokeAsync(async () =>
-            await WavesClient.SignInAsync(
-                account,
-                SignRoil,
-                this.CTS.Token
-            )
-        );
-        if (result.Item1 != 0)
+
+        _isSigning = true;
+        try
         {
-            return;
+            var result = await TryInvokeAsync(async () =>
+                await WavesClient.SignInAsync(
+                    account,
+                    SignRoil,
+                    this.CTS.Token
+                )
+            );
+            if (result.Item1 != 0)
+            {
+                return;
+            }
+            if (result.Item2 is null)
+            {
+                SignStatus = LanguageService.GetStringByText("签到请求失败，请稍后重试");
+                return;
+            }
+            SignStatus = GamerSignHelper.ResolveSignResultMessage(
+                result.Item2.Code,
+                result.Item2.MSG
+            );
+            if (result.Item2.Code == 200 || result.Item2.Code == 1511)
+            {
+                await RefreshSignHistoryAsync();
+            }
         }
-        if (result.Item2.Code == 1511)
+        finally
         {
-            Debug.WriteLine("已经签到！");
-        }
-        if (result.Item2.Code == 220)
-        {
-            Debug.WriteLine("Token过期，重新登陆");
-        }
-        if (result.Item2.Code == 1505)
-        {
-            Debug.WriteLine("活动过期");
-        }
-        if (result.Item2.Code == 200)
-        {
-            await RefreshSignHistoryAsync();
+            _isSigning = false;
         }
     }
 }

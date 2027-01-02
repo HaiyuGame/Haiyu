@@ -4,12 +4,16 @@ using System.Collections.ObjectModel;
 using System.Text;
 using System.Text.Json;
 using Waves.Api.Models.GameWikiiClient;
+using Waves.Core.Helpers;
 using WinUIEx.Messaging;
 
 namespace Haiyu.Models.Wrapper.Wiki
 {
     public partial class PunishEveryweekContentWrapper : ObservableObject
     {
+        private static readonly WikiContext CaseInsensitiveWikiContext = new(
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
+        );
         [ObservableProperty]
         public partial string NormanRemainingTime { get; set; }
         [ObservableProperty]
@@ -216,17 +220,11 @@ namespace Haiyu.Models.Wrapper.Wiki
             {
                 try
                 {
-                    var options = new JsonSerializerOptions
-                    {
-                        PropertyNameCaseInsensitive = true,
-                        TypeInfoResolver = WikiContext.Default
-                    };
-
                     if (element.ValueKind == JsonValueKind.Array)
                     {
                         try
                         {
-                            var items = element.Deserialize<List<DisputeJsonItem>>(options);
+                            var items = element.Deserialize(CaseInsensitiveWikiContext.ListDisputeJsonItem);
                             if (items != null && items.Count > 0)
                             {
                                 DisputeWarZoneItems.Clear();
@@ -267,7 +265,8 @@ namespace Haiyu.Models.Wrapper.Wiki
                                                     disputeItem.CurrentProgress = disputeItem.MaxProgress;
                                                     disputeItem.RemainingTime = LanguageService.GetStringByText("已结束");
                                                     disputeItem.ColorVal = "Red";
-                                                    return;
+                                                    DisputeWarZoneItems.Add(disputeItem);
+                                                    continue;
                                                 }
 
                                                 disputeItem.CurrentProgress = _overCountdownTimeSpace.TotalSeconds;
@@ -300,29 +299,22 @@ namespace Haiyu.Models.Wrapper.Wiki
         }
         public void SetPunishCageData(SideModuleContentJson content)
         {
-            var items = new List<ImageUrlItem>();
-            foreach (var tab in content.Tabs)
+            if (content?.Tabs == null)
             {
-
-                if (tab.Imgs != null)
-                {
-                    foreach (var img in tab.Imgs)
-                    {
-                        items.Add(new ImageUrlItem
-                        {
-                            ImageUrl = img.Img
-                        });
-                    }
-                }
-                if (!string.IsNullOrEmpty(tab.Name))
-                {
-                    var key = tab.Name.Trim();
-                    var cacheItem = new PunishCageCacheItem { Items = items };
-
-                    _punishCageCache[key] = cacheItem;
-                }
+                return;
             }
 
+            var grouped = PunishWeeklyHelper.BuildGroupedTabItems(
+                content.Tabs,
+                tab => tab.Name?.Trim(),
+                tab => tab.Imgs,
+                img => new ImageUrlItem { ImageUrl = img.Img }
+            );
+
+            foreach (var (key, items) in grouped)
+            {
+                _punishCageCache[key] = new PunishCageCacheItem { Items = items };
+            }
         }
 
 
@@ -331,30 +323,22 @@ namespace Haiyu.Models.Wrapper.Wiki
 
             if (module.Content is JsonElement element)
             {
-                JsonSerializerOptions options = null;
-                try
+                                try
                 {
-                    if (isOptions)
-                    {
-                        options = new JsonSerializerOptions
-                        {
-                            PropertyNameCaseInsensitive = true,
-                            TypeInfoResolver = WikiContext.Default
-                        };
-                    }
+
                     SideModuleContentJson? content = null;
 
                     if (element.ValueKind == JsonValueKind.Array)
                     {
                         List<SideModuleContentJson> list = null;
-                        if (isOptions) list = element.Deserialize<List<SideModuleContentJson>>(options);
+                        if (isOptions) list = element.Deserialize(CaseInsensitiveWikiContext.ListSideModuleContentJson);
                         else list = JsonSerializer.Deserialize(element, WikiContext.Default.ListSideModuleContentJson);
 
                         content = list?.FirstOrDefault();
                     }
                     else
                     {
-                        if (isOptions) content = element.Deserialize<SideModuleContentJson>(options);
+                        if (isOptions) content = element.Deserialize(CaseInsensitiveWikiContext.SideModuleContentJson);
                         else content = JsonSerializer.Deserialize(element, WikiContext.Default.SideModuleContentJson);
                     }
 

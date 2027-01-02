@@ -61,7 +61,7 @@ public static class ProcessScan
 
             PROCESSENTRY32W lppe = new PROCESSENTRY32W
             {
-                dwSize = (uint)Marshal.SizeOf(typeof(PROCESSENTRY32W))
+                dwSize = (uint)Marshal.SizeOf<PROCESSENTRY32W>()
             };
 
             if (!Process32FirstW(hSnapshot, ref lppe))

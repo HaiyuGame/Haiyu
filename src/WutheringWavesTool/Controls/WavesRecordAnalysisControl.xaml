@@ -43,6 +43,9 @@
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
                 <CheckBox x:Name="ShowEmpty" Content="显示空池" MinWidth="0"
                           Checked="ChangeVisibility" Unchecked="ChangeVisibility"/>
+                <Button x:Name="CopyReportButton" Content="复制战报" Style="{ThemeResource TitleBarButtonStyle}"
+                        Padding="11,5" VerticalAlignment="Center" Click="CopyReportClicked"
+                        ToolTipService.ToolTip="复制当前账号的唤取统计战报文本到剪贴板"/>
                 <Button Content="分池明细" Style="{ThemeResource TitleBarButtonStyle}" Padding="11,5" VerticalAlignment="Center">
                     <Button.Flyout>
                         <Flyout>
@@ -98,7 +101,7 @@
                 </StackPanel>
                 <Border Grid.Column="1" x:Name="History" Style="{StaticResource AnalysisCard}" Padding="8">
                     <Grid RowSpacing="6">
-                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
                         <Grid Margin="6,0">
                             <TextBlock x:Name="HistoryTitle" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             <ComboBox x:Name="Filter" Style="{ThemeResource TitleBarComboBoxStyle}" HorizontalAlignment="Right" AutomationProperties.Name="筛选出金记录"
@@ -110,7 +113,11 @@
                                 <ComboBoxItem Content="大保底"/>
                             </ComboBox>
                         </Grid>
-                        <ScrollViewer Grid.Row="1" x:Name="RecordsScroll" HorizontalContentAlignment="Stretch">
+                        <TextBox Grid.Row="1" x:Name="HistorySearch" Margin="6,0"
+                                 PlaceholderText="搜索角色 / 武器名称…"
+                                 AutomationProperties.Name="搜索出金记录"
+                                 TextChanged="HistorySearchChanged"/>
+                        <ScrollViewer Grid.Row="2" x:Name="RecordsScroll" HorizontalContentAlignment="Stretch">
                             <StackPanel x:Name="Records" Spacing="4" Margin="0,0,6,0"/>
                         </ScrollViewer>
                     </Grid>

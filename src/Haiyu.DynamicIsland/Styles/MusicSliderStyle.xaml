@@ -70,10 +70,12 @@
                                         <ControlTemplate TargetType="Thumb">
                                             <Border
                                                 x:Name="ThumbBorder"
-                                                BorderBrush="{ThemeResource SliderThumbBorderColor}"
                                                 BorderThickness="1"
                                                 CornerRadius="9"
                                                 RenderTransformOrigin="0.5,0.5">
+                                                <Border.BorderBrush>
+                                                    <SolidColorBrush Color="{ThemeResource SliderThumbBorderColor}" />
+                                                </Border.BorderBrush>
                                                 <Border.Background>
                                                     <SolidColorBrush Color="{ThemeResource SliderThumbBackgroundColor}" />
                                                 </Border.Background>

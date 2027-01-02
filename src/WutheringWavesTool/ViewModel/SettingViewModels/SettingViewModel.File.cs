@@ -5,7 +5,9 @@ using Haiyu.Models.Wrapper;
 using Haiyu.Plugin.Extensions;
 using Microsoft.WindowsAppSDK;
 using Waves.Core.Common;
+using Waves.Core.Helpers;
 using Waves.Settings;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Management.Deployment;
 
 namespace Haiyu.ViewModel;
@@ -35,6 +37,26 @@ partial class SettingViewModel
     public partial string MusicCacheFolder { get; set; } = AppSettings.MusicCacheFolder;
 
     [ObservableProperty]
+    public partial string TotalCacheSizeText { get; set; } = "统计中…";
+
+    [ObservableProperty]
+    public partial string WebCacheSizeText { get; set; } = "统计中…";
+
+    [ObservableProperty]
+    public partial string MusicCacheSizeText { get; set; } = "统计中…";
+
+    [ObservableProperty]
+    public partial string WallpaperCacheSizeText { get; set; } = "统计中…";
+
+    [ObservableProperty]
+    public partial string AppLogsSizeText { get; set; } = "统计中…";
+
+    [ObservableProperty]
+    public partial bool IsCalculatingStorage { get; set; }
+
+    private static string AppLogsFolder => Path.Combine(AppSettings.BassFolder, "appLogs");
+
+    [ObservableProperty]
     public partial WebViewRuntimeWrapper? WebViewRuntimeItem { get; set; }
 
     [ObservableProperty]
@@ -50,6 +72,53 @@ partial class SettingViewModel
         FrameworkType = RuntimeInformation.FrameworkDescription;
         await LoadWebViewRuntimeModeAsync();
         await LoadMusicCacheFolderAsync();
+        _ = RefreshStorageStatsAsync();
+    }
+
+    [RelayCommand]
+    public async Task RefreshStorageStatsAsync()
+    {
+        if (IsCalculatingStorage)
+        {
+            return;
+        }
+
+        IsCalculatingStorage = true;
+        try
+        {
+            string webPath = AppSettings.WebCacheFolder;
+            string musicPath = string.IsNullOrWhiteSpace(MusicCacheFolder)
+                ? AppSettings.MusicCacheFolder
+                : MusicCacheFolder;
+            string wallpaperPath = AppSettings.WrallpaperFolder;
+            string logsPath = AppLogsFolder;
+
+            var (web, music, wallpaper, logs) = await Task.Run(() => (
+                StorageSizeHelper.MeasureDirectory(webPath),
+                StorageSizeHelper.MeasureDirectory(musicPath),
+                StorageSizeHelper.MeasureDirectory(wallpaperPath),
+                StorageSizeHelper.MeasureDirectory(logsPath)
+            ));
+
+            long total = web.Bytes + music.Bytes + wallpaper.Bytes + logs.Bytes;
+            WebCacheSizeText = $"{StorageSizeHelper.FormatByteSize(web.Bytes)} · {web.FileCount} 个文件";
+            MusicCacheSizeText = $"{StorageSizeHelper.FormatByteSize(music.Bytes)} · {music.FileCount} 个文件";
+            WallpaperCacheSizeText = $"{StorageSizeHelper.FormatByteSize(wallpaper.Bytes)} · {wallpaper.FileCount} 个文件";
+            AppLogsSizeText = $"{StorageSizeHelper.FormatByteSize(logs.Bytes)} · {logs.FileCount} 个文件";
+            TotalCacheSizeText = $"合计占用 {StorageSizeHelper.FormatByteSize(total)}";
+        }
+        finally
+        {
+            IsCalculatingStorage = false;
+        }
+    }
+
+    private static string FormatCleanupSummary(string label, DirectoryCleanupResult result)
+    {
+        string freed = StorageSizeHelper.FormatByteSize(result.FreedBytes);
+        return result.SkippedFiles > 0
+            ? $"{label}已清理：释放 {freed}（跳过 {result.SkippedFiles} 个占用中文件）"
+            : $"{label}已清理：释放 {freed}";
     }
 
     private async Task LoadMusicCacheFolderAsync()
@@ -132,13 +201,14 @@ partial class SettingViewModel
     [RelayCommand]
     async Task DeleteWebCacheCommand()
     {
-        if (Directory.Exists(AppSettings.WebCacheFolder))
-        {
-            await Task.Run(() =>
-            {
-                Directory.Delete(AppSettings.WebCacheFolder, true);
-            });
-        }
+        var result = await Task.Run(() =>
+            StorageSizeHelper.CleanDirectorySafe(AppSettings.WebCacheFolder)
+        );
+        await RefreshStorageStatsAsync();
+        await WindowManager.Shell.TipShow.ShowMessageAsync(
+            FormatCleanupSummary("网页缓存", result),
+            result.SkippedFiles > 0 ? Symbol.Important : Symbol.Accept
+        );
     }
 
     [RelayCommand]
@@ -196,23 +266,77 @@ partial class SettingViewModel
             ? AppSettings.MusicCacheFolder
             : MusicCacheFolder;
 
-        if (Directory.Exists(targetPath))
-        {
-            await Task.Run(() =>
-            {
-                foreach (string file in Directory.EnumerateFiles(targetPath, "*", SearchOption.AllDirectories))
-                {
-                    try
-                    {
-                        File.Delete(file);
-                    }
-                    catch { }
-                }
-            });
-        }
-
+        var result = await Task.Run(() => StorageSizeHelper.CleanDirectorySafe(targetPath));
         DynamicIslandMusicCoverCache.Clear();
-        await WindowManager.Shell.TipShow.ShowMessageAsync("音乐缓存已清理", Symbol.Accept);
+        await RefreshStorageStatsAsync();
+        await WindowManager.Shell.TipShow.ShowMessageAsync(
+            FormatCleanupSummary("音乐缓存", result),
+            result.SkippedFiles > 0 ? Symbol.Important : Symbol.Accept
+        );
+    }
+
+    [RelayCommand]
+    void OpenWallpaperCacheFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(AppSettings.WrallpaperFolder);
+        }
+        catch { }
+
+        WindowExtension.ShellExecute(
+            IntPtr.Zero,
+            "open",
+            AppSettings.WrallpaperFolder,
+            null,
+            null,
+            WindowExtension.SW_SHOWNORMAL
+        );
+    }
+
+    [RelayCommand]
+    async Task CleanWallpaperCacheAsync()
+    {
+        var result = await Task.Run(() =>
+            StorageSizeHelper.CleanDirectorySafe(AppSettings.WrallpaperFolder)
+        );
+        await RefreshStorageStatsAsync();
+        await WindowManager.Shell.TipShow.ShowMessageAsync(
+            FormatCleanupSummary("壁纸缓存", result),
+            result.SkippedFiles > 0 ? Symbol.Important : Symbol.Accept
+        );
+    }
+
+    [RelayCommand]
+    void OpenAppLogsFolder()
+    {
+        try
+        {
+            Directory.CreateDirectory(AppLogsFolder);
+        }
+        catch { }
+
+        WindowExtension.ShellExecute(
+            IntPtr.Zero,
+            "open",
+            AppLogsFolder,
+            null,
+            null,
+            WindowExtension.SW_SHOWNORMAL
+        );
+    }
+
+    [RelayCommand]
+    async Task CleanAppLogsAsync()
+    {
+        var result = await Task.Run(() =>
+            StorageSizeHelper.CleanDirectorySafe(AppLogsFolder)
+        );
+        await RefreshStorageStatsAsync();
+        await WindowManager.Shell.TipShow.ShowMessageAsync(
+            FormatCleanupSummary("应用日志", result),
+            result.SkippedFiles > 0 ? Symbol.Important : Symbol.Accept
+        );
     }
 
     [RelayCommand]
@@ -281,6 +405,69 @@ partial class SettingViewModel
         await this.WindowManager.Shell.DialogManager.ShowWebViewCabManangerAsync();
         _webViewRuntimeLoaded = false;
         await LoadWebViewRuntimeModeAsync();
+    }
+
+    [RelayCommand]
+    public async Task CopyDiagnosticReportAsync()
+    {
+        DesktopHealthSnapshot? health = null;
+        try
+        {
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(LifetimeToken);
+            timeoutCts.CancelAfter(TimeSpan.FromSeconds(1));
+            health = await global::Haiyu.Services.DesktopPages.GetHealthAsync(timeoutCts.Token);
+        }
+        catch { }
+
+        string webPath = AppSettings.WebCacheFolder;
+        string musicPath = string.IsNullOrWhiteSpace(MusicCacheFolder)
+            ? AppSettings.MusicCacheFolder
+            : MusicCacheFolder;
+        string wallpaperPath = AppSettings.WrallpaperFolder;
+        string logsPath = AppLogsFolder;
+
+        var (web, music, wallpaper, logs) = await Task.Run(() => (
+            StorageSizeHelper.MeasureDirectory(webPath),
+            StorageSizeHelper.MeasureDirectory(musicPath),
+            StorageSizeHelper.MeasureDirectory(wallpaperPath),
+            StorageSizeHelper.MeasureDirectory(logsPath)
+        ));
+
+        var input = new DiagnosticReportInput(
+            AppVersion: global::Haiyu.App.AppVersion,
+            OsDescription: RuntimeInformation.OSDescription,
+            ProcessArchitecture: RuntimeInformation.ProcessArchitecture.ToString(),
+            FrameworkDescription: RuntimeInformation.FrameworkDescription,
+            WindowsAppSdkVersion: Microsoft.WindowsAppSDK.Runtime.Version.DotQuadString,
+            RunType: RuntimeFeature.IsDynamicCodeCompiled ? "JIT" : "AOT",
+            SatoriGc: SatoriGc,
+            WebViewRuntime: WebViewVersion ?? "未知",
+            DesktopLifeOnline: health is not null,
+            DesktopLifePid: health?.ProcessId ?? 0,
+            DesktopLifeUptimeSeconds: health?.UptimeSeconds ?? 0,
+            DesktopLifeWorkingSetBytes: health?.WorkingSetBytes ?? 0,
+            DesktopLifeManagedHeapBytes: health?.ManagedHeapBytes ?? 0,
+            ActiveTransferCount: health?.ActiveTransferCount ?? 0,
+            RunningGameCount: health?.RunningGameCount ?? 0,
+            ActiveGameKeys: health?.ActiveGameKeys ?? [],
+            ActiveTaskCount: health?.ActiveTaskCount ?? 0,
+            IsCloudQueueing: health?.IsCloudQueueing ?? false,
+            IsAbiRunning: health?.IsAbiRunning ?? false,
+            WebCacheBytes: web.Bytes,
+            MusicCacheBytes: music.Bytes,
+            WallpaperCacheBytes: wallpaper.Bytes,
+            AppLogsBytes: logs.Bytes
+        );
+
+        string report = DiagnosticReportFormatter.BuildReport(input);
+        var package = new DataPackage();
+        package.SetText(report);
+        Clipboard.SetContent(package);
+
+        await WindowManager.Shell.TipShow.ShowMessageAsync(
+            "诊断报告已复制（已自动脱敏用户目录）",
+            Symbol.Accept
+        );
     }
 
     public static string CreateUwpShortcut(string filePath, string target)

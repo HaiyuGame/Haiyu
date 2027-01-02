@@ -76,6 +76,13 @@
                     Grid.Column="1"
                     VerticalAlignment="Center"
                     Spacing="3">
+                    <StackPanel.ContextFlyout>
+                        <MenuFlyout>
+                            <MenuFlyoutItem
+                                Command="{x:Bind ViewModel.CopyCurrentTrackCommand, Mode=OneWay}"
+                                Text="复制当前曲目信息" />
+                        </MenuFlyout>
+                    </StackPanel.ContextFlyout>
                     <TextBlock
                         FontSize="14.5"
                         FontWeight="SemiBold"
@@ -96,6 +103,121 @@
                     VerticalAlignment="Top"
                     Orientation="Horizontal"
                     Spacing="2">
+
+                    <Button
+                        MinWidth="28"
+                        Height="28"
+                        Padding="5,0"
+                        CornerRadius="14"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.SleepTimerToolTip, Mode=OneWay}">
+                        <StackPanel Orientation="Horizontal" Spacing="4">
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="11"
+                                Foreground="{x:Bind CreateToggleBrush(ViewModel.IsSleepTimerActive, ViewModel.AccentColor), Mode=OneWay}"
+                                Glyph="&#xE916;" />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontSize="10.5"
+                                FontWeight="SemiBold"
+                                Foreground="{x:Bind CreateAccentBrush(ViewModel.AccentColor), Mode=OneWay}"
+                                Text="{x:Bind ViewModel.SleepTimerBadgeText, Mode=OneWay}"
+                                Visibility="{x:Bind ViewModel.SleepTimerBadgeVisibility, Mode=OneWay}" />
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout
+                                x:Name="SleepTimerFlyout"
+                                FlyoutPresenterStyle="{ThemeResource DynamicIslandFlyoutPresenterStyle}"
+                                Placement="Bottom"
+                                ShouldConstrainToRootBounds="True">
+                                <Grid
+                                    Width="206"
+                                    ui:Effects.Shadow="{ThemeResource DynamicIslandFlyoutShadow}"
+                                    Background="Transparent"
+                                    CornerRadius="16">
+                                    <Grid Background="Transparent" CornerRadius="16">
+                                        <helper:InAppAcrylicVisual
+                                            Margin="1"
+                                            CornerRadius="15"
+                                            IsPointerSpotlightEnabled="True"
+                                            SpotlightRadius="96" />
+                                        <Border
+                                            Background="{ThemeResource DynamicIslandShellBackgroundBrush}"
+                                            CornerRadius="16"
+                                            IsHitTestVisible="False" />
+                                        <StackPanel Padding="10" Spacing="4">
+                                            <TextBlock
+                                                Margin="4,2,4,4"
+                                                FontSize="12"
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+                                                Text="睡眠定时" />
+                                            <Button
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Command="{x:Bind ViewModel.SetSleepTimerMinutesCommand, Mode=OneWay}"
+                                                CommandParameter="15"
+                                                Content="15 分钟后暂停"
+                                                CornerRadius="8"
+                                                FontSize="12"
+                                                Style="{ThemeResource TransparentButtonStyle}" />
+                                            <Button
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Command="{x:Bind ViewModel.SetSleepTimerMinutesCommand, Mode=OneWay}"
+                                                CommandParameter="30"
+                                                Content="30 分钟后暂停"
+                                                CornerRadius="8"
+                                                FontSize="12"
+                                                Style="{ThemeResource TransparentButtonStyle}" />
+                                            <Button
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Command="{x:Bind ViewModel.SetSleepTimerMinutesCommand, Mode=OneWay}"
+                                                CommandParameter="60"
+                                                Content="60 分钟后暂停"
+                                                CornerRadius="8"
+                                                FontSize="12"
+                                                Style="{ThemeResource TransparentButtonStyle}" />
+                                            <Button
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Command="{x:Bind ViewModel.EnableStopAfterCurrentTrackCommand, Mode=OneWay}"
+                                                Content="播完本曲后暂停"
+                                                CornerRadius="8"
+                                                FontSize="12"
+                                                Style="{ThemeResource TransparentButtonStyle}" />
+                                            <Button
+                                                HorizontalAlignment="Stretch"
+                                                HorizontalContentAlignment="Left"
+                                                Command="{x:Bind ViewModel.CancelSleepTimerCommand, Mode=OneWay}"
+                                                Content="关闭定时"
+                                                CornerRadius="8"
+                                                FontSize="12"
+                                                Style="{ThemeResource TransparentButtonStyle}" />
+                                            <Border
+                                                Height="1"
+                                                Margin="4,4"
+                                                Background="{ThemeResource DynamicIslandShellBorderBrush}" />
+                                            <ToggleSwitch
+                                                Margin="4,0"
+                                                FontSize="12"
+                                                Header="启动游戏自动暂停"
+                                                IsOn="{x:Bind ViewModel.AutoPauseOnGameLaunch, Mode=TwoWay}"
+                                                OffContent="关"
+                                                OnContent="开" />
+                                        </StackPanel>
+                                        <Border
+                                            BorderBrush="{ThemeResource DynamicIslandShellBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="16"
+                                            IsHitTestVisible="False" />
+                                    </Grid>
+                                </Grid>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
 
                     <Button
                         Width="28"

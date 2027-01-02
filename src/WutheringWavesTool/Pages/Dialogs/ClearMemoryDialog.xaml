@@ -19,10 +19,11 @@
             <i:InvokeCommandAction Command="{x:Bind ViewModel.LoadedCommand}" />
         </i:EventTriggerBehavior>
     </i:Interaction.Behaviors>
-    <Grid Height="270">
+    <Grid MinWidth="340" MinHeight="320" RowSpacing="8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition MaxHeight="200" />
+            <RowDefinition Height="200" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <TextBlock
@@ -50,21 +51,47 @@
                 TrackRingThickness="10"
                 ValueRingThickness="10"
                 Value="{x:Bind ViewModel.MemoryUsed, Mode=OneWay}" />
-            <TextBlock
+            <StackPanel
                 HorizontalAlignment="Center"
                 VerticalAlignment="Center"
-                FontSize="25"
-                Text="{x:Bind ViewModel.MemoryUsedStr, Mode=OneWay}" />
+                Spacing="2">
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    FontSize="24"
+                    FontWeight="SemiBold"
+                    Text="{x:Bind ViewModel.MemoryUsedStr, Mode=OneWay}" />
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    FontSize="12"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Text="{x:Bind ViewModel.MemoryDetailStr, Mode=OneWay}" />
+            </StackPanel>
         </Grid>
-        <StackPanel
+        <TextBlock
             Grid.Row="2"
             HorizontalAlignment="Center"
+            FontSize="12"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Text="{x:Bind ViewModel.CleanupStatusStr, Mode=OneWay}"
+            TextAlignment="Center"
+            TextWrapping="Wrap"
+            Visibility="{x:Bind ViewModel.HasCleanupStatusVisibility, Mode=OneWay}" />
+        <StackPanel
+            Grid.Row="3"
+            HorizontalAlignment="Center"
             VerticalAlignment="Center"
-            Orientation="Horizontal">
+            Orientation="Horizontal"
+            Spacing="10">
             <Button
                 Command="{x:Bind ViewModel.InvokeClearCommand}"
                 Content="{x:Bind h:LanguageService.GetString('ToolKit_InvokeMemory')}"
+                IsEnabled="{x:Bind ViewModel.CanClean, Mode=OneWay}"
                 Style="{ThemeResource AccentButtonStyle}" />
+            <Button
+                Command="{x:Bind ViewModel.CollectAppGcCommand}"
+                Content="应用 GC"
+                IsEnabled="{x:Bind ViewModel.CanClean, Mode=OneWay}"
+                Style="{ThemeResource TitleBarButtonStyle}" />
         </StackPanel>
     </Grid>
 </ContentDialog>

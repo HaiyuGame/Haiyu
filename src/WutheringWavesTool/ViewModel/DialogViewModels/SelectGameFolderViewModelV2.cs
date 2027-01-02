@@ -147,7 +147,7 @@ public sealed partial class SelectGameFolderViewModelV2 : DialogViewModelBase
     [RelayCommand]
     async Task SelectGameProgram()
     {
-        var exe = await PickersService.GetFileOpenPicker([".exe"]);
+        var exe = await PickersService.GetFileOpenPicker((string[])[".exe"]);
         if (exe == null)
             return;
         if (System.IO.Path.GetFileName(exe.Path) != GameContext.Config.GameExeName)

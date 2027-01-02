@@ -153,7 +153,7 @@ public sealed class DialogManager : IDialogManager
     public async Task ShowLocalUserManagerAsync() =>
         await ShowDialogAsync<LocalUserManagerDialog>();
 
-    public async Task<QRScanResult> GetQRLoginResultAsync() =>
+    public async Task<QRScanResult?> GetQRLoginResultAsync() =>
         await GetDialogResultAsync<QRLoginDialog, QRScanResult>(null);
 
     public async Task<ContentDialogResult> ShowMessageDialog(ShowDialogOption option)

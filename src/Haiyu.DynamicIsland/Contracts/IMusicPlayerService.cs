@@ -42,6 +42,14 @@ public interface IMusicPlayerService : IAsyncDisposable, IDisposable
 
     bool IsMuted { get; set; }
 
+    bool AutoPauseOnGameLaunch { get; set; }
+
+    DateTime? SleepTimerEndUtc { get; }
+
+    bool StopAfterCurrentTrack { get; }
+
+    bool IsSleepTimerActive { get; }
+
     double Volume { get; set; }
 
     TimeSpan Position { get; }
@@ -63,6 +71,14 @@ public interface IMusicPlayerService : IAsyncDisposable, IDisposable
     event EventHandler? FavoritesChanged;
 
     event EventHandler? PreferencesChanged;
+
+    event EventHandler? SleepTimerChanged;
+
+    void SetSleepTimer(TimeSpan? duration);
+
+    void SetStopAfterCurrentTrack(bool enabled);
+
+    void CancelSleepTimer();
 
     Task InitClientAsync();
 

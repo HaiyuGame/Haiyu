@@ -56,6 +56,12 @@ public class CloudMessageArgs
         Time = DateTime.Now;
     }
 
+    internal CloudMessageArgs(CloudCoreType type, DateTime time)
+    {
+        Type = type;
+        Time = time;
+    }
+
     /// <summary>创建仅携带提示文本的云游戏消息事件。</summary>
     public static CloudMessageArgs CreateMessage(string message) =>
         new(CloudCoreType.Message) { Message = message };

@@ -59,7 +59,14 @@ public partial class WebViewCabManagerViewModel : DialogViewModelBase
         if (IsImporting)
             return;
 
-        await DeleteRuntimeAsync(message.Runtime);
+        try
+        {
+            await DeleteRuntimeAsync(message.Runtime);
+        }
+        catch (Exception ex)
+        {
+            Logger.WriteError($"删除 WebView 运行时失败: {ex.Message}");
+        }
     }
 
     [RelayCommand]
@@ -106,7 +113,7 @@ public partial class WebViewCabManagerViewModel : DialogViewModelBase
             }
             else
             {
-                var file = await PickersService.GetFileOpenPicker([".zip"]);
+                var file = await PickersService.GetFileOpenPicker((string[])[".zip"]);
                 if (file is null || !File.Exists(file.Path))
                     return;
 
@@ -353,6 +360,7 @@ public partial class WebViewCabManagerViewModel : DialogViewModelBase
 
     public override void AfterClose()
     {
+        WeakReferenceMessenger.Default.UnregisterAll(this);
         Runtimes.Clear();
         base.AfterClose();
     }

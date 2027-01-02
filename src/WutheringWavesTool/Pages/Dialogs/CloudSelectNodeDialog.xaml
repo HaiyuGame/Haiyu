@@ -66,15 +66,22 @@
             Visibility="{x:Bind ViewModel.IsRefreshing, Mode=OneWay, Converter={StaticResource BoolToVisibilityConverter}}" />
         <Grid Grid.Row="2" ColumnSpacing="5">
             <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition />
                 <ColumnDefinition />
             </Grid.ColumnDefinitions>
             <Button
+                Command="{x:Bind ViewModel.RefreshNodesCommand}"
+                Content="刷新测速"
+                IsEnabled="{x:Bind ViewModel.IsRefreshing, Mode=OneWay, Converter={StaticResource BoolReversalConvert}}"
+                Style="{ThemeResource TitleBarButtonStyle}" />
+            <Button
+                Grid.Column="1"
                 HorizontalAlignment="Stretch"
                 Command="{x:Bind ViewModel.CloseDialogCommand}"
                 Content="{x:Bind helper:LanguageService.GetString('Display_SDecline')}" />
             <Button
-                Grid.Column="1"
+                Grid.Column="2"
                 HorizontalAlignment="Stretch"
                 Command="{x:Bind ViewModel.InvokeCommand}"
                 Content="{x:Bind helper:LanguageService.GetString('Display_MasukKeGame')}"

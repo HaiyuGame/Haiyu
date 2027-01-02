@@ -77,9 +77,9 @@ public class MoveFileResource : IProgressSetup, IAsyncDisposable
                         }
                     );
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
-                    throw ex;
+                    throw;
                 }
             }
         });

@@ -18,8 +18,8 @@
             <i:InvokeCommandAction Command="{x:Bind ViewModel.LoadedCommand}" />
         </i:EventTriggerBehavior>
     </i:Interaction.Behaviors>
-    <ScrollViewer Height="270" MaxWidth="700">
-        <Grid>
+    <ScrollViewer MinHeight="270" MaxWidth="700" MaxHeight="440">
+        <Grid RowSpacing="6">
             <Grid.RowDefinitions>
                 <RowDefinition Height="auto" />
                 <RowDefinition Height="auto" />
@@ -27,34 +27,83 @@
                 <RowDefinition Height="auto" />
             </Grid.RowDefinitions>
 
-            <TextBlock
-                VerticalAlignment="Center"
-                FontFamily="{ThemeResource DefaultFont}"
-                FontSize="25"
-                Text="{x:Bind helper:LanguageService.GetString('Display_GameResources')}" />
-            <Button
-                Width="35"
-                Height="35"
-                Padding="0"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Top"
-                AutomationProperties.AutomationId="CloseGameResources" Command="{x:Bind ViewModel.CloseCommand}"
-                CornerRadius="35"
-                Style="{ThemeResource TransparentButtonStyle}">
-                <FontIcon
-                    FontFamily="Segoe Fluent Icons"
-                    FontSize="15"
-                    Glyph="&#xE894;" />
-            </Button>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center" Orientation="Horizontal" Spacing="8">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontFamily="{ThemeResource DefaultFont}"
+                        FontSize="25"
+                        Text="{x:Bind helper:LanguageService.GetString('Display_GameResources')}" />
+                    <ProgressRing
+                        Width="18"
+                        Height="18"
+                        VerticalAlignment="Center"
+                        IsActive="{x:Bind ViewModel.IsLoading, Mode=OneWay}" />
+                </StackPanel>
+                <StackPanel
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    Orientation="Horizontal"
+                    Spacing="4">
+                    <Button
+                        Height="32"
+                        Padding="10,0"
+                        Command="{x:Bind ViewModel.RefreshCommand}"
+                        ToolTipService.ToolTip="重新扫描游戏资源与超分组件">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="13"
+                                Glyph="&#xE72C;" />
+                            <TextBlock FontSize="12" Text="刷新" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Height="32"
+                        Padding="10,0"
+                        Command="{x:Bind ViewModel.CopyReportCommand}"
+                        ToolTipService.ToolTip="复制资源占用与超分组件版本报告">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon
+                                FontFamily="Segoe Fluent Icons"
+                                FontSize="13"
+                                Glyph="&#xE8C8;" />
+                            <TextBlock FontSize="12" Text="复制报告" />
+                        </StackPanel>
+                    </Button>
+                    <Button
+                        Width="35"
+                        Height="35"
+                        Padding="0"
+                        AutomationProperties.AutomationId="CloseGameResources"
+                        Command="{x:Bind ViewModel.CloseCommand}"
+                        CornerRadius="35"
+                        Style="{ThemeResource TransparentButtonStyle}">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="15"
+                            Glyph="&#xE894;" />
+                    </Button>
+                </StackPanel>
+            </Grid>
             <ui:SettingsCard
                 Grid.Row="1"
                 Width="480"
                 Margin="0,5,0,0"
                 Command="{x:Bind ViewModel.OpenFolderCommand}"
-                Description="{x:Bind ViewModel.GameFilesSize, Mode=OneWay}"
+                Description="{x:Bind ViewModel.GameSizeSummaryText, Mode=OneWay}"
                 Header="{x:Bind helper:LanguageService.GetString('Display_GameResourceSize')}"
                 IsClickEnabled="True"
                 Style="{ThemeResource HaiyuSettingsCardStyle}" />
+            <TextBlock
+                Grid.Row="2"
+                FontSize="12"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="{x:Bind ViewModel.StatusMessage, Mode=OneWay}" />
             <ui:SettingsExpander
                 Grid.Row="3"
                 Width="480"
@@ -73,7 +122,7 @@
                             </TextBlock>
                         </ui:SettingsCard.Description>
                     </ui:SettingsCard>
-                    <ui:SettingsCard Grid.Row="4" Header="{x:Bind ViewModel.DlssG.DisplayName, Mode=OneWay}">
+                    <ui:SettingsCard Header="{x:Bind ViewModel.DlssG.DisplayName, Mode=OneWay}">
                         <ui:SettingsCard.HeaderIcon>
                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AA;" />
                         </ui:SettingsCard.HeaderIcon>
@@ -84,7 +133,7 @@
                             </TextBlock>
                         </ui:SettingsCard.Description>
                     </ui:SettingsCard>
-                    <ui:SettingsCard Grid.Row="5" Header="{x:Bind ViewModel.Xess.DisplayName, Mode=OneWay}">
+                    <ui:SettingsCard Header="{x:Bind ViewModel.Xess.DisplayName, Mode=OneWay}">
                         <ui:SettingsCard.HeaderIcon>
                             <FontIcon FontFamily="Segoe Fluent Icons" Glyph="&#xE8AA;" />
                         </ui:SettingsCard.HeaderIcon>

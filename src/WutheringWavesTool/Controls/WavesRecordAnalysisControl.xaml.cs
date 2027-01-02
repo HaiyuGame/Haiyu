@@ -1,4 +1,6 @@
 using Microsoft.UI.Text;
+using Waves.Core.Helpers;
+using Windows.ApplicationModel.DataTransfer;
 using static Haiyu.Models.ConvenePool;
 
 namespace Haiyu.Controls;
@@ -90,6 +92,7 @@ public sealed partial class WavesRecordAnalysisControl : UserControl
         current = visiblePools.FirstOrDefault(p => p.Id == current?.Id) ?? visiblePools.FirstOrDefault();
         PoolChoice.SelectedIndex = Array.IndexOf(visiblePools, current);
         ModeChoice.SelectedIndex = Filter.SelectedIndex = 0;
+        HistorySearch.Text = string.Empty;
         resetting = false;
     }
 
@@ -160,6 +163,7 @@ public sealed partial class WavesRecordAnalysisControl : UserControl
         current = visiblePools[index];
         resetting = true;
         ModeChoice.SelectedIndex = Filter.SelectedIndex = 0;
+        HistorySearch.Text = string.Empty;
         resetting = false;
         Render();
     }
@@ -172,6 +176,68 @@ public sealed partial class WavesRecordAnalysisControl : UserControl
     private void FilterChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!resetting) DrawHistory();
+    }
+
+    private void HistorySearchChanged(object sender, TextChangedEventArgs e)
+    {
+        if (!resetting) DrawHistory();
+    }
+
+    private int _copyReportVersion;
+
+    private async void CopyReportClicked(object sender, RoutedEventArgs e)
+    {
+        if (!pools.Any(p => p.Count > 0))
+            return;
+
+        static GachaPoolSummaryInput ToSummary(ConvenePool p) =>
+            new(
+                PoolName: p.Name,
+                TotalPulls: p.Count,
+                CurrentPity: p.Pity,
+                GoldCount: p.Gold.Count,
+                AverageGoldPulls: p.Average ?? 0,
+                WinRate: p.WinRate ?? -1,
+                BestPity: p.Gold.Count > 0 ? p.Gold.Min(g => g.Pulls) : 0,
+                WorstPity: p.Gold.Count > 0 ? p.Gold.Max(g => g.Pulls) : 0,
+                RecentGolds: p.Gold
+                    .AsEnumerable()
+                    .Reverse()
+                    .Select(g => new GachaGoldEntryInput(
+                        g.Item.Name ?? "未知",
+                        g.Pulls,
+                        p.HasFifty,
+                        g.Kind is GoldKind.Direct or GoldKind.Guaranteed or GoldKind.Weapon,
+                        g.Kind == GoldKind.Guaranteed
+                    ))
+                    .ToList()
+            );
+
+        var total = ConvenePool.Total(pools.Where(p => p.Count > 0));
+        var featured = FeaturedTotal(pools.Where(p => p.Count > 0 && p.HasFifty));
+        var overview = new GachaOverviewInput(
+            AccountLabel: source?.AccountLabel ?? string.Empty,
+            RangeText: RangeText.Text ?? string.Empty,
+            TotalPulls: total.Count,
+            TotalGolds: total.Gold,
+            AverageGoldPulls: total.Average ?? 0,
+            OverallWinRate: featured.WinRate ?? -1,
+            Pools: pools.Where(p => p.Count > 0).Select(ToSummary).ToList(),
+            SelectedPool: current is { Count: > 0 } ? ToSummary(current) : null
+        );
+
+        var report = GachaSummaryReportFormatter.BuildTextReport(overview);
+        var package = new DataPackage();
+        package.SetText(report);
+        Clipboard.SetContent(package);
+
+        int version = ++_copyReportVersion;
+        CopyReportButton.Content = "已复制 ✓";
+        await Task.Delay(2000);
+        if (_copyReportVersion == version && IsLoaded)
+        {
+            CopyReportButton.Content = "复制战报";
+        }
     }
 
     private static Visibility Show(bool visible) => visible ? Visibility.Visible : Visibility.Collapsed;

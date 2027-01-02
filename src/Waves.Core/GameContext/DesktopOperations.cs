@@ -31,11 +31,25 @@ public sealed record CloudStart(
     uint PayType
 );
 
+public sealed record DesktopHealthSnapshot(
+    int ProcessId,
+    long UptimeSeconds,
+    long WorkingSetBytes,
+    long ManagedHeapBytes,
+    int ActiveTransferCount,
+    int RunningGameCount,
+    string[] ActiveGameKeys,
+    int ActiveTaskCount,
+    bool IsCloudQueueing,
+    bool IsAbiRunning
+);
+
 [JsonSerializable(typeof(CloudStart))]
 [JsonSerializable(typeof(CloudMessageArgs))]
 [JsonSerializable(typeof(GameContextStatus))]
 [JsonSerializable(typeof(DesktopState))]
 [JsonSerializable(typeof(DesktopOperation))]
+[JsonSerializable(typeof(DesktopHealthSnapshot))]
 public partial class DesktopJson : JsonSerializerContext { }
 
 public abstract partial class KuroGameContextBaseV2

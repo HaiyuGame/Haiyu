@@ -16,6 +16,8 @@ internal sealed class AbiHost(string? baseDirectory = null) : IAsyncDisposable
     private readonly SemaphoreSlim gate = new(1);
     private PrivilegedRuntime? runtime;
 
+    public bool IsRunning => Volatile.Read(ref runtime) is { IsConnected: true };
+
     private async Task<PrivilegedRuntime> GetAsync(CancellationToken token)
     {
         await gate.WaitAsync(token);

@@ -66,7 +66,7 @@ public partial class MergeRecordViewModel : DialogViewModelBase
         ErrorMessage = "";
         try
         {
-            var file = await _pickers.GetFileOpenPicker(_isExcel ? [".xlsx"] : [".record"]);
+            var file = await _pickers.GetFileOpenPicker(_isExcel ? (string[])[".xlsx"] : (string[])[".record"]);
             if (file == null)
                 return;
             _imported = null;

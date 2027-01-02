@@ -2,9 +2,6 @@ namespace Waves.Core.Services.CloudGameServices;
 
 public class CloudGameProcessTracker:TrackerBase<CloudGameProcessTracker, CloudMessageArgs>,IAsyncDisposable
 {
-    private IGameEventSubscription? _subscription;
-    private PeriodicTimer _timer;
-    private Task _timerTask;
     private DateTime lastTime;
 
     public CloudCoreType CoreType { get; private set; }
@@ -23,15 +20,12 @@ public class CloudGameProcessTracker:TrackerBase<CloudGameProcessTracker, CloudM
     {
         if (args == null)
             return;
-        if (this.lastTime == DateTime.MinValue || this.lastTime != args.Time)
-        {
-            this.lastTime = args.Time;
-        }
-        if (args.Time < this.lastTime)
+        if (this.lastTime != DateTime.MinValue && args.Time < this.lastTime)
         {
             // 避免旧数据覆盖通知
             return;
         }
+        this.lastTime = args.Time;
         this.CoreType = args.Type;
         this.Message = args.Message ?? string.Empty;
         this.QueueResult = args.QueueResult;

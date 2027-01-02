@@ -33,7 +33,8 @@ public sealed partial class ShellViewModel : ViewModelBase
         ITaskManager taskManager,
         RuntimeStatusViewModel runtimeStatus,
         DynamicIslandHostViewModel dynamicIsland,
-        GuideHostViewModel guide
+        GuideHostViewModel guide,
+        CommandPaletteViewModel commandPalette
     )
     {
         AppContext = appContext;
@@ -47,6 +48,7 @@ public sealed partial class ShellViewModel : ViewModelBase
         RuntimeStatus = runtimeStatus;
         DynamicIsland = dynamicIsland;
         Guide = guide;
+        CommandPalette = commandPalette;
         RegisterMessanger();
     }
 
@@ -77,6 +79,11 @@ public sealed partial class ShellViewModel : ViewModelBase
     public DynamicIslandHostViewModel DynamicIsland { get; }
 
     public GuideHostViewModel Guide { get; }
+
+    public CommandPaletteViewModel CommandPalette { get; }
+
+    [RelayCommand]
+    private void ToggleCommandPalette() => CommandPalette.Toggle(this);
 
     [ObservableProperty]
     public partial Visibility GamerRoleListsVisibility { get; set; } = Visibility.Collapsed;
@@ -122,6 +129,15 @@ public sealed partial class ShellViewModel : ViewModelBase
     {
         if (IsDisposed || string.IsNullOrWhiteSpace(message.ContextKey))
         {
+            return;
+        }
+
+        if (message.IsCloud)
+        {
+            this.WindowManager.Shell.NavigationService.NavigationTo<WavesCloudGameViewModel>(
+                null,
+                new DrillInNavigationTransitionInfo()
+            );
             return;
         }
 
@@ -485,6 +501,7 @@ public sealed partial class ShellViewModel : ViewModelBase
     protected override void OnDisposing()
     {
         RuntimeStatus.Stop();
+        CommandPalette.Close();
         Guide.Dispose();
         base.OnDisposing();
     }

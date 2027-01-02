@@ -21,12 +21,18 @@
             FontFamily="{ThemeResource DefaultFont}"
             FontSize="18"
             Text="{x:Bind helper:LanguageService.GetString('Display_UninstalledSoon')}" />
-        <ProgressBar
-            Grid.Row="1"
-            IsIndeterminate="{x:Bind ViewModel.IsProgressIndeterminate, Mode=OneWay}"
-            Maximum="{x:Bind ViewModel.MaxTotal, Mode=OneWay}"
-            HorizontalAlignment="Stretch"
-            Value="{x:Bind ViewModel.Current, Mode=OneWay}" />
+        <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="6">
+            <ProgressBar
+                HorizontalAlignment="Stretch"
+                IsIndeterminate="{x:Bind ViewModel.IsProgressIndeterminate, Mode=OneWay}"
+                Maximum="{x:Bind ViewModel.MaxTotal, Mode=OneWay}"
+                Value="{x:Bind ViewModel.Current, Mode=OneWay}" />
+            <TextBlock
+                HorizontalAlignment="Center"
+                FontSize="12"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="{x:Bind ViewModel.StatusText, Mode=OneWay}" />
+        </StackPanel>
         <Grid Grid.Row="2" ColumnSpacing="10">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition />

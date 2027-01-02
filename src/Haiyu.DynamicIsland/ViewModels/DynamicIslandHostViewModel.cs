@@ -35,6 +35,13 @@ public sealed partial class DynamicIslandHostViewModel : ObservableObject, IDisp
 
     public IDynamicIslandService Service => _service;
 
+    public bool OpenNotificationHistory() =>
+        _coordinators
+            .OfType<Haiyu.DynamicIsland.Views.Notification.Services.SystemNotificationCapsuleCoordinator>()
+            .FirstOrDefault()
+            ?.OpenHistory()
+        ?? false;
+
     /// <summary>
     /// 将当前页面作用域同步给灵动岛调度服务。
     /// </summary>

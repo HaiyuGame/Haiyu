@@ -158,33 +158,45 @@ public class HardwareIdGenerator
                 QueryType = 0
             };
 
-            int querySize = Marshal.SizeOf(query);
-            IntPtr queryPtr = Marshal.AllocHGlobal(querySize);
-            Marshal.StructureToPtr(query, queryPtr, false);
-
-            int bufferSize = 1024;
-            IntPtr buffer = Marshal.AllocHGlobal(bufferSize);
-            uint bytesReturned;
-
-            bool result = DeviceIoControl(
-                hDevice,
-                IOCTL_STORAGE_QUERY_PROPERTY,
-                queryPtr,
-                (uint)querySize,
-                buffer,
-                (uint)bufferSize,
-                out bytesReturned,
-                IntPtr.Zero);
-
-            if (result)
+            int querySize = Marshal.SizeOf<STORAGE_PROPERTY_QUERY>();
+            IntPtr queryPtr = IntPtr.Zero;
+            IntPtr buffer = IntPtr.Zero;
+            try
             {
-                STORAGE_DEVICE_DESCRIPTOR deviceDesc = (STORAGE_DEVICE_DESCRIPTOR)Marshal.PtrToStructure(buffer, typeof(STORAGE_DEVICE_DESCRIPTOR));
-                if (deviceDesc.SerialNumberOffset > 0)
+                queryPtr = Marshal.AllocHGlobal(querySize);
+                Marshal.StructureToPtr(query, queryPtr, false);
+
+                int bufferSize = 1024;
+                buffer = Marshal.AllocHGlobal(bufferSize);
+                uint bytesReturned;
+
+                bool result = DeviceIoControl(
+                    hDevice,
+                    IOCTL_STORAGE_QUERY_PROPERTY,
+                    queryPtr,
+                    (uint)querySize,
+                    buffer,
+                    (uint)bufferSize,
+                    out bytesReturned,
+                    IntPtr.Zero);
+
+                if (result)
                 {
-                    IntPtr serialPtr = IntPtr.Add(buffer, (int)deviceDesc.SerialNumberOffset);
-                    string serial = Marshal.PtrToStringAnsi(serialPtr);
-                    return serial?.Trim();
+                    STORAGE_DEVICE_DESCRIPTOR deviceDesc = Marshal.PtrToStructure<STORAGE_DEVICE_DESCRIPTOR>(buffer);
+                    if (deviceDesc.SerialNumberOffset > 0)
+                    {
+                        IntPtr serialPtr = IntPtr.Add(buffer, (int)deviceDesc.SerialNumberOffset);
+                        string serial = Marshal.PtrToStringAnsi(serialPtr);
+                        return serial?.Trim();
+                    }
                 }
+            }
+            finally
+            {
+                if (buffer != IntPtr.Zero)
+                    Marshal.FreeHGlobal(buffer);
+                if (queryPtr != IntPtr.Zero)
+                    Marshal.FreeHGlobal(queryPtr);
             }
         }
         finally

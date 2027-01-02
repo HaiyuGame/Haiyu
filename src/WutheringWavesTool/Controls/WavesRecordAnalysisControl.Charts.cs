@@ -112,6 +112,8 @@ public sealed partial class WavesRecordAnalysisControl
         if (pool == null)
             return;
         Records.Children.Clear();
+        string query = HistorySearch.Text?.Trim() ?? string.Empty;
+        bool hasQuery = !string.IsNullOrEmpty(query);
         var filtered = pool
             .Gold.Where(g =>
                 Filter.SelectedIndex switch
@@ -122,12 +124,14 @@ public sealed partial class WavesRecordAnalysisControl
                     4 => g.Kind == GoldKind.Guaranteed,
                     _ => true,
                 }
+                && (!hasQuery
+                    || (g.Item.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false))
             )
             .Reverse()
             .ToArray();
         HistoryTitle.Text =
             $"出金记录  {filtered.Length}"
-            + (Filter.SelectedIndex > 0 ? $" / {pool.Gold.Count}" : "");
+            + (Filter.SelectedIndex > 0 || hasQuery ? $" / {pool.Gold.Count}" : "");
         if (!pool.ThemeVerified)
             Records.Children.Add(Muted("联动主题未核实，抽数仅为记录间隔。"));
         if (filtered.Length == 0)

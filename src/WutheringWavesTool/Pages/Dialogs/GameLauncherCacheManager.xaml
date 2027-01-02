@@ -75,7 +75,7 @@
                                 Grid.Row="1"
                                 Margin="0,5,0,0"
                                 FontSize="10"
-                                Foreground="{ThemeResource SystemChromeGrayColor}"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                 Text="{x:Bind Cache.Cuid}" />
                             <Button
                                 Grid.RowSpan="2"

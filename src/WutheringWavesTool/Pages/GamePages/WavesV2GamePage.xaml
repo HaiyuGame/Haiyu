@@ -878,13 +878,13 @@
                                         VerticalAlignment="Center"
                                         FontFamily="{StaticResource DefaultFont}"
                                         FontSize="12"
-                                        Foreground="{ThemeResource SystemChromeGrayColor}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                         Text="{x:Bind helper:LanguageService.GetString('Display_SignatureCode')}" />
                                     <TextBlock
                                         VerticalAlignment="Center"
                                         FontFamily="{StaticResource DefaultFont}"
                                         FontSize="12"
-                                        Foreground="{ThemeResource SystemChromeGrayColor}"
+                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                         Text="{x:Bind ViewModel.PlayerIdText, Mode=OneWay}" />
                                     <StackPanel
                                         Margin="4,0,0,0"

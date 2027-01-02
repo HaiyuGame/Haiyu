@@ -1,4 +1,5 @@
 using Haiyu.ServiceHost;
+using Waves.Core.GameContext;
 
 namespace Haiyu.Services;
 
@@ -7,17 +8,44 @@ public sealed partial class RuntimeStatusService(RpcService rpc, ABIRuntimeServi
 {
     public async Task<RuntimeStatusSnapshot> GetSnapshotAsync(CancellationToken token)
     {
-        bool abiRunning = await abi.QueryIsRunningAsync(token).ConfigureAwait(false);
+        DesktopHealthSnapshot? health = null;
+        try
+        {
+            using var queryCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+            queryCts.CancelAfter(TimeSpan.FromMilliseconds(1500));
+            health = await DesktopPages.GetHealthAsync(queryCts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception e) when (e is IOException or TimeoutException or OperationCanceledException or InvalidOperationException)
+        {
+        }
+
+        bool abiRunning = health?.IsAbiRunning ?? await abi.QueryIsRunningAsync(token).ConfigureAwait(false);
         return await Task.Run(() => new RuntimeStatusSnapshot(
             rpc.IsListening ? rpc.Port : null,
             abiRunning,
             Environment.WorkingSet,
             GC.GetTotalMemory(forceFullCollection: false),
-            GetDefaultHeapBytes()
+            GetDefaultHeapBytes(),
+            health
         ), token).ConfigureAwait(false);
     }
 
-    public Task CollectAsync() => Task.Run(GC.Collect);
+    public async Task CollectAsync()
+    {
+        await Task.Run(GC.Collect).ConfigureAwait(false);
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            await DesktopPages.CollectDesktopGcAsync(timeout.Token).ConfigureAwait(false);
+        }
+        catch
+        {
+        }
+    }
 
     private static long? GetDefaultHeapBytes()
     {

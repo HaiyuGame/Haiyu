@@ -43,7 +43,7 @@ public class GithubUpdateService : IUpdateService
                     JsonContext.Default.ListGithubResponseModel,
                     cancellationToken: token
                 );
-                if (results.Count > 0)
+                if (results is { Count: > 0 })
                 {
                     return results.FirstOrDefault();
                 }
@@ -53,9 +53,9 @@ public class GithubUpdateService : IUpdateService
                 }
             }
         }
-        catch (OperationCanceledException cancel)
+        catch (OperationCanceledException)
         {
-            throw cancel;
+            throw;
         }
         catch (Exception)
         {

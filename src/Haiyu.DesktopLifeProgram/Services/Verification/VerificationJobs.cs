@@ -22,6 +22,15 @@ internal sealed class VerificationJobs(ScheduleRegistry schedules) : IDisposable
     private bool exiting;
     public long Revision => Interlocked.Read(ref revision);
 
+    public int ActiveScheduledTaskCount
+    {
+        get
+        {
+            lock (gate)
+                return schedules.ActiveCount;
+        }
+    }
+
     public LifeSnapshot Snapshot()
     {
         lock (gate)

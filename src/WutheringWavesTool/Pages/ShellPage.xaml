@@ -156,7 +156,9 @@
                                                 Margin="0,0,10,0"
                                                 HorizontalAlignment="Right"
                                                 VerticalAlignment="Top"
-                                                Style="{ThemeResource TransparentButtonStyle}">
+                                                Command="{x:Bind ViewModel.EncourageDataCommand}"
+                                                Style="{ThemeResource TransparentButtonStyle}"
+                                                ToolTipService.ToolTip="{x:Bind helper:LanguageService.GetString('Display_Refresh')}">
                                                 <FontIcon
                                                     FontFamily="Segoe Fluent Icons"
                                                     FontSize="15"
@@ -251,6 +253,48 @@
                                 </Button.Flyout>
                             </Button>
                         </Grid>
+                    </Grid>
+
+                    <Grid
+                        Height="38"
+                        Margin="8,5,0,0"
+                        VerticalAlignment="Center"
+                        cui:Effects.Shadow="{ThemeResource TitleBarButtonShadow}"
+                        Background="Transparent">
+                        <Button
+                            Height="38"
+                            Padding="10,0"
+                            AutomationProperties.Name="全局快捷指令"
+                            Background="{ThemeResource TitleBarButtonBackgroundBrush}"
+                            BorderBrush="{ThemeResource TitleBarButtonBorderBrush}"
+                            BorderThickness="1"
+                            Command="{x:Bind ViewModel.ToggleCommandPaletteCommand}"
+                            CornerRadius="8"
+                            Style="{ThemeResource TransparentButtonStyle}"
+                            ToolTipService.ToolTip="全局快捷指令 (Ctrl+K)">
+                            <StackPanel Orientation="Horizontal" Spacing="7">
+                                <FontIcon
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="12.5"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Glyph="&#xE721;" />
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    FontSize="12"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="快捷指令" />
+                                <Border
+                                    Padding="5,1"
+                                    VerticalAlignment="Center"
+                                    Background="{ThemeResource SubtleFillColorSecondaryBrush}"
+                                    CornerRadius="4">
+                                    <TextBlock
+                                        FontSize="10.5"
+                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                        Text="Ctrl+K" />
+                                </Border>
+                            </StackPanel>
+                        </Button>
                     </Grid>
                 </StackPanel>
             </ui:TitleBar.Header>
@@ -506,6 +550,11 @@
             SelectedItem="{x:Bind ViewModel.DynamicIsland.CurrentItem, Mode=TwoWay}"
             ShowIdleDot="{x:Bind ViewModel.DynamicIsland.ShowMusicIdleDot, Mode=OneWay}"
             State="{x:Bind ViewModel.DynamicIsland.CurrentState, Mode=TwoWay}" />
+        <control:CommandPaletteOverlay
+            x:Name="commandPaletteOverlay"
+            Grid.RowSpan="2"
+            Canvas.ZIndex="25"
+            ViewModel="{x:Bind ViewModel.CommandPalette}" />
         <guideControls:GuideOverlayControl
             x:Name="guideOverlay"
             Grid.RowSpan="2"

@@ -66,6 +66,20 @@
                         Width="26"
                         Height="26"
                         Padding="0"
+                        Command="{x:Bind ViewModel.CopyCurrentCommand, Mode=OneWay}"
+                        CornerRadius="13"
+                        Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"
+                        Style="{ThemeResource TransparentButtonStyle}"
+                        ToolTipService.ToolTip="复制通知内容">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="11"
+                            Glyph="&#xE8C8;" />
+                    </Button>
+                    <Button
+                        Width="26"
+                        Height="26"
+                        Padding="0"
                         Command="{x:Bind ViewModel.CycleCapsuleCommand, Mode=OneWay}"
                         CornerRadius="13"
                         Foreground="{ThemeResource DynamicIslandSecondaryForegroundBrush}"

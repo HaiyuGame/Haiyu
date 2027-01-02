@@ -58,6 +58,8 @@ internal sealed class ScheduleRegistry : IAsyncDisposable
 
     public bool Active => states.Values.Any(s => s.Running || s.Busy);
 
+    public int ActiveCount => states.Values.Count(s => s.Running || s.Busy);
+
     public string? Submit(Request request, Action changed, CancellationToken token)
     {
         if (request.TaskId is not { } id || !states.TryGetValue(id, out var state))

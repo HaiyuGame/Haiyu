@@ -118,8 +118,9 @@ public static class ImageIOHelper
         }
         else
         {
-            var name = sourceFolder + $"\\{System.IO.Path.GetFileName(filePath)}";
-            File.Copy(filePath, name);
+            Directory.CreateDirectory(sourceFolder);
+            var name = System.IO.Path.Combine(sourceFolder, System.IO.Path.GetFileName(filePath));
+            File.Copy(filePath, name, overwrite: true);
             return new(new(new(name)), name, fileMd5);
         }
     }
@@ -131,19 +132,24 @@ public static class ImageIOHelper
                 filePath,
                 FileMode.Open,
                 FileAccess.Read,
-                FileShare.None,
+                FileShare.Read,
                 4096,
                 true
             )
         )
         {
+            if (fs.Length <= 0)
+            {
+                return null;
+            }
+            int length = checked((int)fs.Length);
             ArrayPool<byte> pool = ArrayPool<byte>.Shared;
-            var buffer = pool.Rent((int)fs.Length);
+            var buffer = pool.Rent(length);
             try
             {
-                await fs.ReadAsync(buffer);
+                await fs.ReadExactlyAsync(buffer.AsMemory(0, length));
                 InMemoryRandomAccessStream Stream = new InMemoryRandomAccessStream();
-                await Stream.WriteAsync(buffer.AsBuffer());
+                await Stream.WriteAsync(buffer.AsBuffer(0, length));
                 Stream.Seek(0);
                 return Stream;
             }

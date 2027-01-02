@@ -2,7 +2,10 @@ using System.Collections.Specialized;
 using Haiyu.Common.WindowContext;
 using Haiyu.Pages.GamePages;
 using Haiyu.Services.Guide;
+using Microsoft.UI.Input;
 using Microsoft.UI.Xaml.Hosting;
+using Windows.System;
+using Windows.UI.Core;
 
 namespace Haiyu.Pages;
 
@@ -141,6 +144,7 @@ public sealed partial class ShellPage : Page, IDisposable
         guideOverlay.DismissCommand = null;
         ViewModel.Guide.Dispose();
         titlebar.SetCenterExclusionWidth(0);
+        ViewModel.CommandPalette.Close();
         Bindings.StopTracking();
     }
 
@@ -149,6 +153,31 @@ public sealed partial class ShellPage : Page, IDisposable
         Microsoft.UI.Xaml.Input.KeyRoutedEventArgs e
     )
     {
+        bool ctrlDown = InputKeyboardSource
+            .GetKeyStateForCurrentThread(VirtualKey.Control)
+            .HasFlag(CoreVirtualKeyStates.Down);
+        if (ctrlDown && e.Key == VirtualKey.K)
+        {
+            e.Handled = true;
+            ViewModel.ToggleCommandPaletteCommand.Execute(null);
+            return;
+        }
+
+        if (ViewModel.CommandPalette.IsOpen)
+        {
+            if (e.Key == VirtualKey.Escape)
+            {
+                e.Handled = true;
+                ViewModel.CommandPalette.Close();
+                return;
+            }
+            if (e.Key is VirtualKey.F1 or VirtualKey.F12)
+            {
+                e.Handled = true;
+                return;
+            }
+        }
+
         if (e.Key == Windows.System.VirtualKey.F1)
         {
             e.Handled = true;

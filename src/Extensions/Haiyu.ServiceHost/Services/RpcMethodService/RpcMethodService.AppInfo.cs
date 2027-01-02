@@ -16,7 +16,7 @@ public partial class RpcMethodService
         VerifyToken(_param);
         AppInfo info = new AppInfo();
         info.RpcVersion = "1.0.0";
-        info.AppVersion = "1.3.5";
+        info.AppVersion = "1.6.1";
         info.FrameworkVersion = RuntimeInformation.FrameworkDescription;
         info.SdkVersion = $"1.8.251106002";
         info.WebVersion = "";

@@ -16,7 +16,7 @@ public interface IDialogManager
 
     public void UnRegisterRoot();
     public Task ShowLoginDialogAsync();
-    public Task<Result> GetDialogResultAsync<T, Result>(object? data)
+    public Task<Result?> GetDialogResultAsync<T, Result>(object? data)
         where T : ContentDialog, IDialog;
     public Task ShowLocalUserManagerAsync();
     public Task ShowUpdateDialog(DisplayVersionInfo info);
@@ -24,7 +24,7 @@ public interface IDialogManager
     public Task<SelectDownloadFolderResult> ShowSelectGameFolderV2Async(Type type, GameResourceParameter? parameter = null);
     public Task<SelectDownloadFolderResult?> ShowSelectDownloadFolderV2Async(Type type, GameResourceParameter? parameter = null);
     public Task<CloseWindowResult?> ShowCloseWindowResult();
-    public Task<QRScanResult> GetQRLoginResultAsync();
+    public Task<QRScanResult?> GetQRLoginResultAsync();
     public Task<UpdateGameResult?> ShowUpdateGameDialogAsyncV2(
         string contextName,
         UpdateGameType type,

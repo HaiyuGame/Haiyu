@@ -149,10 +149,17 @@
                             CornerRadius="10"
                             FontSize="11.5"
                             Foreground="{x:Bind CreateFavoritesChipForeground(ViewModel.IsFavoritesViewActive), Mode=OneWay}">
-                            <FontIcon
-                                FontFamily="Segoe Fluent Icons"
-                                FontSize="11"
-                                Glyph="&#xEB52;" />
+                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                <FontIcon
+                                    FontFamily="Segoe Fluent Icons"
+                                    FontSize="11"
+                                    Glyph="&#xEB52;" />
+                                <TextBlock
+                                    FontSize="11"
+                                    FontWeight="SemiBold"
+                                    Text="{x:Bind ViewModel.FavoritesCountText, Mode=OneWay}"
+                                    Visibility="{x:Bind ViewModel.FavoritesCountVisibility, Mode=OneWay}" />
+                            </StackPanel>
                         </Button>
 
                         <Button

@@ -12,7 +12,6 @@ namespace Haiyu.ViewModel.DialogViewModels;
 public partial class QrLoginViewModel : DialogViewModelBase
 {
     public QrLoginViewModel(
-        IAppContext<App> appContext,
         IKuroClient wavesClient,
         IKuroAccountService accountService,
         DialogSession dialogSession,
@@ -20,7 +19,6 @@ public partial class QrLoginViewModel : DialogViewModelBase
     )
         : base(dialogSession)
     {
-        AppContext = appContext;
         WavesClient = wavesClient;
         AccountService = accountService;
         _windowManager = windowManager;
@@ -30,8 +28,8 @@ public partial class QrLoginViewModel : DialogViewModelBase
     private Direct3D11CaptureFramePool? _framePool;
     private GraphicsCaptureSession? _session;
     private readonly IWindowManager _windowManager;
+    private int _isProcessingFrame;
 
-    public IAppContext<App> AppContext { get; }
     public IKuroClient WavesClient { get; }
     public IKuroAccountService AccountService { get; }
 
@@ -94,20 +92,31 @@ public partial class QrLoginViewModel : DialogViewModelBase
         if (framePool is null || device is null)
             return;
 
-        using (var frame = framePool.TryGetNextFrame())
+        if (Interlocked.CompareExchange(ref _isProcessingFrame, 1, 0) != 0)
+            return;
+
+        try
         {
-            try
-            {
-                if (frame == null)
-                    return;
-                using var canvasBitmap = CanvasBitmap.CreateFromDirect3D11Surface(
-                    device,
-                    frame.Surface
-                );
-                await FillSurfaceWithBitmap(canvasBitmap);
-                Logger.WriteInfo("开始读取屏幕帧");
-            }
-            catch (Exception e) when (device.IsDeviceLost(e.HResult)) { }
+            using var frame = framePool.TryGetNextFrame();
+            if (frame == null)
+                return;
+            using var canvasBitmap = CanvasBitmap.CreateFromDirect3D11Surface(
+                device,
+                frame.Surface
+            );
+            await FillSurfaceWithBitmap(canvasBitmap);
+            Logger.WriteInfo("开始读取屏幕帧");
+        }
+        catch (Exception e) when (device.IsDeviceLost(e.HResult))
+        {
+        }
+        catch (Exception ex)
+        {
+            Logger.WriteError($"处理扫码捕获帧失败: {ex.Message}");
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _isProcessingFrame, 0);
         }
     }
 
@@ -124,7 +133,7 @@ public partial class QrLoginViewModel : DialogViewModelBase
                 PossibleFormats = new List<BarcodeFormat> { BarcodeFormat.QR_CODE },
                 TryHarder = true,
             };
-            var result2 = reader.decode(binaryBitmap);
+            var result2 = reader.decode(binaryBitmap, hints.Hints);
             if (result2 == null)
                 return;
             if (result2.Text != null)
@@ -138,12 +147,19 @@ public partial class QrLoginViewModel : DialogViewModelBase
                     return;
                 if (result.Code == 200 && result.Success == true)
                 {
-                    TipMessage = LanguageService.GetStringByText("获取登陆信息成功");
-                    this.ScreenMessage = LanguageService.GetStringByText("重新选择显示器扫码");
                     StopCapture();
-                    this.Datums = result.Data.ToObservableCollection();
-                    this.SelectDatum = Datums[0];
-                    ShowRoleState();
+                    if (result.Data is { Count: > 0 })
+                    {
+                        TipMessage = LanguageService.GetStringByText("获取登陆信息成功");
+                        this.ScreenMessage = LanguageService.GetStringByText("重新选择显示器扫码");
+                        this.Datums = result.Data.ToObservableCollection();
+                        this.SelectDatum = Datums[0];
+                        ShowRoleState();
+                    }
+                    else
+                    {
+                        TipMessage = LanguageService.GetStringByText("未获取到可用账号信息，请重新扫码");
+                    }
                 }
                 else
                 {
@@ -161,8 +177,6 @@ public partial class QrLoginViewModel : DialogViewModelBase
             System.Diagnostics.Debug.WriteLine($"解码失败: {ex.Message}");
         }
     }
-
-    public QRScanResult? Result { get; set; }
 
     [ObservableProperty]
     public partial string TipMessage { get; set; }
@@ -233,35 +247,48 @@ public partial class QrLoginViewModel : DialogViewModelBase
     async Task LoginAsync()
     {
         var account = AccountService.CurrentAccount;
-        if (account is null)
+        if (account is null || this.SelectDatum is null)
             return;
-        var result = await WavesClient.QRLoginAsync(
-            account,
-            QRResult,
-            VerifyCode,
-            this.SelectDatum.Id,
-            CTS.Token
-        );
-        if (result == null)
+        try
         {
-            TipMessage = LanguageService.GetStringByText("登陆失败，请及时联系开发者");
-            return;
-        }
-        if (result.Code == 2240)
-        {
-            TipMessage = LanguageService.GetStringByText("该设备不安全，安全验证已经发送至手机");
-            var result2 = await WavesClient.GetQrCodeAsync(account, QRResult);
-            ShowVerifyState();
-            return;
-        }
-        else if (result.Code == 200)
-        {
-            TipMessage = LanguageService.GetStringByText("登陆成功");
+            var result = await WavesClient.QRLoginAsync(
+                account,
+                QRResult,
+                VerifyCode,
+                this.SelectDatum.Id,
+                CTS.Token
+            );
+            if (result == null)
+            {
+                TipMessage = LanguageService.GetStringByText("登陆失败，请及时联系开发者");
+                return;
+            }
+            if (result.Code == 2240)
+            {
+                TipMessage = LanguageService.GetStringByText("该设备不安全，安全验证已经发送至手机");
+                await WavesClient.GetQrCodeAsync(account, QRResult);
+                ShowVerifyState();
+                return;
+            }
+            if (result.Code == 200)
+            {
+                TipMessage = LanguageService.GetStringByText("登陆成功");
+                Logger.WriteInfo($"扫码登陆成功，结果{result.Data}");
+                await Task.Delay(1000);
+                await CloseAsync(new QRScanResult(true));
+                return;
+            }
 
-            Logger.WriteInfo($"扫码登陆成功，结果{result.Data}");
+            TipMessage = string.IsNullOrWhiteSpace(result.Msg)
+                ? LanguageService.GetStringByText("登陆失败，请重试")
+                : result.Msg;
         }
-        this.Result = new QRScanResult(true);
-        await Task.Delay(1000);
-        await Close();
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            TipMessage = $"登陆失败：{ex.Message}";
+        }
     }
 }

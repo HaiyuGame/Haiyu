@@ -1,4 +1,5 @@
 using Haiyu.Common.Contracts;
+using Waves.Core.Helpers;
 
 namespace Haiyu.ViewModel.WavesRecordManagerVM;
 
@@ -80,7 +81,7 @@ public partial class WavesRecordManagerViewModel : WindowViewModelBase
             }
 
             var file = await Shell.PickersService.GetFileSavePicker(
-                [".xlsx"],
+                (string[])[".xlsx"],
                 $"Haiyu-全部抽卡记录-{DateTime.Now:yyyyMMdd-HHmmss}.xlsx"
             );
             if (file == null)
@@ -104,6 +105,65 @@ public partial class WavesRecordManagerViewModel : WindowViewModelBase
                 $"导出失败：{ex.Message}",
                 Symbol.Clear
             );
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExportCurrentRecordCsvAsync()
+    {
+        var card = playerCards.FirstOrDefault(x => x.SessionId == SelectFile?.SessionId);
+        if (card is null)
+        {
+            await this.Shell.TipShow.ShowMessageAsync("请先选择要导出的档案", Symbol.Clear);
+            return;
+        }
+
+        try
+        {
+            string rawName = string.IsNullOrWhiteSpace(card.RecordName)
+                ? (card.SessionId ?? "gacha-record")
+                : card.RecordName.Trim();
+            char[] invalid = Path.GetInvalidFileNameChars();
+            string safeName = new string(rawName.Select(c => invalid.Contains(c) ? '_' : c).ToArray());
+
+            var file = await Shell.PickersService.GetFileSavePicker(
+                (string[])[".csv"],
+                $"{safeName}-{DateTime.Now:yyyyMMdd-HHmmss}.csv"
+            );
+            if (file is null)
+                return;
+
+            var rows = new List<GachaCsvRow>();
+            foreach (var pool in (card.Items ?? []).OrderBy(p => p.PoolType))
+            {
+                string poolName = pool.GetRecordNavItem().DisplayName;
+                foreach (var record in (pool.Resource ?? []).OrderByDescending(r => r.RecordTime))
+                {
+                    rows.Add(
+                        new GachaCsvRow(
+                            PoolName: poolName,
+                            PoolType: pool.PoolType,
+                            Time: record.Time ?? string.Empty,
+                            Name: record.Name ?? string.Empty,
+                            QualityLevel: record.QualityLevel,
+                            ResourceType: record.ResourceType ?? string.Empty,
+                            Count: record.Count,
+                            ResourceId: record.ResourceId
+                        )
+                    );
+                }
+            }
+
+            int exportedCount = await Task.Run(() => GachaCsvExporter.WriteCsvFile(file.Path, rows), CTS.Token);
+            await this.Shell.TipShow.ShowMessageAsync(
+                $"已导出 {exportedCount} 条抽卡记录至：{file.Path}",
+                Symbol.Accept
+            );
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            await this.Shell.TipShow.ShowMessageAsync($"导出 CSV 失败：{ex.Message}", Symbol.Clear);
         }
     }
 
@@ -135,7 +195,7 @@ public partial class WavesRecordManagerViewModel : WindowViewModelBase
             await RefreshViewModelAsync();
             await this.Shell.TipShow.ShowMessageAsync(
                 $"抽卡记录已合并，原文件已保留。",
-                Symbol.Clear
+                Symbol.Accept
             );
         }
         catch (Exception ex)

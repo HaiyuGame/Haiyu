@@ -29,6 +29,8 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="auto" />
                 <RowDefinition Height="auto" />
+                <RowDefinition Height="auto" />
+                <RowDefinition Height="auto" />
             </Grid.RowDefinitions>
             <Grid Width="8" Height="8">
                 <Ellipse Fill="{ThemeResource SystemFillColorNeutralBrush}" />
@@ -55,6 +57,30 @@
                 Grid.Column="2"
                 HorizontalAlignment="Right"
                 Text="{x:Bind ViewModel.AbiStatus, Mode=OneWay}" />
+            <Grid
+                Grid.Row="2"
+                Width="8"
+                Height="8">
+                <Ellipse Fill="{ThemeResource SystemFillColorNeutralBrush}" />
+                <Ellipse Fill="{ThemeResource SystemFillColorSuccessBrush}" Visibility="{x:Bind ViewModel.IsDesktopLifeRunning, Mode=OneWay}" />
+            </Grid>
+            <TextBlock
+                Grid.Row="2"
+                Grid.Column="1"
+                Text="DesktopLife" />
+            <TextBlock
+                Grid.Row="2"
+                Grid.Column="2"
+                HorizontalAlignment="Right"
+                Text="{x:Bind ViewModel.DesktopLifeStatus, Mode=OneWay}" />
+            <TextBlock
+                Grid.Row="3"
+                Grid.Column="1"
+                Grid.ColumnSpan="2"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{ThemeResource CaptionTextBlockStyle}"
+                Text="{x:Bind ViewModel.DesktopActivitySummary, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis" />
         </Grid>
 
         <Grid
@@ -70,6 +96,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Grid.RowDefinitions>
+                <RowDefinition Height="auto" />
                 <RowDefinition Height="auto" />
                 <RowDefinition Height="auto" />
                 <RowDefinition Height="auto" />
@@ -111,9 +138,21 @@
                 Grid.Column="1"
                 HorizontalAlignment="Right"
                 Text="{x:Bind ViewModel.NativeHeap, Mode=OneWay}" />
+            <TextBlock
+                Grid.Row="4"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="DesktopLife 内存"
+                TextWrapping="Wrap"
+                ToolTipService.ToolTip="{x:Bind ViewModel.DesktopManagedHeap, Mode=OneWay}" />
+            <TextBlock
+                Grid.Row="4"
+                Grid.Column="1"
+                HorizontalAlignment="Right"
+                Text="{x:Bind ViewModel.DesktopWorkingSet, Mode=OneWay}"
+                ToolTipService.ToolTip="{x:Bind ViewModel.DesktopManagedHeap, Mode=OneWay}" />
         </Grid>
 
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
             <TextBlock
                 VerticalAlignment="Center"
                 AutomationProperties.LiveSetting="Polite"
@@ -123,10 +162,19 @@
                 TextWrapping="Wrap" />
             <Button
                 Grid.Column="1"
+                Command="{x:Bind ViewModel.ShutdownAllCommand}"
+                ToolTipService.ToolTip="退出主窗口与 DesktopLife 后台进程">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon FontSize="13" Glyph="&#xE7E8;" />
+                    <TextBlock Text="完全退出" />
+                </StackPanel>
+            </Button>
+            <Button
+                Grid.Column="2"
                 Command="{x:Bind ViewModel.CollectCommand}"
                 Style="{ThemeResource AccentButtonStyle}">
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <FontIcon FontSize="14" Glyph="&#xE72C;" />
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon FontSize="13" Glyph="&#xE72C;" />
                     <TextBlock Text="{x:Bind helper:LanguageService.GetString('RuntimePanel_ManualGC')}" />
                 </StackPanel>
             </Button>

@@ -19,7 +19,7 @@ public class KuroCloudGameContext : IKuroCloudGameContext
 
     public IGameEventPublisher<CloudMessageArgs> CloudGameEventPublisher { get; internal set; }
 
-    public CloudGameProcessTracker CloudGameProcessTracker { get; private set; }
+    public CloudGameProcessTracker CloudGameProcessTracker { get; private set; } = new CloudGameProcessTracker();
 
     public GameLocalConfig GameLocalConfig { get; private set; }
     public bool AutoSelectLowestLatencyNode { get; private set; } = true;
@@ -38,9 +38,11 @@ public class KuroCloudGameContext : IKuroCloudGameContext
         if (CloudGameProcessTracker != null)
         {
             await CloudGameProcessTracker.DisposeAsync();
-            CloudGameProcessTracker = null;
         }
-        CloudGameProcessTracker = new CloudGameProcessTracker();
+        else
+        {
+            CloudGameProcessTracker = new CloudGameProcessTracker();
+        }
         await CloudGameProcessTracker.StartTrackingAsync(this.CloudGameEventPublisher);
         Directory.CreateDirectory(GamerConfigPath);
         this.GameLocalConfig = new GameLocalConfig(GamerConfigPath + "\\Settings.bat");

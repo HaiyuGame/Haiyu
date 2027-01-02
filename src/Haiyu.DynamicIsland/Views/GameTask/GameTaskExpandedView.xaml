@@ -150,7 +150,8 @@
                     FontSize="20"
                     FontWeight="SemiBold"
                     Foreground="{x:Bind task:GameTaskExpandedView.CreateAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}"
-                    Text="{x:Bind ViewModel.ProgressPercentText, Mode=OneWay}" />
+                    Text="{x:Bind ViewModel.ProgressPercentText, Mode=OneWay}"
+                    Visibility="{x:Bind ViewModel.ProgressPercentVisibility, Mode=OneWay}" />
             </Grid>
 
             <ProgressBar
@@ -162,6 +163,7 @@
                 IsIndeterminate="{x:Bind ViewModel.IsIndeterminate, Mode=OneWay}"
                 Maximum="100"
                 Minimum="0"
+                Visibility="{x:Bind ViewModel.ProgressBarVisibility, Mode=OneWay}"
                 Value="{x:Bind ViewModel.ProgressPercent, Mode=OneWay}" />
         </StackPanel>
 
@@ -181,7 +183,7 @@
                     <TextBlock
                         FontSize="10.5"
                         Foreground="{ThemeResource DynamicIslandTertiaryForegroundBrush}"
-                        Text="当前速率" />
+                        Text="{x:Bind ViewModel.Metric1Label, Mode=OneWay}" />
                     <TextBlock
                         FontSize="12"
                         FontWeight="SemiBold"
@@ -200,7 +202,7 @@
                     <TextBlock
                         FontSize="10.5"
                         Foreground="{ThemeResource DynamicIslandTertiaryForegroundBrush}"
-                        Text="预计剩余" />
+                        Text="{x:Bind ViewModel.Metric2Label, Mode=OneWay}" />
                     <TextBlock
                         FontSize="12"
                         FontWeight="SemiBold"
@@ -219,7 +221,7 @@
                     <TextBlock
                         FontSize="10.5"
                         Foreground="{ThemeResource DynamicIslandTertiaryForegroundBrush}"
-                        Text="数据容量" />
+                        Text="{x:Bind ViewModel.Metric3Label, Mode=OneWay}" />
                     <TextBlock
                         FontSize="11.5"
                         FontWeight="SemiBold"
@@ -279,25 +281,48 @@
                 </Button>
             </StackPanel>
 
-            <Button
+            <StackPanel
                 Grid.Column="1"
-                Padding="12,5"
-                Background="{x:Bind task:GameTaskExpandedView.CreateSoftAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}"
-                BorderThickness="0"
-                Command="{x:Bind ViewModel.OpenTaskPageCommand, Mode=OneWay}"
-                CornerRadius="8"
-                Foreground="{x:Bind task:GameTaskExpandedView.CreateAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}">
-                <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon
-                        FontFamily="Segoe Fluent Icons"
-                        FontSize="11"
-                        Glyph="&#xE8A7;" />
-                    <TextBlock
-                        FontSize="11.5"
-                        FontWeight="SemiBold"
-                        Text="前往页面" />
-                </StackPanel>
-            </Button>
+                Orientation="Horizontal"
+                Spacing="6">
+                <Button
+                    Padding="10,5"
+                    Background="{ThemeResource DynamicIslandChipBackgroundBrush}"
+                    BorderThickness="0"
+                    Command="{x:Bind ViewModel.TogglePauseResumeCommand, Mode=OneWay}"
+                    CornerRadius="8"
+                    Foreground="{ThemeResource DynamicIslandPrimaryForegroundBrush}"
+                    Visibility="{x:Bind ViewModel.CanTogglePauseVisibility, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="5">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="10.5"
+                            Glyph="{x:Bind ViewModel.PauseResumeGlyph, Mode=OneWay}" />
+                        <TextBlock
+                            FontSize="11.5"
+                            FontWeight="SemiBold"
+                            Text="{x:Bind ViewModel.PauseResumeLabel, Mode=OneWay}" />
+                    </StackPanel>
+                </Button>
+                <Button
+                    Padding="12,5"
+                    Background="{x:Bind task:GameTaskExpandedView.CreateSoftAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}"
+                    BorderThickness="0"
+                    Command="{x:Bind ViewModel.OpenTaskPageCommand, Mode=OneWay}"
+                    CornerRadius="8"
+                    Foreground="{x:Bind task:GameTaskExpandedView.CreateAccentBrush(ViewModel.CurrentAccentColor), Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <FontIcon
+                            FontFamily="Segoe Fluent Icons"
+                            FontSize="11"
+                            Glyph="&#xE8A7;" />
+                        <TextBlock
+                            FontSize="11.5"
+                            FontWeight="SemiBold"
+                            Text="前往页面" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Grid>
     </Grid>
 </UserControl>

@@ -16,15 +16,75 @@ public sealed class SystemNotificationCapsuleCoordinator : IDynamicIslandCoordin
 {
     public const string CapsuleId = "system-notification";
     public const string CapsuleKind = "notification";
+    private const int MaxHistoryCount = 20;
 
     private readonly IDynamicIslandService _islandService;
     private readonly SystemEventPublisher _systemEventPublisher;
     private readonly DispatcherQueue? _dispatcherQueue;
+    private readonly object _historyLock = new();
+    private readonly List<SystemMessagerModel> _history = new();
     private IGameEventSubscription? _subscription;
     private SystemNotificationIslandItemViewModel? _attachedCapsule;
     private string? _restoreItemId;
     private DynamicIslandState _restoreState = DynamicIslandState.Hidden;
     private int _disposed;
+
+    public int HistoryCount
+    {
+        get
+        {
+            lock (_historyLock)
+            {
+                return _history.Count;
+            }
+        }
+    }
+
+    public bool OpenHistory()
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return false;
+        }
+
+        List<SystemMessagerModel> snapshot;
+        lock (_historyLock)
+        {
+            if (_history.Count == 0)
+            {
+                return false;
+            }
+            snapshot = new List<SystemMessagerModel>(_history);
+        }
+
+        RunOnUIThread(() =>
+        {
+            bool isNotificationCurrentlyShown = string.Equals(
+                _islandService.CurrentItem?.Id,
+                CapsuleId,
+                StringComparison.Ordinal
+            );
+            if (!isNotificationCurrentlyShown)
+            {
+                _restoreItemId = _islandService.CurrentItem?.Id;
+                _restoreState = _islandService.CurrentState;
+            }
+
+            var capsule = _islandService.Acquire<SystemNotificationIslandItemViewModel>(CapsuleId);
+            if (capsule is null)
+            {
+                return;
+            }
+
+            AttachCapsule(capsule);
+            capsule.LoadHistoryItems(snapshot);
+            var targetState = snapshot.Count > 1
+                ? DynamicIslandState.Extended
+                : DynamicIslandState.Expanded;
+            _islandService.SwitchTo(CapsuleId, targetState);
+        });
+        return true;
+    }
 
     public SystemNotificationCapsuleCoordinator(
         IDynamicIslandService islandService,
@@ -78,6 +138,27 @@ public sealed class SystemNotificationCapsuleCoordinator : IDynamicIslandCoordin
         if (Volatile.Read(ref _disposed) != 0)
         {
             return;
+        }
+
+        var historyEntry = new SystemMessagerModel
+        {
+            Title = model.Title,
+            Message = model.Message,
+            Level = model.Level,
+            Delay = 0,
+            Time = model.Time,
+        };
+        if (!string.IsNullOrWhiteSpace(model.TimeString))
+        {
+            historyEntry.TimeString = model.TimeString;
+        }
+        lock (_historyLock)
+        {
+            _history.Insert(0, historyEntry);
+            while (_history.Count > MaxHistoryCount)
+            {
+                _history.RemoveAt(_history.Count - 1);
+            }
         }
 
         bool isNotificationCurrentlyShown = string.Equals(

@@ -97,6 +97,12 @@ public partial class DeviceInfoViewModel : WindowViewModelBase, IDisposable
     [ObservableProperty]
     public partial string TipMessage { get; private set; }
 
+    [ObservableProperty]
+    public partial bool IsLoading { get; set; }
+
+    [ObservableProperty]
+    public partial string DeviceStatusText { get; set; } = string.Empty;
+
     [RelayCommand]
     async Task Loaded()
     {
@@ -107,12 +113,41 @@ public partial class DeviceInfoViewModel : WindowViewModelBase, IDisposable
     [RelayCommand]
     async Task RefreshAsync()
     {
+        if (IsLoading)
+            return;
+
         var account = AccountService.CurrentAccount;
         if (account is null)
+        {
+            DeviceStatusText = "当前未登录账号";
             return;
-        var devices = await WavesClient.GetDeviceInfosAsync(account);
-        if (devices != null)
-            this.Devices = devices.Data.Where(x => x != null).ToObservableCollection();
+        }
+
+        IsLoading = true;
+        try
+        {
+            var devices = await WavesClient.GetDeviceInfosAsync(account, this.CTS.Token);
+            if (devices?.Data != null)
+            {
+                this.Devices = devices.Data.Where(x => x != null).ToObservableCollection();
+                DeviceStatusText = $"共 {this.Devices.Count} 台已授权设备";
+            }
+            else
+            {
+                DeviceStatusText = "未获取到设备列表";
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            DeviceStatusText = $"刷新失败：{ex.Message}";
+        }
+        finally
+        {
+            IsLoading = false;
+        }
     }
 
     partial void OnSelectHeaderChanged(DeviceInfoDisplayHeader value)
@@ -137,10 +172,23 @@ public partial class DeviceInfoViewModel : WindowViewModelBase, IDisposable
             return;
         var account = AccountService.CurrentAccount;
         if (account is null)
+        {
+            TipMessage = "当前未登录账号";
             return;
-        var gameServer = await WavesClient.GetBindServerAsync(account, value.Id, this.CTS.Token);
-        if (gameServer != null && gameServer.Code == 200)
-            this.UserServers = gameServer.Data.ToObservableCollection();
+        }
+        try
+        {
+            var gameServer = await WavesClient.GetBindServerAsync(account, value.Id, this.CTS.Token);
+            if (gameServer?.Code == 200 && gameServer.Data != null)
+                this.UserServers = gameServer.Data.ToObservableCollection();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            TipMessage = $"获取区服失败：{ex.Message}";
+        }
     }
 
     [RelayCommand]
@@ -148,28 +196,41 @@ public partial class DeviceInfoViewModel : WindowViewModelBase, IDisposable
     {
         if (SelectUserServer == null || SelectGamer == null)
             return;
-        var result = await WavesClient.SendVerifyGameCode(
-            AccountService.CurrentAccount
-                ?? throw new InvalidOperationException(
-                    LanguageService.GetStringByText("当前未选择账号。")
-                ),
-            SelectGamer.Id.ToString(),
-            SelectUserServer.ServerId,
-            this.BindRoleId,
-            this.CTS.Token
-        );
-        if (result == null)
+        var account = AccountService.CurrentAccount;
+        if (account is null)
         {
-            TipMessage = LanguageService.GetString("ViewModel_VerificationRejected")!;
+            TipMessage = LanguageService.GetStringByText("当前未选择账号。");
             return;
         }
-        if (result.Code == 200)
+        if (string.IsNullOrWhiteSpace(BindRoleId))
         {
-            TipMessage = LanguageService.GetString("ViewModel_VerificationCodeSent")!;
+            TipMessage = "请输入游戏 UID";
+            return;
         }
-        if (result.Code != 200)
+        try
         {
-            TipMessage = result.Msg;
+            var result = await WavesClient.SendVerifyGameCode(
+                account,
+                SelectGamer.Id.ToString(),
+                SelectUserServer.ServerId,
+                this.BindRoleId.Trim(),
+                this.CTS.Token
+            );
+            if (result == null)
+            {
+                TipMessage = LanguageService.GetString("ViewModel_VerificationRejected")!;
+                return;
+            }
+            TipMessage = result.Code == 200
+                ? LanguageService.GetString("ViewModel_VerificationCodeSent")!
+                : result.Msg;
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            TipMessage = $"请求失败：{ex.Message}";
         }
     }
 
@@ -182,36 +243,54 @@ public partial class DeviceInfoViewModel : WindowViewModelBase, IDisposable
             || string.IsNullOrWhiteSpace(VerifyCode)
         )
             return;
-        var result = await WavesClient.BindGamer(
-            AccountService.CurrentAccount
-                ?? throw new InvalidOperationException(
-                    LanguageService.GetStringByText("当前未选择账号。")
-                ),
-            SelectGamer.Id.ToString(),
-            SelectUserServer.ServerId,
-            this.BindRoleId,
-            this.VerifyCode,
-            this.CTS.Token
-        );
-        if (result == null)
+        var account = AccountService.CurrentAccount;
+        if (account is null)
         {
-            TipMessage = LanguageService.GetStringByText("验证失败!，库洛拒绝回答");
+            TipMessage = LanguageService.GetStringByText("当前未选择账号。");
             return;
         }
-        if (result.Code == 200)
+        if (string.IsNullOrWhiteSpace(BindRoleId))
         {
-            if (result.Data != null && !string.IsNullOrWhiteSpace(result.Data.Token))
+            TipMessage = "请输入游戏 UID";
+            return;
+        }
+        try
+        {
+            var result = await WavesClient.BindGamer(
+                account,
+                SelectGamer.Id.ToString(),
+                SelectUserServer.ServerId,
+                this.BindRoleId.Trim(),
+                this.VerifyCode.Trim(),
+                this.CTS.Token
+            );
+            if (result == null)
             {
-                TipMessage = LanguageService.GetString("ViewModel_AccountAlreadyBound")!;
-                this.VerifyCode = "";
+                TipMessage = LanguageService.GetStringByText("验证失败!，库洛拒绝回答");
                 return;
             }
-            TipMessage = LanguageService.GetString("ViewModel_BindingSuccessful")!;
-            this.VerifyCode = "";
+            if (result.Code == 200)
+            {
+                if (result.Data != null && !string.IsNullOrWhiteSpace(result.Data.Token))
+                {
+                    TipMessage = LanguageService.GetString("ViewModel_AccountAlreadyBound")!;
+                    this.VerifyCode = "";
+                    return;
+                }
+                TipMessage = LanguageService.GetString("ViewModel_BindingSuccessful")!;
+                this.VerifyCode = "";
+            }
+            else
+            {
+                TipMessage = result.Msg;
+            }
         }
-        if (result.Code != 200)
+        catch (OperationCanceledException)
         {
-            TipMessage = result.Msg;
+        }
+        catch (Exception ex)
+        {
+            TipMessage = $"请求失败：{ex.Message}";
         }
     }
 

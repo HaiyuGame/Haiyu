@@ -5,6 +5,7 @@ using Haiyu.DynamicIsland.Messages;
 using Haiyu.DynamicIsland.Models;
 using Haiyu.DynamicIsland.Models.GameTask;
 using Haiyu.DynamicIsland.Views.GameTask.Services;
+using Waves.Core.Models.Enums;
 
 namespace Haiyu.DynamicIsland.ViewModels;
 
@@ -35,6 +36,11 @@ public sealed partial class GameTaskIslandItemViewModel
     private Visibility _compactSpeedVisibility = Visibility.Collapsed;
     private string _stepHeaderText = "任务步骤 (0/0)";
     private string _stepDetailText = "正在执行任务…";
+    private string _metric1Label = "当前速率";
+    private string _metric2Label = "预计剩余";
+    private string _metric3Label = "数据容量";
+    private Visibility _progressBarVisibility = Visibility.Visible;
+    private Visibility _progressPercentVisibility = Visibility.Visible;
     private string _speedText = "----";
     private string _remainingTimeText = "----";
     private string _dataSizeText = "---- / ----";
@@ -46,6 +52,9 @@ public sealed partial class GameTaskIslandItemViewModel
     private bool _canExtend;
     private Visibility _canExtendVisibility = Visibility.Collapsed;
     private Visibility _hasStepsVisibility = Visibility.Collapsed;
+    private Visibility _canTogglePauseVisibility = Visibility.Collapsed;
+    private string _pauseResumeLabel = "暂停";
+    private string _pauseResumeGlyph = "\uE769";
 
     public GameTaskIslandItemViewModel(IDynamicIslandService islandService)
         : base(islandService)
@@ -100,6 +109,16 @@ public sealed partial class GameTaskIslandItemViewModel
 
     public string StepDetailText => _stepDetailText;
 
+    public string Metric1Label => _metric1Label;
+
+    public string Metric2Label => _metric2Label;
+
+    public string Metric3Label => _metric3Label;
+
+    public Visibility ProgressBarVisibility => _progressBarVisibility;
+
+    public Visibility ProgressPercentVisibility => _progressPercentVisibility;
+
     public string SpeedText => _speedText;
 
     public string RemainingTimeText => _remainingTimeText;
@@ -121,6 +140,12 @@ public sealed partial class GameTaskIslandItemViewModel
     public ObservableCollection<GameTaskStepItem> Steps { get; } = new();
 
     public Visibility HasStepsVisibility => _hasStepsVisibility;
+
+    public Visibility CanTogglePauseVisibility => _canTogglePauseVisibility;
+
+    public string PauseResumeLabel => _pauseResumeLabel;
+
+    public string PauseResumeGlyph => _pauseResumeGlyph;
 
     public void UpsertTask(GameTaskSnapshot snapshot)
     {
@@ -216,6 +241,18 @@ public sealed partial class GameTaskIslandItemViewModel
     }
 
     [RelayCommand]
+    private void TogglePauseResume()
+    {
+        var task = CurrentTask;
+        if (task is not { IsGameSession: false, IsCloud: false } || IsDisposed)
+        {
+            return;
+        }
+
+        Messenger.Send(new ToggleGameTaskPauseMessage(task.ContextKey, !task.IsPaused));
+    }
+
+    [RelayCommand]
     private void OpenTaskPage()
     {
         var task = CurrentTask;
@@ -224,7 +261,7 @@ public sealed partial class GameTaskIslandItemViewModel
             return;
         }
 
-        Messenger.Send(new NavigateToGameTaskMessage(task.GameType, task.ContextKey));
+        Messenger.Send(new NavigateToGameTaskMessage(task.GameType, task.ContextKey, task.IsCloud));
         SetIslandState(DynamicIslandState.Compact);
     }
 
@@ -282,29 +319,44 @@ public sealed partial class GameTaskIslandItemViewModel
         );
 
         bool nextIndeterminate = current?.IsIndeterminate ?? true;
+        bool isGameSession = current?.IsGameSession == true;
         double nextPercent = current?.ProgressPercent ?? 0.0;
         SetProperty(ref _isIndeterminate, nextIndeterminate, nameof(IsIndeterminate));
         SetProperty(ref _progressPercent, nextPercent, nameof(ProgressPercent));
         SetProperty(
+            ref _progressBarVisibility,
+            isGameSession ? Visibility.Collapsed : Visibility.Visible,
+            nameof(ProgressBarVisibility)
+        );
+        SetProperty(
+            ref _progressPercentVisibility,
+            isGameSession ? Visibility.Collapsed : Visibility.Visible,
+            nameof(ProgressPercentVisibility)
+        );
+        SetProperty(
             ref _progressPercentText,
-            nextIndeterminate ? "----" : $"{nextPercent:0.#}%",
+            isGameSession ? string.Empty : (nextIndeterminate ? "----" : $"{nextPercent:0.#}%"),
             nameof(ProgressPercentText)
         );
         SetProperty(
             ref _compactPercentText,
-            nextIndeterminate ? string.Empty : $"{Math.Round(nextPercent):0}%",
+            isGameSession || nextIndeterminate ? string.Empty : $"{Math.Round(nextPercent):0}%",
             nameof(CompactPercentText)
         );
         SetProperty(
             ref _compactPercentVisibility,
-            nextIndeterminate ? Visibility.Collapsed : Visibility.Visible,
+            isGameSession || nextIndeterminate ? Visibility.Collapsed : Visibility.Visible,
             nameof(CompactPercentVisibility)
         );
         SetProperty(
             ref _compactSpinnerVisibility,
-            nextIndeterminate ? Visibility.Visible : Visibility.Collapsed,
+            !isGameSession && nextIndeterminate ? Visibility.Visible : Visibility.Collapsed,
             nameof(CompactSpinnerVisibility)
         );
+
+        SetProperty(ref _metric1Label, current?.Metric1Label ?? "当前速率", nameof(Metric1Label));
+        SetProperty(ref _metric2Label, current?.Metric2Label ?? "预计剩余", nameof(Metric2Label));
+        SetProperty(ref _metric3Label, current?.Metric3Label ?? "数据容量", nameof(Metric3Label));
 
         string speedText = current?.SpeedText ?? "----";
         string compactSpeed = !string.IsNullOrEmpty(speedText) && !string.Equals(speedText, "----", StringComparison.Ordinal)
@@ -322,6 +374,28 @@ public sealed partial class GameTaskIslandItemViewModel
         SetProperty(ref _stepDetailText, current?.StepDetailText ?? "正在执行任务…", nameof(StepDetailText));
         SetProperty(ref _remainingTimeText, current?.RemainingTimeText ?? "----", nameof(RemainingTimeText));
         SetProperty(ref _dataSizeText, current?.DataSizeText ?? "---- / ----", nameof(DataSizeText));
+
+        bool canTogglePause =
+            current is { IsGameSession: false, IsCloud: false }
+            && current.ActionType is GameContextActionType.Download
+                or GameContextActionType.Verify
+                or GameContextActionType.Decompress
+                or GameContextActionType.ZipDecompress;
+        SetProperty(
+            ref _canTogglePauseVisibility,
+            canTogglePause ? Visibility.Visible : Visibility.Collapsed,
+            nameof(CanTogglePauseVisibility)
+        );
+        SetProperty(
+            ref _pauseResumeLabel,
+            current?.IsPaused == true ? "继续" : "暂停",
+            nameof(PauseResumeLabel)
+        );
+        SetProperty(
+            ref _pauseResumeGlyph,
+            current?.IsPaused == true ? "\uE768" : "\uE769",
+            nameof(PauseResumeGlyph)
+        );
 
         bool hasSteps = current is { Steps.Count: > 0 };
         SetProperty(ref _canExtend, hasSteps, nameof(CanExtend));

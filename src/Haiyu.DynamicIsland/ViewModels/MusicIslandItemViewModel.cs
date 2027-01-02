@@ -5,6 +5,8 @@ using Haiyu.DynamicIsland.Helpers;
 using Haiyu.DynamicIsland.Messages;
 using Haiyu.DynamicIsland.Models;
 using Haiyu.DynamicIsland.Models.Music;
+using Waves.Core.Helpers;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace Haiyu.DynamicIsland.ViewModels;
 
@@ -57,6 +59,8 @@ public sealed partial class MusicIslandItemViewModel
         Service.VisualizerModeChanged += OnServiceVisualizerModeChanged;
         Service.FavoritesChanged += OnServiceFavoritesChanged;
         Service.PreferencesChanged += OnServicePreferencesChanged;
+        Service.SleepTimerChanged += OnServiceSleepTimerChanged;
+        SyncSleepTimerState();
 
         Messenger.Register<MusicIslandItemViewModel, SelectMusicCategoryMessage>(
             this,
@@ -168,11 +172,63 @@ public sealed partial class MusicIslandItemViewModel
     public partial bool IsFavoritesViewActive { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(FavoritesCountText), nameof(FavoritesCountVisibility))]
     public partial int FavoriteCount { get; set; }
+
+    public string FavoritesCountText => FavoriteCount > 0 ? FavoriteCount.ToString() : string.Empty;
+
+    public Visibility FavoritesCountVisibility =>
+        FavoriteCount > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+    [RelayCommand]
+    private void CopyCurrentTrack()
+    {
+        if (string.IsNullOrWhiteSpace(Title))
+        {
+            return;
+        }
+
+        string text = string.IsNullOrWhiteSpace(Artist)
+            ? $"{Title} [{PlayingSourceName}]"
+            : $"{Title} - {Artist} [{PlayingSourceName}]";
+
+        var package = new DataPackage();
+        package.SetText(text);
+        Clipboard.SetContent(package);
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(MuteGlyph))]
     public partial bool IsMuted { get; set; }
+
+    [ObservableProperty]
+    public partial bool AutoPauseOnGameLaunch { get; set; } = true;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SleepTimerBadgeVisibility), nameof(SleepTimerToolTip))]
+    public partial bool IsSleepTimerActive { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SleepTimerBadgeVisibility), nameof(SleepTimerToolTip))]
+    public partial string SleepTimerBadgeText { get; set; } = string.Empty;
+
+    public Visibility SleepTimerBadgeVisibility =>
+        IsSleepTimerActive && !string.IsNullOrEmpty(SleepTimerBadgeText)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+    public string SleepTimerToolTip =>
+        IsSleepTimerActive
+            ? $"睡眠定时：{SleepTimerBadgeText}"
+            : "睡眠定时与自动暂停";
+
+    partial void OnAutoPauseOnGameLaunchChanged(bool value)
+    {
+        if (!_isSyncingFromService)
+        {
+            Service.AutoPauseOnGameLaunch = value;
+        }
+    }
 
     [ObservableProperty]
     public partial double Volume { get; set; } = 72.0;
@@ -1209,6 +1265,7 @@ public sealed partial class MusicIslandItemViewModel
         {
             Volume = Math.Clamp(Service.Volume * 100.0, 0.0, 100.0);
             IsMuted = Service.IsMuted;
+            AutoPauseOnGameLaunch = Service.AutoPauseOnGameLaunch;
             PlaybackMode = Service.PlaybackMode;
             VisualizerMode = Service.VisualizerMode;
             IsShuffle = Service.IsShuffle;
@@ -1512,6 +1569,66 @@ public sealed partial class MusicIslandItemViewModel
     private void OnProgressTimerTick(DispatcherQueueTimer sender, object args)
     {
         SyncTimelineFromService();
+        if (Service.SleepTimerEndUtc is not null)
+        {
+            SyncSleepTimerState();
+        }
+    }
+
+    private void SyncSleepTimerState()
+    {
+        bool stopAfterTrack = Service.StopAfterCurrentTrack;
+        var endUtc = Service.SleepTimerEndUtc;
+        if (stopAfterTrack)
+        {
+            IsSleepTimerActive = true;
+            SleepTimerBadgeText = "本曲";
+        }
+        else if (endUtc is { } target)
+        {
+            var remaining = target - DateTime.UtcNow;
+            if (remaining > TimeSpan.Zero)
+            {
+                IsSleepTimerActive = true;
+                SleepTimerBadgeText = MusicSleepTimerFormatter.FormatRemaining(remaining);
+            }
+            else
+            {
+                IsSleepTimerActive = false;
+                SleepTimerBadgeText = string.Empty;
+            }
+        }
+        else
+        {
+            IsSleepTimerActive = false;
+            SleepTimerBadgeText = string.Empty;
+        }
+    }
+
+    private void OnServiceSleepTimerChanged(object? sender, EventArgs e)
+    {
+        RunOnUIThread(SyncSleepTimerState);
+    }
+
+    [RelayCommand]
+    private void SetSleepTimerMinutes(string? minutesText)
+    {
+        if (int.TryParse(minutesText, out int minutes) && minutes > 0)
+        {
+            Service.SetSleepTimer(TimeSpan.FromMinutes(minutes));
+        }
+    }
+
+    [RelayCommand]
+    private void EnableStopAfterCurrentTrack()
+    {
+        Service.SetStopAfterCurrentTrack(true);
+    }
+
+    [RelayCommand]
+    private void CancelSleepTimer()
+    {
+        Service.CancelSleepTimer();
     }
 
     private void OnServiceCurrentTrackChanged(object? sender, MusicTrack? track)
@@ -1704,6 +1821,7 @@ public sealed partial class MusicIslandItemViewModel
         Service.VisualizerModeChanged -= OnServiceVisualizerModeChanged;
         Service.FavoritesChanged -= OnServiceFavoritesChanged;
         Service.PreferencesChanged -= OnServicePreferencesChanged;
+        Service.SleepTimerChanged -= OnServiceSleepTimerChanged;
 
         if (_progressTimer is not null)
         {

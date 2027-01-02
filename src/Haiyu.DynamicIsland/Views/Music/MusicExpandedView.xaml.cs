@@ -52,6 +52,7 @@ public sealed partial class MusicExpandedView : UserControl
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         VolumeFlyout?.Hide();
+        SleepTimerFlyout?.Hide();
         SeekSlider.RemoveHandler(PointerPressedEvent, _seekPointerPressedHandler);
         SeekSlider.RemoveHandler(PointerReleasedEvent, _seekPointerReleasedHandler);
         SeekSlider.RemoveHandler(PointerCaptureLostEvent, _seekPointerReleasedHandler);

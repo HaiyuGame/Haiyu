@@ -51,6 +51,10 @@ public sealed class MusicPlayerService : IMusicPlayerService
     private MediaSource? _currentMediaSource;
     private CancellationTokenSource? _loadCts;
     private CancellationTokenSource? _volumeSaveCts;
+    private readonly object _sleepLock = new();
+    private CancellationTokenSource? _sleepTimerCts;
+    private DateTime? _sleepTimerEndUtc;
+    private bool _stopAfterCurrentTrack;
 
     private int _sampleRate = 48000;
     private int _channelCount = 2;
@@ -66,6 +70,7 @@ public sealed class MusicPlayerService : IMusicPlayerService
     private bool _isPlaying;
     private bool _isLoading;
     private bool _isMuted;
+    private bool _autoPauseOnGameLaunch = true;
     private bool _preferencesLoaded;
     private bool _hasPendingVolumeSave;
     private int _spectrumConsumerCount;
@@ -233,6 +238,167 @@ public sealed class MusicPlayerService : IMusicPlayerService
         }
     }
 
+    public bool AutoPauseOnGameLaunch
+    {
+        get => _autoPauseOnGameLaunch;
+        set
+        {
+            if (_autoPauseOnGameLaunch == value)
+            {
+                return;
+            }
+
+            _autoPauseOnGameLaunch = value;
+            PreferencesChanged?.Invoke(this, EventArgs.Empty);
+            if (!_disposed)
+            {
+                _ = RunBackgroundAsync(() => _musicPlayerSettings.SetAutoPauseOnGameLaunchAsync(value));
+            }
+        }
+    }
+
+    public DateTime? SleepTimerEndUtc
+    {
+        get
+        {
+            lock (_sleepLock)
+            {
+                return _sleepTimerEndUtc;
+            }
+        }
+    }
+
+    public bool StopAfterCurrentTrack
+    {
+        get
+        {
+            lock (_sleepLock)
+            {
+                return _stopAfterCurrentTrack;
+            }
+        }
+    }
+
+    public bool IsSleepTimerActive
+    {
+        get
+        {
+            lock (_sleepLock)
+            {
+                return _stopAfterCurrentTrack || _sleepTimerEndUtc is not null;
+            }
+        }
+    }
+
+    public void SetSleepTimer(TimeSpan? duration)
+    {
+        if (duration is null || duration.Value <= TimeSpan.Zero)
+        {
+            CancelSleepTimer();
+            return;
+        }
+
+        CancellationTokenSource? oldCts;
+        CancellationTokenSource newCts;
+        lock (_sleepLock)
+        {
+            oldCts = _sleepTimerCts;
+            newCts = new CancellationTokenSource();
+            _sleepTimerCts = newCts;
+            _sleepTimerEndUtc = DateTime.UtcNow + duration.Value;
+            _stopAfterCurrentTrack = false;
+        }
+
+        DisposeSleepCts(oldCts);
+        SleepTimerChanged?.Invoke(this, EventArgs.Empty);
+        _ = RunSleepTimerCountdownAsync(duration.Value, newCts);
+    }
+
+    public void SetStopAfterCurrentTrack(bool enabled)
+    {
+        if (!enabled)
+        {
+            CancelSleepTimer();
+            return;
+        }
+
+        CancellationTokenSource? oldCts;
+        lock (_sleepLock)
+        {
+            oldCts = _sleepTimerCts;
+            _sleepTimerCts = null;
+            _sleepTimerEndUtc = null;
+            _stopAfterCurrentTrack = true;
+        }
+
+        DisposeSleepCts(oldCts);
+        SleepTimerChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    public void CancelSleepTimer()
+    {
+        CancellationTokenSource? oldCts;
+        bool hadState;
+        lock (_sleepLock)
+        {
+            hadState = _stopAfterCurrentTrack || _sleepTimerEndUtc is not null || _sleepTimerCts is not null;
+            oldCts = _sleepTimerCts;
+            _sleepTimerCts = null;
+            _sleepTimerEndUtc = null;
+            _stopAfterCurrentTrack = false;
+        }
+
+        DisposeSleepCts(oldCts);
+        if (hadState)
+        {
+            SleepTimerChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    private async Task RunSleepTimerCountdownAsync(TimeSpan duration, CancellationTokenSource cts)
+    {
+        try
+        {
+            await Task.Delay(duration, cts.Token);
+            bool isCurrent;
+            lock (_sleepLock)
+            {
+                isCurrent = ReferenceEquals(_sleepTimerCts, cts);
+                if (isCurrent)
+                {
+                    _sleepTimerCts = null;
+                    _sleepTimerEndUtc = null;
+                    _stopAfterCurrentTrack = false;
+                }
+            }
+
+            if (isCurrent && !_disposed)
+            {
+                SleepTimerChanged?.Invoke(this, EventArgs.Empty);
+                await PauseTask();
+            }
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            cts.Dispose();
+        }
+    }
+
+    private static void DisposeSleepCts(CancellationTokenSource? cts)
+    {
+        if (cts is null)
+        {
+            return;
+        }
+
+        try
+        {
+            cts.Cancel();
+        }
+        catch (ObjectDisposedException) { }
+    }
+
     public double Volume
     {
         get => _volume;
@@ -283,6 +449,8 @@ public sealed class MusicPlayerService : IMusicPlayerService
     public event EventHandler? FavoritesChanged;
 
     public event EventHandler? PreferencesChanged;
+
+    public event EventHandler? SleepTimerChanged;
 
     public async Task InitClientAsync()
     {
@@ -443,6 +611,7 @@ public sealed class MusicPlayerService : IMusicPlayerService
             volume = Math.Clamp(volume, 0.0, 1.0);
 
             bool isMuted = await _musicPlayerSettings.GetIsMutedAsync();
+            bool autoPauseOnGameLaunch = await _musicPlayerSettings.GetAutoPauseOnGameLaunchAsync();
             string modeRaw = await _musicPlayerSettings.GetPlaybackModeAsync();
             var playbackMode = Enum.TryParse<MusicPlaybackMode>(modeRaw, ignoreCase: true, out var parsedMode)
                 ? parsedMode
@@ -468,6 +637,7 @@ public sealed class MusicPlayerService : IMusicPlayerService
             _cacheDirectory = cacheDirectory;
             _volume = volume;
             _isMuted = isMuted;
+            _autoPauseOnGameLaunch = autoPauseOnGameLaunch;
             _playbackMode = playbackMode;
             _visualizerMode = visualizerMode;
             _lastSource = MusicSourceRegistry.ParseKey(lastSourceRaw);
@@ -1529,6 +1699,24 @@ public sealed class MusicPlayerService : IMusicPlayerService
             return;
         }
 
+        bool shouldStopAfterTrack;
+        lock (_sleepLock)
+        {
+            shouldStopAfterTrack = _stopAfterCurrentTrack;
+            if (shouldStopAfterTrack)
+            {
+                _stopAfterCurrentTrack = false;
+                _sleepTimerEndUtc = null;
+            }
+        }
+
+        if (shouldStopAfterTrack)
+        {
+            SleepTimerChanged?.Invoke(this, EventArgs.Empty);
+            _ = RunBackgroundAsync(PauseTask);
+            return;
+        }
+
         if (_playbackMode == MusicPlaybackMode.SingleLoop)
         {
             if (_audioGraph is { } graph)
@@ -2180,6 +2368,7 @@ public sealed class MusicPlayerService : IMusicPlayerService
         client?.Dispose();
 
         _spectrumAnalyzer.Reset();
+        CancelSleepTimer();
         _graphLock.Dispose();
         _coverDownloadSemaphore.Dispose();
         _inflightCoverDownloads.Clear();

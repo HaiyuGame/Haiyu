@@ -6,6 +6,7 @@ namespace Haiyu.DesktopLifeProgram.Services.Tray;
 internal sealed unsafe class NativeTray
 {
     private const uint Callback = 0x8001;
+    private const uint UpdateTipMsg = 0x8002;
     private const string User = "user32.dll";
     private Thread? thread;
     private nint window;
@@ -13,6 +14,7 @@ internal sealed unsafe class NativeTray
     private IconData icon;
     private Action<int>? action;
     private WindowProc? callback;
+    private string? _pendingTip;
     private readonly ManualResetEventSlim ready = new();
 
     public void Start(Action<int> handler)
@@ -23,6 +25,13 @@ internal sealed unsafe class NativeTray
             thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         if (!ready.Wait(5000) || window == 0) throw new InvalidOperationException("Tray window unavailable");
+    }
+
+    public void UpdateTooltip(string text)
+    {
+        Volatile.Write(ref _pendingTip, text);
+        if (window != 0)
+            PostMessageW(window, UpdateTipMsg, 0, 0);
     }
 
     public void Stop()
@@ -64,6 +73,19 @@ internal sealed unsafe class NativeTray
         try
         {
             if (msg == 0x10) { PostQuitMessage(0); return 0; }
+            if (msg == UpdateTipMsg)
+            {
+                var nextTip = Volatile.Read(ref _pendingTip) ?? "Haiyu";
+                fixed (char* tip = icon.Tip)
+                {
+                    var buffer = new Span<char>(tip, 128);
+                    buffer.Clear();
+                    var slice = nextTip.Length > 127 ? nextTip.AsSpan(0, 127) : nextTip.AsSpan();
+                    slice.CopyTo(buffer);
+                }
+                Shell_NotifyIconW(1, ref icon);
+                return 0;
+            }
             if (msg == restart && restart != 0) Shell_NotifyIconW(0, ref icon);
             if (msg == Callback && l == 0x203) action?.Invoke(1);
             if (msg == Callback && l == 0x205)

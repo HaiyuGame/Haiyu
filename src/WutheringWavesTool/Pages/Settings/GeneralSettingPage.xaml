@@ -115,7 +115,7 @@
                     <ui:SettingsCard
                         Header="{x:Bind helper:LanguageService.GetString('Display_ScreenshotShortcuts')}"
                         IsClickEnabled="False"
-                        IsEnabled="{x:Bind captureSwitch.IsOn, Mode=TwoWay}">
+                        IsEnabled="{x:Bind captureSwitch.IsOn, Mode=OneWay}">
                         <StackPanel Orientation="Horizontal">
                             <ComboBox
                                 Margin="0,0,5,0"
@@ -149,7 +149,7 @@
                         Command="{x:Bind ViewModel.OpenCaptureFolderCommand}"
                         Header="{x:Bind helper:LanguageService.GetString('Display_ScreenshotSaveFolder')}"
                         IsClickEnabled="True"
-                        IsEnabled="{x:Bind captureSwitch.IsOn, Mode=TwoWay}" />
+                        IsEnabled="{x:Bind captureSwitch.IsOn, Mode=OneWay}" />
                 </ui:SettingsExpander.Items>
             </ui:SettingsExpander>
             <ui:SettingsCard

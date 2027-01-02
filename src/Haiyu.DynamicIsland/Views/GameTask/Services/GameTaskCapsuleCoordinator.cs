@@ -1,13 +1,17 @@
 using Haiyu.DynamicIsland.Contracts;
 using Haiyu.DynamicIsland.Controls;
+using Haiyu.DynamicIsland.Messages;
 using Haiyu.DynamicIsland.Models.GameTask;
 using Haiyu.DynamicIsland.ViewModels;
 using Haiyu.DynamicIsland.Views.ServerSelect.Services;
+using Waves.Api.Models;
 using Waves.Core.Contracts;
+using Waves.Core.Contracts.CloudGame;
 using Waves.Core.Contracts.Events;
 using Waves.Core.Models;
 using Waves.Core.Models.Enums;
 using Waves.Core.Services;
+using Waves.Core.Services.CloudGameServices;
 
 namespace Haiyu.DynamicIsland.Views.GameTask.Services;
 
@@ -27,9 +31,14 @@ public sealed class GameTaskCapsuleCoordinator : IDynamicIslandCoordinator
 
     private readonly IDynamicIslandService _islandService;
     private readonly DispatcherQueue? _dispatcherQueue;
+    private readonly SystemEventPublisher? _eventPublisher;
+    private readonly IKuroCloudGameContext? _cloudContext;
+    private CloudGameProcessTracker? _cloudTracker;
     private readonly List<ContextBinding> _bindings = new();
     private readonly object _stateLock = new();
     private DispatcherQueueTimer? _flushTimer;
+    private DispatcherQueueTimer? _sessionTimer;
+    private bool _isCloudQueueActive;
     private int _flushScheduled;
     private int _disposed;
 
@@ -41,9 +50,111 @@ public sealed class GameTaskCapsuleCoordinator : IDynamicIslandCoordinator
         _islandService = islandService ?? throw new ArgumentNullException(nameof(islandService));
         ArgumentNullException.ThrowIfNull(serviceProvider);
         _dispatcherQueue = DispatcherQueue.GetForCurrentThread();
+        _eventPublisher = serviceProvider.GetService<SystemEventPublisher>();
+        _cloudContext = serviceProvider.GetKeyedService<IKuroCloudGameContext>(
+            nameof(Waves.Core.Services.KuroCloudGameContext)
+        );
 
         AttachContexts(serviceProvider, ServerSelectService.GetWavesV2Games, GameType.Waves, "鸣潮");
         AttachContexts(serviceProvider, ServerSelectService.GetPunishV2Games, GameType.Punish, "战双");
+        AttachCloudContext();
+        WeakReferenceMessenger.Default.Register<GameTaskCapsuleCoordinator, ToggleGameTaskPauseMessage>(
+            this,
+            static (recipient, message) => recipient.OnTogglePauseRequested(message)
+        );
+    }
+
+    private void OnTogglePauseRequested(ToggleGameTaskPauseMessage message)
+    {
+        if (Volatile.Read(ref _disposed) != 0 || string.IsNullOrWhiteSpace(message.ContextKey))
+        {
+            return;
+        }
+
+        var binding = _bindings.FirstOrDefault(b =>
+            string.Equals(b.Server.Key, message.ContextKey, StringComparison.Ordinal)
+        );
+        if (binding is null)
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                if (message.ShouldPause)
+                    await binding.Context.PauseDownloadAsync();
+                else
+                    await binding.Context.ResumeDownloadAsync();
+            }
+            catch { }
+        });
+    }
+
+    private void AttachCloudContext()
+    {
+        var tracker = _cloudContext?.CloudGameProcessTracker;
+        if (tracker is null)
+        {
+            return;
+        }
+
+        _cloudTracker = tracker;
+        tracker.OnProgressChanged += OnCloudProgressChanged;
+        if (tracker.CoreType == CloudCoreType.QueueUp)
+        {
+            OnCloudProgressChanged(tracker);
+        }
+    }
+
+    private void OnCloudProgressChanged(CloudGameProcessTracker tracker)
+    {
+        if (Volatile.Read(ref _disposed) != 0 || tracker is null)
+        {
+            return;
+        }
+
+        if (tracker.CoreType == CloudCoreType.QueueUp)
+        {
+            lock (_stateLock)
+            {
+                _isCloudQueueActive = true;
+            }
+            var snapshot = GameTaskSnapshot.FromCloudQueue(tracker);
+            RunOnUIThread(() => ApplySnapshotOnUI(snapshot));
+            return;
+        }
+
+        bool wasCloudQueueActive;
+        lock (_stateLock)
+        {
+            wasCloudQueueActive = _isCloudQueueActive;
+            _isCloudQueueActive = false;
+        }
+
+        if (tracker.CoreType == CloudCoreType.OpeningWeb)
+        {
+            if (wasCloudQueueActive)
+            {
+                RunOnUIThread(() => HandleTaskEnded(GameTaskSnapshot.CloudWavesContextKey));
+                _eventPublisher?.Publish(
+                    new SystemMessagerModel
+                    {
+                        Title = "云鸣潮",
+                        Message = "云鸣潮排号完成，已准备进入串流",
+                        Level = SystemMessageLevel.Success,
+                        Delay = 5,
+                    }
+                );
+            }
+            return;
+        }
+
+        if (wasCloudQueueActive)
+        {
+            RunOnUIThread(() => HandleTaskEnded(GameTaskSnapshot.CloudWavesContextKey));
+        }
     }
 
     private void AttachContexts(
@@ -74,8 +185,10 @@ public sealed class GameTaskCapsuleCoordinator : IDynamicIslandCoordinator
                 IconUri = ResolveIconUri(gameType, server),
             };
             binding.Handler = tracker => OnContextProgressChanged(binding, tracker);
+            binding.RuntimeHandler = (_, state) => OnContextRuntimeStateChanged(binding, state);
 
             context.ProgressState.OnProgressChanged += binding.Handler;
+            context.RuntimeStateChanged += binding.RuntimeHandler;
             _bindings.Add(binding);
 
             // 窗口重建时若后台核心单例仍有任务运行，立即接管显示。
@@ -83,6 +196,153 @@ public sealed class GameTaskCapsuleCoordinator : IDynamicIslandCoordinator
             {
                 OnContextProgressChanged(binding, context.ProgressState);
             }
+            if (context.RuntimeState.IsRunning)
+            {
+                OnContextRuntimeStateChanged(binding, context.RuntimeState);
+            }
+        }
+    }
+
+    private void OnContextRuntimeStateChanged(ContextBinding binding, GameRuntimeState state)
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            return;
+        }
+
+        bool isRunning = state.IsRunning;
+        bool hasActiveTask;
+        bool wasRunning;
+        lock (_stateLock)
+        {
+            wasRunning = binding.IsGameRunning;
+            binding.IsGameRunning = isRunning;
+            binding.SessionBaseUtc = DateTime.UtcNow;
+            binding.SessionBaseElapsed = state.SessionTime < TimeSpan.Zero ? TimeSpan.Zero : state.SessionTime;
+            binding.TotalBaseElapsed = state.TotalTime < TimeSpan.Zero ? TimeSpan.Zero : state.TotalTime;
+            hasActiveTask = binding.IsActiveTask;
+        }
+
+        if (isRunning)
+        {
+            if (!hasActiveTask)
+            {
+                RunOnUIThread(() =>
+                {
+                    ApplySnapshotOnUI(BuildSessionSnapshot(binding));
+                    EnsureSessionTimerRunning();
+                });
+            }
+        }
+        else if (wasRunning && !hasActiveTask)
+        {
+            RunOnUIThread(() =>
+            {
+                HandleTaskEnded(binding.Server.Key);
+                StopSessionTimerIfIdle();
+            });
+        }
+    }
+
+    private static GameTaskSnapshot BuildSessionSnapshot(ContextBinding binding)
+    {
+        var elapsedSinceBase = DateTime.UtcNow - binding.SessionBaseUtc;
+        if (elapsedSinceBase < TimeSpan.Zero)
+        {
+            elapsedSinceBase = TimeSpan.Zero;
+        }
+        var liveState = new GameRuntimeState(
+            true,
+            binding.SessionBaseElapsed + elapsedSinceBase,
+            binding.TotalBaseElapsed + elapsedSinceBase
+        );
+        return GameTaskSnapshot.FromRunningSession(
+            binding.Context,
+            binding.Server,
+            binding.GameName,
+            binding.IconUri,
+            liveState
+        );
+    }
+
+    private void EnsureSessionTimerRunning()
+    {
+        if (Volatile.Read(ref _disposed) != 0 || _dispatcherQueue is null)
+        {
+            return;
+        }
+
+        if (_sessionTimer is null)
+        {
+            _sessionTimer = _dispatcherQueue.CreateTimer();
+            _sessionTimer.Interval = TimeSpan.FromSeconds(1);
+            _sessionTimer.Tick += OnSessionTimerTick;
+        }
+
+        if (!_sessionTimer.IsRunning)
+        {
+            _sessionTimer.Start();
+        }
+    }
+
+    private void OnSessionTimerTick(DispatcherQueueTimer sender, object args)
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+        {
+            StopSessionTimer();
+            return;
+        }
+
+        bool anySession = false;
+        for (int i = 0; i < _bindings.Count; i++)
+        {
+            var binding = _bindings[i];
+            bool showSession;
+            lock (_stateLock)
+            {
+                showSession = binding.IsGameRunning && !binding.IsActiveTask;
+            }
+            if (showSession)
+            {
+                anySession = true;
+                ApplySnapshotOnUI(BuildSessionSnapshot(binding));
+            }
+        }
+
+        if (!anySession)
+        {
+            StopSessionTimer();
+        }
+    }
+
+    private void StopSessionTimerIfIdle()
+    {
+        bool anySession = false;
+        lock (_stateLock)
+        {
+            for (int i = 0; i < _bindings.Count; i++)
+            {
+                if (_bindings[i].IsGameRunning && !_bindings[i].IsActiveTask)
+                {
+                    anySession = true;
+                    break;
+                }
+            }
+        }
+
+        if (!anySession)
+        {
+            StopSessionTimer();
+        }
+    }
+
+    private void StopSessionTimer()
+    {
+        if (_sessionTimer is not null)
+        {
+            _sessionTimer.Stop();
+            _sessionTimer.Tick -= OnSessionTimerTick;
+            _sessionTimer = null;
         }
     }
 
@@ -113,9 +373,11 @@ public sealed class GameTaskCapsuleCoordinator : IDynamicIslandCoordinator
         if (isTerminal)
         {
             bool wasActive;
+            bool isGameRunning;
             lock (_stateLock)
             {
                 wasActive = binding.IsActiveTask;
+                isGameRunning = binding.IsGameRunning;
                 binding.IsActiveTask = false;
                 binding.LastPaused = false;
                 Volatile.Write(ref binding.LastDownloadTickMs, 0);
@@ -124,7 +386,18 @@ public sealed class GameTaskCapsuleCoordinator : IDynamicIslandCoordinator
 
             if (wasActive)
             {
-                RunOnUIThread(() => HandleTaskEnded(binding.Server.Key));
+                if (isGameRunning)
+                {
+                    RunOnUIThread(() =>
+                    {
+                        ApplySnapshotOnUI(BuildSessionSnapshot(binding));
+                        EnsureSessionTimerRunning();
+                    });
+                }
+                else
+                {
+                    RunOnUIThread(() => HandleTaskEnded(binding.Server.Key));
+                }
             }
             return;
         }
@@ -239,12 +512,16 @@ public sealed class GameTaskCapsuleCoordinator : IDynamicIslandCoordinator
         bool hasAnyActive = false;
         lock (_stateLock)
         {
-            for (int i = 0; i < _bindings.Count; i++)
+            hasAnyActive = _isCloudQueueActive;
+            if (!hasAnyActive)
             {
-                if (_bindings[i].IsActiveTask)
+                for (int i = 0; i < _bindings.Count; i++)
                 {
-                    hasAnyActive = true;
-                    break;
+                    if (_bindings[i].IsActiveTask || _bindings[i].IsGameRunning)
+                    {
+                        hasAnyActive = true;
+                        break;
+                    }
                 }
             }
         }
@@ -383,6 +660,14 @@ public sealed class GameTaskCapsuleCoordinator : IDynamicIslandCoordinator
         }
 
         StopFlushTimer();
+        StopSessionTimer();
+        WeakReferenceMessenger.Default.UnregisterAll(this);
+
+        if (_cloudTracker is not null)
+        {
+            _cloudTracker.OnProgressChanged -= OnCloudProgressChanged;
+            _cloudTracker = null;
+        }
 
         foreach (var binding in _bindings)
         {
@@ -390,6 +675,11 @@ public sealed class GameTaskCapsuleCoordinator : IDynamicIslandCoordinator
             {
                 binding.Context.ProgressState.OnProgressChanged -= binding.Handler;
                 binding.Handler = null;
+            }
+            if (binding.RuntimeHandler is not null)
+            {
+                binding.Context.RuntimeStateChanged -= binding.RuntimeHandler;
+                binding.RuntimeHandler = null;
             }
         }
         _bindings.Clear();

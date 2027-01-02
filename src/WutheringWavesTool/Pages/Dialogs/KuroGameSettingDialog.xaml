@@ -145,10 +145,19 @@
                     <!--  启动设置  -->
                     <StackPanel Spacing="18" Visibility="{x:Bind local:KuroGameSettingDialog.SectionVisibility(ViewModel.SelectedSectionIndex, 0), Mode=OneWay}">
                         <StackPanel Spacing="8">
-                            <TextBlock
-                                FontSize="13"
-                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                Text="{x:Bind helper:LanguageService.GetString('Display_StartupObject')}" />
+                            <Grid>
+                                <TextBlock
+                                    VerticalAlignment="Center"
+                                    FontSize="13"
+                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                    Text="{x:Bind helper:LanguageService.GetString('Display_StartupObject')}" />
+                                <Button
+                                    Padding="10,4"
+                                    HorizontalAlignment="Right"
+                                    Command="{x:Bind ViewModel.OpenGameFolderCommand}"
+                                    Content="打开游戏目录"
+                                    Style="{ThemeResource TitleBarButtonStyle}" />
+                            </Grid>
                             <Border
                                 Padding="16,14"
                                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
@@ -212,22 +221,61 @@
                                 Padding="16,14"
                                 Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                                 CornerRadius="5">
-                                <Grid ColumnSpacing="16">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock
-                                        VerticalAlignment="Center"
-                                        Text="{x:Bind helper:LanguageService.GetString('Display_UnlimitedSpeed')}"
-                                        TextWrapping="Wrap" />
-                                    <NumberBox
-                                        Grid.Column="1"
-                                        Width="180"
-                                        HorizontalAlignment="Right"
-                                        Minimum="0"
-                                        Value="{x:Bind ViewModel.DownloadSpeedLimit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                </Grid>
+                                <StackPanel Spacing="12">
+                                    <Grid ColumnSpacing="16">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock
+                                                Text="{x:Bind helper:LanguageService.GetString('Display_UnlimitedSpeed')}"
+                                                TextWrapping="Wrap" />
+                                            <TextBlock
+                                                FontSize="12"
+                                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                                Text="{x:Bind ViewModel.SpeedLimitPreviewText, Mode=OneWay}" />
+                                        </StackPanel>
+                                        <NumberBox
+                                            Grid.Column="1"
+                                            Width="180"
+                                            HorizontalAlignment="Right"
+                                            Minimum="0"
+                                            Value="{x:Bind ViewModel.DownloadSpeedLimit, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                    </Grid>
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Button
+                                            Padding="10,4"
+                                            Command="{x:Bind ViewModel.ApplySpeedPresetCommand}"
+                                            CommandParameter="0"
+                                            Content="不限速"
+                                            Style="{ThemeResource TitleBarButtonStyle}" />
+                                        <Button
+                                            Padding="10,4"
+                                            Command="{x:Bind ViewModel.ApplySpeedPresetCommand}"
+                                            CommandParameter="5"
+                                            Content="5 MB/s"
+                                            Style="{ThemeResource TitleBarButtonStyle}" />
+                                        <Button
+                                            Padding="10,4"
+                                            Command="{x:Bind ViewModel.ApplySpeedPresetCommand}"
+                                            CommandParameter="10"
+                                            Content="10 MB/s"
+                                            Style="{ThemeResource TitleBarButtonStyle}" />
+                                        <Button
+                                            Padding="10,4"
+                                            Command="{x:Bind ViewModel.ApplySpeedPresetCommand}"
+                                            CommandParameter="20"
+                                            Content="20 MB/s"
+                                            Style="{ThemeResource TitleBarButtonStyle}" />
+                                        <Button
+                                            Padding="10,4"
+                                            Command="{x:Bind ViewModel.ApplySpeedPresetCommand}"
+                                            CommandParameter="50"
+                                            Content="50 MB/s"
+                                            Style="{ThemeResource TitleBarButtonStyle}" />
+                                    </StackPanel>
+                                </StackPanel>
                             </Border>
                         </StackPanel>
 

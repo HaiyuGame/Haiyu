@@ -171,6 +171,7 @@ public static class InstanceBuilderExtensions
                             isPreloaded: false
                         );
                         island.AddCoordinator<GameTaskCapsuleCoordinator>();
+                        island.AddCoordinator<GameAudioDuckingCoordinator>();
                         island.AddLazyCapsule<
                             MusicIslandItemViewModel,
                             IMusicPlayerService,
@@ -188,6 +189,7 @@ public static class InstanceBuilderExtensions
                         guide.AddFlowProvider<Haiyu.Services.Guide.HaiyuGuideFlowProvider>();
                     })
                     .AddTransient<RuntimeStatusViewModel>()
+                    .AddTransient<CommandPaletteViewModel>()
                     .AddSingleton<AppSettings>()
                     .AddSingleton<RpcSettings>()
                     .AddSingleton<MusicPlayerSettings>()

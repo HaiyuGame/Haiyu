@@ -5,12 +5,28 @@ using Haiyu.Common.Contracts;
 using Haiyu.Plugin.Common.LegacyMessageBox;
 using Haiyu.Plugin.Contracts;
 using Haiyu.Plugin.Models;
+using System.Net.Http;
+using Windows.ApplicationModel.DataTransfer;
 
 namespace Haiyu.ViewModel.DialogViewModels;
 
 public sealed partial class UpdateAppViewModel : DialogViewModelBase
 {
     private DisplayVersionInfo _info;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanDownload))]
+    [NotifyCanExecuteChangedFor(nameof(DownloadAppUpdateCommand))]
+    [NotifyCanExecuteChangedFor(nameof(SkipAppUpdateCommand))]
+    public partial bool IsDownloading { get; set; }
+
+    public bool CanDownload => !IsDownloading;
+
+    [ObservableProperty]
+    public partial string ProgressText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string StatusText { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string Changelog { get; set; } = "";
@@ -72,54 +88,88 @@ public sealed partial class UpdateAppViewModel : DialogViewModelBase
         this.Version = _info.Version;
         this.Size = $"{ByteConversion.BytesToMegabytes(_info.Size, 2)}Mib";
         this.SkipVisiblity =
-            info.IsApply == true
-                ? SkipVisiblity = Visibility.Collapsed
-                : SkipVisiblity = Visibility.Visible;
+            info.IsApply == true ? Visibility.Collapsed : Visibility.Visible;
     }
 
     [RelayCommand]
+    void CopyChangelog()
+    {
+        if (string.IsNullOrWhiteSpace(Changelog))
+            return;
+
+        var package = new DataPackage();
+        package.SetText(Changelog);
+        Clipboard.SetContent(package);
+        StatusText = "已复制更新日志";
+    }
+
+    [RelayCommand(CanExecute = nameof(CanDownload))]
     async Task SkipAppUpdate()
     {
+        if (_info is null)
+            return;
         await AppSettings.SetSkipAppVersionAsync(_info.Version);
         await this.Close();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanDownload))]
     async Task DownloadAppUpdate()
     {
-        IProgress<double> progress = new Progress<double>(s =>
-        {
-            this.AppContext.WindowManager.Shell.TryInvoke(() =>
-            {
-                Progress = s;
-            });
-        });
-        string? path;
+        IsDownloading = true;
+        Progress = 0;
+        ProgressText = "0%";
+        StatusText = "正在下载更新…";
         try
         {
-            path = await UpdateService.DownloadProgramInfoAsync(progress, this.CTS.Token);
+            IProgress<double> progress = new Progress<double>(s =>
+            {
+                var clamped = Math.Clamp(s, 0, 100);
+                this.AppContext.WindowManager.Shell.TryInvoke(() =>
+                {
+                    Progress = clamped;
+                    ProgressText = $"{clamped:F0}%";
+                });
+            });
+            string? path;
+            try
+            {
+                path = await UpdateService.DownloadProgramInfoAsync(progress, this.CTS.Token);
+            }
+            catch (OperationCanceledException)
+            {
+                StatusText = "已取消下载";
+                return;
+            }
+            catch (HttpRequestException)
+            {
+                path = null;
+            }
+            catch (System.IO.IOException)
+            {
+                path = null;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                path = null;
+            }
+            if (path == null)
+            {
+                StatusText = LanguageService.GetString("AppUpdate_DownloadFailed") ?? "下载失败";
+                LegacyMessageBox.ShowError(LanguageService.GetString("AppUpdate_DownloadFailed"));
+                return;
+            }
+            Progress = 100;
+            ProgressText = "100%";
+            StatusText = "正在启动安装程序…";
+            ProcessStartInfo info = new ProcessStartInfo(path);
+            info.Verb = "runas";
+            info.UseShellExecute = true;
+            Process.Start(info);
+            await global::Haiyu.Services.DesktopPages.ShutdownAllAsync();
         }
-        catch (OperationCanceledException)
+        finally
         {
-            return;
+            IsDownloading = false;
         }
-        catch (System.IO.IOException)
-        {
-            path = null;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            path = null;
-        }
-        if (path == null)
-        {
-            LegacyMessageBox.ShowError(LanguageService.GetString("AppUpdate_DownloadFailed"));
-            return;
-        }
-        ProcessStartInfo info = new ProcessStartInfo(path);
-        info.Verb = "runas";
-        info.UseShellExecute = true;
-        Process.Start(info);
-        await global::Haiyu.Services.DesktopPages.ShutdownAllAsync();
     }
 }

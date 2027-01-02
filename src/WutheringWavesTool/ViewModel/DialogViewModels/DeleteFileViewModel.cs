@@ -33,6 +33,9 @@ public sealed partial class DeleteFileViewModel : DialogViewModelBase
     [ObservableProperty]
     public partial bool IsProgressIndeterminate { get; set; } = true;
 
+    [ObservableProperty]
+    public partial string StatusText { get; set; } = string.Empty;
+
     public void SetDeleteFileArgs(string folder)
     {
         this.ContextName = folder;
@@ -52,6 +55,11 @@ public sealed partial class DeleteFileViewModel : DialogViewModelBase
     [RelayCommand(CanExecute = nameof(GetCanInvoke))]
     public async Task DeleteResourceAsync()
     {
+        if (this.ContextName is null || this._gameContext is null)
+        {
+            await this.Close();
+            return;
+        }
         var state = await this._gameContext.GetGameContextStatusAsync(this.CTS.Token);
         if (state.IsPredownloaded && state.PredownloaAcion)
         {
@@ -61,14 +69,10 @@ public sealed partial class DeleteFileViewModel : DialogViewModelBase
             );
             return;
         }
-        if (this.ContextName is null)
-        {
-            await this.Close();
-            return;
-        }
         IsProgressIndeterminate = true;
         Current = 0;
         MaxTotal = 1;
+        StatusText = "正在准备删除…";
         IProgress<(double deletedCount, double totalCount)> progress = new Progress<(
             double deletedCount,
             double count
@@ -78,12 +82,32 @@ public sealed partial class DeleteFileViewModel : DialogViewModelBase
                 IsProgressIndeterminate = s.count <= 0;
                 Current = s.deletedCount;
                 MaxTotal = Math.Max(1, s.count);
+                StatusText = s.count > 0
+                    ? $"正在删除文件 ({(int)s.deletedCount}/{(int)s.count})…"
+                    : "正在准备删除…";
             }
         );
         this.bthEnable = false;
         this.CancelCloseCommand.NotifyCanExecuteChanged();
         this.DeleteResourceCommand.NotifyCanExecuteChanged();
-        await _gameContext.DeleteResourceAsync(progress);
-        await this.Close();
+        try
+        {
+            await _gameContext.DeleteResourceAsync(progress);
+            await this.Close();
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "已取消删除";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"删除失败：{ex.Message}";
+        }
+        finally
+        {
+            this.bthEnable = true;
+            this.CancelCloseCommand.NotifyCanExecuteChanged();
+            this.DeleteResourceCommand.NotifyCanExecuteChanged();
+        }
     }
 }

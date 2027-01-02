@@ -50,36 +50,57 @@ public sealed partial class LocalUserManagerViewModel : DialogViewModelBase
 
     async Task RefreshAsync()
     {
-        var accounts = await KuroAccountService.GetUsersAsync();
-        foreach (var account in accounts)
+        try
         {
-            account.CopyTokenText = LanguageService.GetString("Display_CopyToken")!;
-            account.CopyDeviceDidText = LanguageService.GetString("Display_DuplicateDid")!;
-            account.CopyUserIdText = LanguageService.GetString("Display_DuplicateAccountId")!;
-            account.ChooseText = LanguageService.GetString("Display_Choose")!;
-        }
-
-        Accounts = accounts.ToObservableCollection();
-        foreach (var item in Accounts)
-        {
-            if (long.TryParse(item.TokenId, out var id))
+            var accounts = await KuroAccountService.GetUsersAsync();
+            if (!IsAlive) return;
+            foreach (var account in accounts)
             {
-                var value = await KuroClient.GetWavesMineAsync(
-                    item.ToKuroAccount(),
-                    id,
-                    this.CTS.Token
-                );
-                if (value == null)
-                    continue;
-                if (value.Success == false)
+                account.CopyTokenText = LanguageService.GetString("Display_CopyToken")!;
+                account.CopyDeviceDidText = LanguageService.GetString("Display_DuplicateDid")!;
+                account.CopyUserIdText = LanguageService.GetString("Display_DuplicateAccountId")!;
+                account.ChooseText = LanguageService.GetString("Display_Choose")!;
+            }
+
+            Accounts = accounts.ToObservableCollection();
+            var expired = new List<LocalAccount>();
+            foreach (var item in Accounts)
+            {
+                if (!IsAlive) return;
+                if (long.TryParse(item.TokenId, out var id))
                 {
-                    await KuroAccountService.DeleteUserAsync(item.TokenId);
-                    continue;
+                    var value = await KuroClient.GetWavesMineAsync(
+                        item.ToKuroAccount(),
+                        id,
+                        this.CTS.Token
+                    );
+                    if (!IsAlive) return;
+                    if (value == null)
+                        continue;
+                    if (value.Success == false)
+                    {
+                        await KuroAccountService.DeleteUserAsync(item.TokenId);
+                        if (!IsAlive) return;
+                        expired.Add(item);
+                        continue;
+                    }
+                    item.Cover = value.Data.Mine.HeadUrl;
+                    item.DisplayName = value.Data.Mine.UserName;
+                    item.Phone = value.Data.Mine.Mobile;
                 }
-                item.Cover = value.Data.Mine.HeadUrl;
-                item.DisplayName = value.Data.Mine.UserName;
-                item.Phone = value.Data.Mine.Mobile;
+            }
+
+            foreach (var stale in expired)
+            {
+                Accounts.Remove(stale);
             }
         }
+        catch (OperationCanceledException) { }
+    }
+
+    protected override void OnDisposing()
+    {
+        WeakReferenceMessenger.Default.UnregisterAll(this);
+        base.OnDisposing();
     }
 }

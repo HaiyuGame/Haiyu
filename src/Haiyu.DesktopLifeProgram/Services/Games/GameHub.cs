@@ -35,6 +35,148 @@ internal sealed class GameHub(IServiceProvider services)
     );
     private IKuroCloudGameContext? cloud;
 
+    public readonly record struct ActivitySnapshot(
+        int ActiveTransferCount,
+        int RunningGameCount,
+        string[] ActiveGameKeys,
+        bool IsCloudQueueing
+    );
+
+    public ActivitySnapshot GetActivitySnapshot()
+    {
+        int activeTransfers = 0;
+        int runningGames = 0;
+        List<string> activeKeys = [];
+        foreach (var pair in games)
+        {
+            if (!pair.Value.IsValueCreated || !pair.Value.Value.IsCompletedSuccessfully)
+                continue;
+            var g = pair.Value.Value.Result.Context;
+            bool transferring =
+                g.ProgressState.IsActive
+                || g.DownloadState?.IsActive == true
+                || g.ProdDownloadState?.IsActive == true;
+            bool running = g.RuntimeState.IsRunning;
+            if (transferring)
+                activeTransfers++;
+            if (running)
+                runningGames++;
+            if (transferring || running)
+                activeKeys.Add(pair.Key);
+        }
+
+        bool cloudQueueing;
+        lock (cloudStateGate)
+            cloudQueueing = cloudLastType == CloudCoreType.QueueUp;
+
+        return new ActivitySnapshot(
+            activeTransfers,
+            runningGames,
+            activeKeys.Count == 0 ? [] : activeKeys.ToArray(),
+            cloudQueueing
+        );
+    }
+
+    public string BuildTrayTooltip()
+    {
+        string? transferLabel = null;
+        double? transferPercent = null;
+        string? speedText = null;
+        string? runningLabel = null;
+        TimeSpan? runningSession = null;
+        int totalActive = 0;
+
+        foreach (var pair in games)
+        {
+            if (!pair.Value.IsValueCreated || !pair.Value.Value.IsCompletedSuccessfully)
+                continue;
+            var g = pair.Value.Value.Result.Context;
+            bool transferring =
+                g.ProgressState.IsActive
+                || g.DownloadState?.IsActive == true
+                || g.ProdDownloadState?.IsActive == true;
+            bool running = g.RuntimeState.IsRunning;
+
+            if (transferring)
+            {
+                totalActive++;
+                if (transferLabel is null)
+                {
+                    var tracker = g.ProgressState;
+                    var action = tracker.LastArgs?.Type ?? tracker.CurrentAction;
+                    bool isPaused =
+                        tracker.IsPaused
+                        || g.DownloadState?.IsPaused == true
+                        || g.ProdDownloadState?.IsPaused == true;
+                    string verb = isPaused
+                        ? "已暂停"
+                        : action switch
+                        {
+                            GameContextActionType.Download => "下载中",
+                            GameContextActionType.Verify => "校验中",
+                            GameContextActionType.Decompress or GameContextActionType.ZipDecompress => "解压中",
+                            GameContextActionType.Preparing => "准备中",
+                            GameContextActionType.CdnSelect => "选节点",
+                            _ => "处理中",
+                        };
+                    transferLabel = $"{FormatChannelName(pair.Key)} {verb}";
+                    transferPercent = tracker.Percentage;
+                    double speed = action switch
+                    {
+                        GameContextActionType.Download => tracker.DownloadSpeed,
+                        GameContextActionType.Verify => tracker.VerifySpeed,
+                        GameContextActionType.Decompress => tracker.DiffSpeed,
+                        GameContextActionType.ZipDecompress => tracker.ZipSpeed,
+                        _ => 0,
+                    };
+                    speedText =
+                        speed > 0
+                            ? $"{Waves.Core.Services.GameProgressTracker.FormatBytes(speed)}/s"
+                            : null;
+                }
+            }
+            else if (running)
+            {
+                totalActive++;
+                if (runningLabel is null)
+                {
+                    runningLabel = FormatChannelName(pair.Key);
+                    runningSession = g.RuntimeState.SessionTime;
+                }
+            }
+        }
+
+        bool cloudQueueing;
+        lock (cloudStateGate)
+            cloudQueueing = cloudLastType == CloudCoreType.QueueUp;
+        if (cloudQueueing)
+            totalActive++;
+
+        int extraCount = Math.Max(0, totalActive - 1);
+        return Waves.Core.Helpers.DesktopTrayFormatter.FormatTrayTooltip(
+            transferLabel,
+            transferPercent,
+            speedText,
+            cloudQueueing,
+            runningLabel,
+            runningSession,
+            extraCount
+        );
+    }
+
+    private static string FormatChannelName(string key) =>
+        key switch
+        {
+            "WavesMainGameContextV2" => "鸣潮官服",
+            "WavesBiliBiliGameContextV2" => "鸣潮B服",
+            "WavesGlobalGameContextV2" => "鸣潮国际服",
+            "PunishMainGameContextV2" => "战双官服",
+            "PunishBiliBiliGameContextV2" => "战双B服",
+            "PunishTwGameContextV2" => "战双台服",
+            "PunishGlobalGameContextV2" => "战双国际服",
+            _ => key,
+        };
+
     public async Task StopAsync()
     {
         var running = games
